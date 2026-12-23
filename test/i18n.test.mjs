@@ -393,6 +393,8 @@ test('i18n(b): All 16 canonical HTML pages exist, <300 KB, 0 inline style=, 0 ba
     const glossaryMatch = homeHtml.match(/<details\b[^>]*\bid="drawer-glossary"[^>]*>([\s\S]*?)<\/details>/i);
     assert.ok(glossaryMatch, `Missing <details id="drawer-glossary"> in ${loc.homeFile}`);
     assert.equal(/\bopen\b/i.test(glossaryMatch[0].split('>')[0]), false, `<details id="drawer-glossary"> must be closed by default in ${loc.homeFile}`);
+    assert.ok(glossaryMatch[1].includes('class="glossary-closed-label"') || glossaryMatch[1].includes('glossary-closed-label'), `Missing glossary closed label in ${loc.homeFile}`);
+    assert.ok(glossaryMatch[1].includes('glossary-open-label'), `Missing glossary open label in ${loc.homeFile}`);
     const glossaryItems = glossaryMatch[1].match(/class="glossary-item"/g) || [];
     assert.equal(glossaryItems.length, 4, `Expected 4 glossary items in ${loc.homeFile}, got ${glossaryItems.length}`);
 
@@ -401,6 +403,19 @@ test('i18n(b): All 16 canonical HTML pages exist, <300 KB, 0 inline style=, 0 ba
     assert.equal(inputHints.length, 4, `Expected 4 .input-hint elements in ${loc.homeFile}, got ${inputHints.length}`);
 
     assert.ok(homeHtml.includes('class="vbox-explain"'), `Missing .vbox-explain in ${loc.homeFile}`);
+
+    // P1-1 regression: zero double-parenthesized Better Stack region codes like (US) (US) or （US） (US)
+    assert.equal(
+      /[（(]\w+[）)]\s*[（(]\w+[）)]/.test(stripTagsToText(homeHtml)),
+      false,
+      `Double-parenthesized region code found in ${loc.homeFile}`
+    );
+
+    // P2-2 regression: ISO date wrapped in .nowrap span on masthead
+    assert.ok(
+      homeHtml.includes('<span class="nowrap">2026-12-23</span>'),
+      `Masthead verified date must be wrapped in .nowrap in ${loc.homeFile}`
+    );
 
     // Static language switcher contains real <a href> links to all 8 locales
     for (const target of EXPECTED_LOCALES) {

@@ -82,8 +82,9 @@ const ja = {
     svgAria: 'Datadog でログ行数5倍と1行サイズ5倍の追加請求額を比較する棒グラフ'
   },
   glossary: {
-    summary: '▸ クラウドログ課金が初めての方へ：30秒でわかる4つの用語',
+    summary: 'クラウドログ課金が初めての方へ：30秒でわかる4つの用語',
     toggleLabel: '開く',
+    closeLabel: '閉じる',
     items: [
       {
         term: '1. ログ容量（GB）と検索可能行数（M）の違い',
@@ -225,7 +226,7 @@ const ja = {
         'New Relic Standard はフル権限エンジニアを最大 5名（月 $406）に制限しています。6人目にもフル権限を付与すると組織全体で Pro プラン（月 $2,094〜）へ移行が必要になりますが、6人目を機能限定の $49 Core 席にすれば月 $455 で収まります。',
       shareBtn: 'New Relic 試算を共有',
       svgAria: 'New Relic が5席 Standard の $406 から6席 Pro の $2,094 以上へ急増する図',
-      svg5Std: 'Standard 5席：$406',
+      svg5Std: '5席 Std：$406',
       svg6Cap: '6人目のフル席：Standard 上限（最大5席）超過',
       svgProDelta: 'Pro移行の増加額：最小 +$1,688/月 (+416%)',
       svgStdFoot: 'Standard（シート費のみ）',
@@ -326,9 +327,9 @@ const ja = {
       '30日保存費と合計が空欄の理由：Better Stack の公式サイトと公開APIで GB あたりの取り込み単価は確認できますが、初月立ち上げや月跨ぎ保存の請求ルールが公開されていません。推測で誤った合計を出すより空欄で明示します。',
     sourcesToggle: '▸ 公式料金リンク（Better Stack）',
     regions: {
-      US: '米国（US）',
-      EU: '欧州（EU）',
-      SG: 'シンガポール（SG）'
+      US: '米国',
+      EU: '欧州',
+      SG: 'シンガポール'
     }
   },
   statusLabels: {

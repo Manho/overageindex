@@ -82,8 +82,9 @@ const ko = {
     svgAria: 'Datadog 로그 줄 수 5배 대비 단일 로그 크기 5배 추가 요금 비교 막대 그래프'
   },
   glossary: {
-    summary: '▸ 클라우드 로그 요금이 낯선가요? 30초 핵심 용어 4가지',
+    summary: '클라우드 로그 요금이 낯선가요? 30초 핵심 용어 4가지',
     toggleLabel: '펼쳐보기',
+    closeLabel: '접기',
     items: [
       {
         term: '1. 로그 용량(GB) vs 검색 가능 줄 수(M)',
@@ -225,7 +226,7 @@ const ko = {
         'New Relic Standard는 전체 권한(Full) 엔지니어를 최대 5명(월 $406)으로 제한합니다. 6번째 엔지니어에게도 Full 권한을 주면 조직 전체가 Pro 플랜(월 $2,094 이상)으로 올라가야 합니다. 다만 6번째 팀원에게 제한 권한인 $49 Core 좌석을 주면 월 $455에 맞출 수 있습니다.',
       shareBtn: 'New Relic 계산 공유',
       svgAria: 'New Relic 5명 Standard $406에서 6명 Pro $2,094 이상으로 뛰는 요금 도표',
-      svg5Std: 'Standard 5석: $406',
+      svg5Std: '5석 Std: $406',
       svg6Cap: '6번째 Full 좌석: Standard 상한(최대 5명) 초과',
       svgProDelta: 'Pro 전환 증가액: 최소 +$1,688/월 (+416%)',
       svgStdFoot: 'Standard (좌석 요금만)',
@@ -326,9 +327,9 @@ const ko = {
       '30일 보관비와 합계가 비어 있는 이유: Better Stack 공식 페이지와 가격 API로 GB당 수집 단가는 확실히 확인할 수 있지만, 첫 달 점진적 적재와 월 이월 보관비 계산 규칙은 공개되어 있지 않습니다. 추측 대신 빈칸으로 남깁니다.',
     sourcesToggle: '▸ 공식 가격 링크 (Better Stack)',
     regions: {
-      US: '미국 (US)',
-      EU: '유럽 (EU)',
-      SG: '싱가포르 (SG)'
+      US: '미국',
+      EU: '유럽',
+      SG: '싱가포르'
     }
   },
   statusLabels: {

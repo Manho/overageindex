@@ -64,7 +64,7 @@ const zhCN = {
       'early-team-80gb-floor': '05 · 小团队低用量：80 GB（触发 SigNoz $49 保底）',
       'signoz-floor-edge-122-5': '06 · SigNoz 刚好用满 $49 保底线（122.5 GB）',
       'ondemand-low-scan-3k': '07 · 不包月纯按量 · 查日志较少（月扫 3,000 GB）',
-      'exact-crossover-4-5k': '08 · 查询费追平点：OO = DD（扫 4,500 GB，$255）',
+      'exact-crossover-4-5k': '08 · 查询费打平点：OO = DD（扫 4,500 GB，$255）',
       'heavy-dashboard-scan-6k': '09 · 监控大盘高频轮询（月扫 6,000 GB）',
       'oo-query-unknown-refused': '10 · 不清楚每月查多少日志（OO 暂不算总价）',
       'recommit-flip-30m-10kb': '11 · 单条 10 KB 大日志（3,000 万条 · 次月打平）',
@@ -82,8 +82,9 @@ const zhCN = {
     svgAria: 'Datadog 条数暴增 5 倍与单条体积变大 5 倍的多出费用对比图'
   },
   glossary: {
-    summary: '▸ 不熟云日志计费？30 秒看懂这 4 个词',
+    summary: '不熟云日志计费？30 秒看懂这 4 个词',
     toggleLabel: '展开说明',
+    closeLabel: '收起说明',
     items: [
       {
         term: '1. 日志体积（GB）vs 可检索条数（M）',
@@ -203,7 +204,7 @@ const zhCN = {
     plateRight: '打平点：扫描 4,500 GB（$255.00）',
     svgAria: 'OpenObserve 与 Datadog 纯按量在扫描 4,500 GB、$255 处费用交叉的折线图',
     svgDdLabel: 'Datadog 纯按量 $255.00',
-    svgCrossLabel: '追平点：4,500 GB',
+    svgCrossLabel: '打平点：4,500 GB',
     svgSlopeLabel: '每多扫 1,500 GB +$15',
     tableAria: '不同查询扫描量下的三家账单对比',
     colQueryScan: '每月查日志扫描量',
@@ -225,7 +226,7 @@ const zhCN = {
         'New Relic Standard 版最多只允许开 5 个全权限（Full）工程师席位（合计 $406/月）。当团队第 6 个工程师也需要完整排障权限时，整套账号必须全部升到 Pro 版（至少 $2,094/月）——除非第 6 个人改用权限受限的 $49 Core 席位（合计 $455/月）。',
       shareBtn: '分享 New Relic 测算',
       svgAria: 'New Relic 从 5 个 Standard 席位 $406 跳升至 6 个 Pro 席位 $2,094 以上的示意图',
-      svg5Std: '5 人 Standard：$406',
+      svg5Std: '5 人 Std：$406',
       svg6Cap: '第 6 个全权限：触发 Standard 5 人封顶',
       svgProDelta: '整号升 Pro：每月至少多花 +$1,688 (+416%)',
       svgStdFoot: 'Standard 版（仅算席位费）',
@@ -326,9 +327,9 @@ const zhCN = {
       '为什么后两列留空：Better Stack 官网页面和公开定价接口可以核实每 GB 写入单价，但没有公开“首月逐步写入的日志在跨月时怎么算存储费”的真实账单细则。宁可留空说明，也不瞎猜一个可能算错的总价。',
     sourcesToggle: '▸ 查看官网价格链接（Better Stack）',
     regions: {
-      US: '美国（US）',
-      EU: '欧洲（EU）',
-      SG: '新加坡（SG）'
+      US: '美国',
+      EU: '欧洲',
+      SG: '新加坡'
     }
   },
   statusLabels: {

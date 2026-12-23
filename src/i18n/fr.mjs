@@ -82,8 +82,9 @@ const fr = {
     svgAria: 'Comparaison en barres du surcoût Datadog avec 5x plus de lignes contre lignes 5x plus lourdes'
   },
   glossary: {
-    summary: '▸ Nouveau dans la facturation des logs cloud ? 4 notions en 30 secondes',
+    summary: 'Nouveau dans la facturation des logs cloud ? 4 notions en 30 secondes',
     toggleLabel: 'Lire',
+    closeLabel: 'Masquer',
     items: [
       {
         term: '1. Volume de logs (GB) vs lignes consultables (M)',
@@ -225,7 +226,7 @@ const fr = {
         'New Relic Standard limite les ingénieurs en accès complet à 5 sièges ($406/mois). Donner l’accès complet à une 6e personne oblige toute l’organisation à passer en Pro ($2,094+/mois) — sauf si ce 6e membre utilise un siège Core limité à $49 ($455/mois).',
       shareBtn: 'Partager New Relic',
       svgAria: 'Schéma montrant le saut New Relic de $406 pour 5 sièges Standard à $2,094+ en Pro pour 6',
-      svg5Std: '5 sièges Std : $406',
+      svg5Std: '5 Std : $406',
       svg6Cap: '6e siège Full bloqué sur Standard (max 5)',
       svgProDelta: 'Passage Pro forcé : +$1,688/mois (+416%) min',
       svgStdFoot: 'Standard (sièges seuls)',

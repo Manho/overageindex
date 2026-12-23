@@ -86,8 +86,9 @@ const en = {
     svgAria: 'Bar comparison showing Datadog 5x more lines versus 5x bigger lines extra cost'
   },
   glossary: {
-    summary: '▸ New to cloud log billing? 30-second glossary (4 terms)',
+    summary: 'New to cloud log billing? 30-second glossary (4 terms)',
     toggleLabel: 'Read',
+    closeLabel: 'Hide',
     items: [
       {
         term: '1. Log Volume (GB) vs. Searchable Lines (M)',
@@ -229,7 +230,7 @@ const en = {
         'New Relic Standard caps full-access engineers at 5 seats ($406/mo total). Giving full observability access to a 6th engineer forces your entire organization onto Pro ($2,094+/mo) — unless that 6th teammate uses a limited $49 Core seat ($455/mo).',
       shareBtn: 'Share New Relic Calc',
       svgAria: 'Diagram showing New Relic cost jumping from $406 for 5 Standard seats to $2,094+ on Pro for 6 seats',
-      svg5Std: '5 Std seats: $406',
+      svg5Std: '5 Std: $406',
       svg6Cap: '6th Full seat blocked on Standard (max 5)',
       svgProDelta: 'Forced Pro jump: +$1,688/mo (+416%) min',
       svgStdFoot: 'Standard (seat fees only)',

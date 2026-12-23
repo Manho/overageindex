@@ -82,8 +82,9 @@ const de = {
     svgAria: 'Balkenvergleich der Datadog-Mehrkosten bei 5x mehr Zeilen gegenüber 5x größeren Zeilen'
   },
   glossary: {
-    summary: '▸ Neu bei Cloud-Log-Preisen? 4 Begriffe in 30 Sekunden erklärt',
+    summary: 'Neu bei Cloud-Log-Preisen? 4 Begriffe in 30 Sekunden erklärt',
     toggleLabel: 'Lesen',
+    closeLabel: 'Schließen',
     items: [
       {
         term: '1. Log-Volumen (GB) vs. durchsuchbare Zeilen (M)',
@@ -225,7 +226,7 @@ const de = {
         'New Relic Standard begrenzt Vollzugriff auf 5 Engineers ($406/Monat). Sobald eine 6. Person Vollzugriff braucht, muss das gesamte Konto auf Pro ($2,094+/Monat) wechseln — es sei denn, diese 6. Person nutzt einen eingeschränkten $49-Core-Seat ($455/Monat).',
       shareBtn: 'New Relic teilen',
       svgAria: 'Diagramm zum New Relic Preissprung von $406 bei 5 Standard-Seats auf $2,094+ bei 6 Pro-Seats',
-      svg5Std: '5 Std-Seats: $406',
+      svg5Std: '5 Std.: $406',
       svg6Cap: '6. Full-Seat auf Standard blockiert (max. 5)',
       svgProDelta: 'Pro-Sprung: mind. +$1,688/Mon. (+416%)',
       svgStdFoot: 'Standard (nur Seats)',

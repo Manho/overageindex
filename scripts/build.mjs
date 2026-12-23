@@ -178,7 +178,10 @@ function renderLayout({
   const cspMeta =
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'";
   const hreflangHtml = noindex ? '' : renderHreflangHead(pageKind);
-  const editionText = fmt(dict.nav.edition, { verifiedAt: schema.verifiedAt });
+  const editionHtml = esc(dict.nav.edition).replace(
+    '{verifiedAt}',
+    `<span class="nowrap">${esc(schema.verifiedAt)}</span>`
+  );
   const charterHtml = wrapEmailOff(esc(fmt(dict.footer.charterText, { email: SITE.contactEmail })));
   const offlineScopeHtml = esc(dict.footer.offlineScope).replace(
     '{cli}',
@@ -204,7 +207,7 @@ ${hreflangHtml ? `${hreflangHtml}\n` : ''}  <link rel="stylesheet" href="/assets
   <header class="masthead">
     <div class="masthead-inner">
       <a class="masthead-brand" href="${esc(dict.meta.homePath)}">${esc(SITE.brand)}</a>
-      <div class="masthead-edition">${esc(editionText)}</div>
+      <div class="masthead-edition">${editionHtml}</div>
       <nav class="masthead-nav" aria-label="${esc(dict.nav.primaryAria)}">
         <a class="nav-item${activeNav === 'home' ? ' is-active' : ''}" href="${esc(dict.meta.homePath)}"${activeNav === 'home' ? ' aria-current="page"' : ''}>${esc(dict.nav.simulator)}</a>
         <a class="nav-item${activeNav === 'methodology' ? ' is-active' : ''}" href="${esc(dict.meta.methodologyPath)}"${activeNav === 'methodology' ? ' aria-current="page"' : ''}>${esc(dict.nav.methodology)}</a>
@@ -547,8 +550,9 @@ function buildHomeHtml(dict) {
 
       <details class="editorial-drawer glossary-drawer" id="drawer-glossary">
         <summary>
-          <span>${esc(dict.glossary.summary)}</span>
-          <span class="mono">${esc(dict.glossary.toggleLabel)}</span>
+          <span class="glossary-title"><span class="glossary-marker" aria-hidden="true"></span>${esc(dict.glossary.summary)}</span>
+          <span class="mono glossary-closed-label">${esc(dict.glossary.toggleLabel)}</span>
+          <span class="mono glossary-open-label">${esc(dict.glossary.closeLabel)}</span>
         </summary>
         <div class="drawer-body">
           <dl class="glossary-grid">
@@ -763,16 +767,16 @@ function buildHomeHtml(dict) {
               </pattern>
             </defs>
             <line x1="18" y1="68" x2="522" y2="68" class="svg-axis"></line>
-            <rect x="24" y="42" width="70" height="26" fill="#1C1917"></rect>
-            <text x="24" y="36" class="svg-lbl-strong">${esc(N.svg5Std)}</text>
-            <line x1="126" y1="14" x2="126" y2="68" stroke="#B92B1E" stroke-width="2" stroke-dasharray="3 2"></line>
-            <text x="132" y="22" class="svg-lbl-red">${esc(N.svg6Cap)}</text>
-            <rect x="132" y="44" width="68" height="24" fill="#1C1917"></rect>
-            <rect x="200" y="44" width="268" height="24" fill="url(#hatch-nr)" stroke="#B92B1E" stroke-width="1"></rect>
-            <text x="476" y="60" class="svg-lbl-strong">$2,094</text>
-            <text x="200" y="38" class="svg-lbl-red">${esc(N.svgProDelta)}</text>
-            <text x="24" y="83" class="svg-lbl">${esc(N.svgStdFoot)}</text>
-            <text x="202" y="83" class="svg-lbl">${esc(N.svgProFoot)}</text>
+            <rect x="18" y="42" width="76" height="26" fill="#1C1917"></rect>
+            <text x="18" y="36" id="nr-svg-5std" class="svg-lbl-strong">${esc(N.svg5Std)}</text>
+            <line x1="148" y1="14" x2="148" y2="68" id="nr-svg-cap-line" stroke="#B92B1E" stroke-width="2" stroke-dasharray="3 2"></line>
+            <text x="156" y="22" id="nr-svg-6cap" class="svg-lbl-red">${esc(N.svg6Cap)}</text>
+            <rect x="156" y="44" width="60" height="24" fill="#1C1917"></rect>
+            <rect x="216" y="44" width="244" height="24" fill="url(#hatch-nr)" stroke="#B92B1E" stroke-width="1"></rect>
+            <text x="468" y="60" class="svg-lbl-strong">$2,094</text>
+            <text x="216" y="38" id="nr-svg-prodelta" class="svg-lbl-red">${esc(N.svgProDelta)}</text>
+            <text x="18" y="83" id="nr-svg-stdfoot" class="svg-lbl">${esc(N.svgStdFoot)}</text>
+            <text x="196" y="83" id="nr-svg-profoot" class="svg-lbl">${esc(N.svgProFoot)}</text>
           </svg>
 
           <div class="tabulator-strip" role="group" aria-label="${esc(N.presetsAria)}">

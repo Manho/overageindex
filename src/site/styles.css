@@ -153,6 +153,10 @@ textarea:focus-visible {
   display: none;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .sheet-wrap {
   max-width: 1200px;
   margin: 0 auto;
@@ -845,6 +849,26 @@ textarea:focus-visible {
 /* Closed-by-Default 30-Second Glossary Drawer */
 .glossary-drawer summary {
   color: var(--accent-prussian);
+}
+
+.glossary-marker::before {
+  content: "▸ ";
+}
+
+.glossary-drawer[open] .glossary-marker::before {
+  content: "▾ ";
+}
+
+.glossary-open-label {
+  display: none;
+}
+
+.glossary-drawer[open] .glossary-closed-label {
+  display: none;
+}
+
+.glossary-drawer[open] .glossary-open-label {
+  display: inline;
 }
 
 .glossary-grid {

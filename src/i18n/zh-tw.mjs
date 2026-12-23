@@ -82,8 +82,9 @@ const zhTW = {
     svgAria: 'Datadog 筆數暴增 5 倍與單筆容量變大 5 倍之帳單差額比例圖'
   },
   glossary: {
-    summary: '▸ 不熟雲端日誌計費？30 秒看懂這 4 個詞',
+    summary: '不熟雲端日誌計費？30 秒看懂這 4 個詞',
     toggleLabel: '展開說明',
+    closeLabel: '收合說明',
     items: [
       {
         term: '1. 資料匯入容量（GB）vs 可搜尋筆數（M）',
@@ -203,7 +204,7 @@ const zhTW = {
     plateRight: '打平點：掃描 4,500 GB（$255.00）',
     svgAria: 'OpenObserve 與 Datadog 純隨選於掃描 4,500 GB 與 $255 處交叉之折線圖',
     svgDdLabel: 'Datadog 純隨選 $255.00',
-    svgCrossLabel: '追平點：4,500 GB',
+    svgCrossLabel: '打平點：4,500 GB',
     svgSlopeLabel: '每多掃 1,500 GB +$15',
     tableAria: '不同查詢掃描量下的三家帳單對照',
     colQueryScan: '每月查詢掃描量',
@@ -225,7 +226,7 @@ const zhTW = {
         'New Relic Standard 方案最多只給開 5 個完整權限（Full）工程師席次（合計 $406/月）。一旦要給第 6 位工程師完整觀測權限，整組帳號就得全部升上 Pro 方案（至少 $2,094/月）——除非第 6 人改用權限受限的 $49 Core 席次（合計 $455/月）。',
       shareBtn: '分享 New Relic 試算',
       svgAria: 'New Relic 從 5 席 Standard $406 跳升至 6 席 Pro $2,094 以上之席次懸崖圖',
-      svg5Std: '5 席 Standard：$406',
+      svg5Std: '5 席 Std：$406',
       svg6Cap: '第 6 席 Full：撞上 Standard 5 席上限',
       svgProDelta: '整組升 Pro：每月至少多付 +$1,688 (+416%)',
       svgStdFoot: 'Standard 方案（僅計席次費）',
@@ -326,9 +327,9 @@ const zhTW = {
       '為何後兩欄留白：Better Stack 官網與公開定價 API 可確認每 GB 資料匯入單價，但未公開「首月逐步寫入的日誌在跨月時如何滾動計算儲存費」的帳單實證規則。寧可誠實留白，也不硬猜一個可能算錯的總額。',
     sourcesToggle: '▸ 檢視原廠牌價連結（Better Stack）',
     regions: {
-      US: '美國區（US）',
-      EU: '歐洲區（EU）',
-      SG: '新加坡區（SG）'
+      US: '美國區',
+      EU: '歐洲區',
+      SG: '新加坡區'
     }
   },
   statusLabels: {
