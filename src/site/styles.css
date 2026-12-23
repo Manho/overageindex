@@ -1789,7 +1789,7 @@ a[href^="mailto"] {
 
 .is-prose td.mono {
   font-size: 13px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .is-prose td a {
@@ -1902,6 +1902,12 @@ a[href^="mailto"] {
 
   .drawer-inputs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1180px) {
+  .table-wrap:has(> .is-prose) {
+    overflow-x: auto;
   }
 }
 
