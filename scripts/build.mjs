@@ -675,46 +675,48 @@ function buildHomeHtml(dict) {
         <span class="sec-meta">${esc(C.meta)}</span>
       </div>
       <p class="sec-intro">${esc(C.intro)}</p>
-      <div class="two-col-print">
+      <div class="crossover-stack">
         <div class="plate-box">
           <div class="plate-title">
             <span>${esc(C.plateTitle)}</span>
             <span>${esc(C.plateRight)}</span>
           </div>
-          <svg class="crossover-svg" viewBox="0 0 520 156" role="img" aria-label="${esc(C.svgAria)}">
+          <svg class="crossover-svg" viewBox="0 0 1080 240" role="img" aria-label="${esc(C.svgAria)}">
             <defs>
               <pattern id="hatch-cross" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                 <rect width="6" height="6" fill="#FCECEB"></rect>
                 <line x1="0" y1="0" x2="0" y2="6" stroke="#B92B1E" stroke-width="1.5"></line>
               </pattern>
             </defs>
-            <polygon points="316,65.7 496,33.9 496,65.7" fill="url(#hatch-cross)"></polygon>
-            <line x1="46" y1="124" x2="496" y2="124" class="svg-axis"></line>
-            <line x1="46" y1="18" x2="46" y2="124" class="svg-axis"></line>
-            <line x1="46" y1="71" x2="496" y2="71" class="svg-grid"></line>
-            <line x1="46" y1="18" x2="496" y2="18" class="svg-grid"></line>
-            <line x1="46" y1="65.7" x2="496" y2="65.7" stroke="#234B5E" stroke-width="1.75" stroke-dasharray="5 4"></line>
-            <line x1="46" y1="113.4" x2="316" y2="65.7" stroke="#1C1917" stroke-width="2"></line>
-            <line x1="316" y1="65.7" x2="496" y2="33.9" stroke="#B92B1E" stroke-width="2.25"></line>
-            <line x1="316" y1="65.7" x2="316" y2="124" stroke="#234B5E" stroke-width="1" stroke-dasharray="2 3"></line>
-            <circle cx="226" cy="81.6" r="3" fill="#1C1917"></circle>
-            <circle cx="316" cy="65.7" r="4.5" fill="#234B5E"></circle>
-            <circle cx="406" cy="49.8" r="3.5" fill="#B92B1E"></circle>
-            <text x="40" y="127" text-anchor="end" class="svg-lbl">$200</text>
-            <text x="40" y="69" text-anchor="end" class="svg-lbl-strong">$255</text>
-            <text x="40" y="21" text-anchor="end" class="svg-lbl">$300</text>
-            <text x="46" y="143" text-anchor="middle" class="svg-lbl">0</text>
-            <text x="226" y="143" text-anchor="middle" class="svg-lbl">3,000 GB</text>
-            <text x="316" y="143" text-anchor="middle" class="svg-lbl-strong">4,500 GB</text>
-            <text x="406" y="143" text-anchor="middle" class="svg-lbl">6,000 GB</text>
-            <text x="492" y="143" text-anchor="end" class="svg-lbl">7,500</text>
-            <text x="54" y="59" class="svg-lbl-prussian">${esc(C.svgDdLabel)}</text>
-            <text x="324" y="83" class="svg-lbl-strong">${esc(C.svgCrossLabel)}</text>
-            <text x="394" y="30" class="svg-lbl-red">${esc(C.svgSlopeLabel)}</text>
+            <polygon points="650,104.5 1030,53.5 1030,104.5" fill="url(#hatch-cross)"></polygon>
+            <line x1="80" y1="198" x2="1030" y2="198" class="svg-axis"></line>
+            <line x1="80" y1="28" x2="80" y2="198" class="svg-axis"></line>
+            <line x1="80" y1="155.5" x2="1030" y2="155.5" class="svg-grid"></line>
+            <line x1="80" y1="70.5" x2="1030" y2="70.5" class="svg-grid"></line>
+            <line x1="80" y1="28" x2="1030" y2="28" class="svg-grid"></line>
+            <line x1="80" y1="104.5" x2="1030" y2="104.5" stroke="#234B5E" stroke-width="1.75" stroke-dasharray="6 4"></line>
+            <line x1="80" y1="181" x2="650" y2="104.5" stroke="#1C1917" stroke-width="2.25"></line>
+            <line x1="650" y1="104.5" x2="1030" y2="53.5" stroke="#B92B1E" stroke-width="2.5"></line>
+            <line x1="650" y1="104.5" x2="650" y2="198" stroke="#234B5E" stroke-width="1.25" stroke-dasharray="3 3"></line>
+            <circle cx="460" cy="130" r="3.5" fill="#1C1917"></circle>
+            <circle cx="650" cy="104.5" r="5" fill="#234B5E"></circle>
+            <circle cx="840" cy="79" r="4" fill="#B92B1E"></circle>
+            <text x="68" y="202" text-anchor="end" class="svg-lbl">$200</text>
+            <text x="68" y="109" text-anchor="end" class="svg-lbl-strong">$255</text>
+            <text x="68" y="32" text-anchor="end" class="svg-lbl">$300</text>
+            <text x="80" y="224" text-anchor="middle" class="svg-lbl">0</text>
+            <text x="270" y="224" text-anchor="middle" class="svg-lbl">1,500 GB</text>
+            <text x="460" y="224" text-anchor="middle" class="svg-lbl">3,000 GB</text>
+            <text x="650" y="224" text-anchor="middle" class="svg-lbl-strong">4,500 GB</text>
+            <text x="840" y="224" text-anchor="middle" class="svg-lbl">6,000 GB</text>
+            <text x="1030" y="224" text-anchor="end" class="svg-lbl">7,500 GB</text>
+            <text x="96" y="92" class="svg-lbl-prussian">${esc(C.svgDdLabel)}</text>
+            <text x="666" y="132" class="svg-lbl-strong">${esc(C.svgCrossLabel)}</text>
+            <text x="830" y="54" text-anchor="end" class="svg-lbl-red">${esc(C.svgSlopeLabel)}</text>
           </svg>
         </div>
 
-        <div>
+        <div class="crossover-band">
           <div id="crossover-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(C.tableAria)}">
             <table class="ref-table">
               <thead>
@@ -730,10 +732,10 @@ function buildHomeHtml(dict) {
             </table>
           </div>
           <div class="crossover-actions">
-            <div class="tabulator-strip" role="group" aria-label="${esc(C.loadAria)}">
-              <button type="button" id="btn-cross-3000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '3,000' }))}</button>
-              <button type="button" id="btn-cross-4500" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '4,500' }))}</button>
-              <button type="button" id="btn-cross-6000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '6,000' }))}</button>
+            <div class="crossover-presets" role="group" aria-label="${esc(C.loadAria)}">
+              <button type="button" id="btn-cross-3000" class="action-btn" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '3,000' }))}</button>
+              <button type="button" id="btn-cross-4500" class="action-btn" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '4,500' }))}</button>
+              <button type="button" id="btn-cross-6000" class="action-btn" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '6,000' }))}</button>
             </div>
           </div>
           <p class="readout-note">${esc(C.note)}</p>
@@ -759,24 +761,24 @@ function buildHomeHtml(dict) {
           <span id="nr-share-feedback" class="copy-feedback" aria-live="polite"></span>
           <p class="drill-intro">${esc(N.intro)}</p>
 
-          <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="${esc(N.svgAria)}">
+          <svg class="drill-plate-svg" viewBox="0 0 600 96" role="img" aria-label="${esc(N.svgAria)}">
             <defs>
               <pattern id="hatch-nr" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                 <rect width="6" height="6" fill="#FCECEB"></rect>
                 <line x1="0" y1="0" x2="0" y2="6" stroke="#B92B1E" stroke-width="1.75"></line>
               </pattern>
             </defs>
-            <line x1="18" y1="68" x2="522" y2="68" class="svg-axis"></line>
-            <rect x="18" y="42" width="76" height="26" fill="#1C1917"></rect>
+            <line x1="18" y1="68" x2="582" y2="68" class="svg-axis"></line>
+            <rect x="18" y="42" width="84" height="26" fill="#1C1917"></rect>
             <text x="18" y="36" id="nr-svg-5std" class="svg-lbl-strong">${esc(N.svg5Std)}</text>
-            <line x1="148" y1="14" x2="148" y2="68" id="nr-svg-cap-line" stroke="#B92B1E" stroke-width="2" stroke-dasharray="3 2"></line>
-            <text x="156" y="22" id="nr-svg-6cap" class="svg-lbl-red">${esc(N.svg6Cap)}</text>
-            <rect x="156" y="44" width="60" height="24" fill="#1C1917"></rect>
-            <rect x="216" y="44" width="244" height="24" fill="url(#hatch-nr)" stroke="#B92B1E" stroke-width="1"></rect>
-            <text x="468" y="60" class="svg-lbl-strong">$2,094</text>
-            <text x="216" y="38" id="nr-svg-prodelta" class="svg-lbl-red">${esc(N.svgProDelta)}</text>
-            <text x="18" y="83" id="nr-svg-stdfoot" class="svg-lbl">${esc(N.svgStdFoot)}</text>
-            <text x="196" y="83" id="nr-svg-profoot" class="svg-lbl">${esc(N.svgProFoot)}</text>
+            <line x1="160" y1="14" x2="160" y2="68" id="nr-svg-cap-line" stroke="#B92B1E" stroke-width="2" stroke-dasharray="3 2"></line>
+            <text x="168" y="22" id="nr-svg-6cap" class="svg-lbl-red">${esc(N.svg6Cap)}</text>
+            <rect x="168" y="44" width="66" height="24" fill="#1C1917"></rect>
+            <rect x="234" y="44" width="278" height="24" fill="url(#hatch-nr)" stroke="#B92B1E" stroke-width="1"></rect>
+            <text x="520" y="60" class="svg-lbl-strong">$2,094</text>
+            <text x="234" y="38" id="nr-svg-prodelta" class="svg-lbl-red">${esc(N.svgProDelta)}</text>
+            <text x="18" y="85" id="nr-svg-stdfoot" class="svg-lbl">${esc(N.svgStdFoot)}</text>
+            <text x="582" y="85" text-anchor="end" id="nr-svg-profoot" class="svg-lbl">${esc(N.svgProFoot)}</text>
           </svg>
 
           <div class="tabulator-strip" role="group" aria-label="${esc(N.presetsAria)}">
