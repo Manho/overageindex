@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   checkSources,
   extractStructuralSnapshot,
+  stripChromeHtml,
   MAX_BODY_BYTES,
   DEFAULT_STATE_PATH,
   POLICY_DOC_CONFIGS
@@ -595,23 +596,45 @@ test('Regression [P1-1]: policy_doc strips HC_THROTTLE timestamps, DD_LOG_BILLIN
       [false, false, false]
     );
 
-    // Real billing-rule edits -> detected cleanly (HC missing anchor quarantined OR DD/BS pending_review)
+    // Real billing-rule edits -> detected with alert: true (anchor-breaking edits on an established
+    // vendor doc emit pending_review + missingAnchors + alert: true; never silent!)
     variant = 'rule_change';
     out = await checkSources({ sources, state, allowLocal: true });
-    // HC_THROTTLE changed "two months in a row" -> quarantined on missing_policy_anchors (or pending_review if anchor kept)
+    // HC_THROTTLE changed "two months in a row" while other vendor anchors remain -> pending_review + alert: true + missingAnchors
     assert.equal(out.results[0].id, 'HC_THROTTLE');
-    assert.equal(out.results[0].status, 'quarantined');
-    assert.equal(out.results[0].reason, 'missing_policy_anchors');
-    // DD_LOG_BILLING changed "50% premium" -> quarantined on missing_policy_anchors
+    assert.equal(out.results[0].status, 'pending_review');
+    assert.equal(out.results[0].reason, 'policy_anchor_changed');
+    assert.equal(out.results[0].alert, true);
+    assert.deepEqual(out.results[0].missingAnchors, ['two months in a row']);
+    assert.equal(out.results[0].freezeComparison, false);
+    // DD_LOG_BILLING changed "50% premium" -> pending_review + alert: true + missingAnchors
     assert.equal(out.results[1].id, 'DD_LOG_BILLING');
-    assert.equal(out.results[1].status, 'quarantined');
-    assert.equal(out.results[1].reason, 'missing_policy_anchors');
+    assert.equal(out.results[1].status, 'pending_review');
+    assert.equal(out.results[1].reason, 'policy_anchor_changed');
+    assert.equal(out.results[1].alert, true);
+    assert.deepEqual(out.results[1].missingAnchors, ['50% premium']);
+    assert.equal(out.results[1].freezeComparison, false);
     // BS_API_DOCS kept anchors but changed auth requirement -> pending_review (alert: true, freezeComparison: false)
     assert.equal(out.results[2].id, 'BS_API_DOCS');
     assert.equal(out.results[2].status, 'pending_review');
     assert.equal(out.results[2].reason, 'policy_doc_changed');
     assert.equal(out.results[2].alert, true);
     assert.equal(out.results[2].freezeComparison, false);
+
+    // Also verify "Last updated a year ago" / "Last updated an hour ago" are stripped cleanly
+    const aYearSnap = extractStructuralSnapshot(
+      '<html><body><h1>I got a message saying my events are being "throttled." What gives?</h1><div>Last updated a year ago</div><p>Honeycomb engages event throttling when an account exceeds EPM for two months in a row; removed after 72 consecutive hours.</p></body></html>',
+      'text/html',
+      POLICY_DOC_CONFIGS.HC_THROTTLE
+    );
+    const anHourSnap = extractStructuralSnapshot(
+      '<html><body><h1>I got a message saying my events are being "throttled." What gives?</h1><div>Last updated an hour ago</div><p>Honeycomb engages event throttling when an account exceeds EPM for two months in a row; removed after 72 consecutive hours.</p></body></html>',
+      'text/html',
+      POLICY_DOC_CONFIGS.HC_THROTTLE
+    );
+    assert.equal(aYearSnap.ok, true);
+    assert.equal(anHourSnap.ok, true);
+    assert.equal(aYearSnap.structuralDigest, anHourSnap.structuralDigest);
   } finally {
     await new Promise((r) => server.close(r));
   }
@@ -712,6 +735,26 @@ test('Regression [P2-4]: JSON pricing endpoints quarantine error/challenge/empty
   assert.equal(emptyData.ok, false);
   assert.equal(emptyData.reason, 'empty_json_payload');
 
+  const successFalse = extractStructuralSnapshot('{"success":false}', 'application/json');
+  assert.equal(successFalse.ok, false);
+  assert.equal(successFalse.reason, 'json_error_response');
+
+  const code500 = extractStructuralSnapshot('{"code":500,"msg":"internal error"}', 'application/json');
+  assert.equal(code500.ok, false);
+  assert.equal(code500.reason, 'json_error_response');
+
+  const arrayErr = extractStructuralSnapshot('[{"error":"unauthorized"}]', 'application/json');
+  assert.equal(arrayErr.ok, false);
+  assert.equal(arrayErr.reason, 'challenge_or_login_wall');
+
+  const dataErrItem = extractStructuralSnapshot('{"data":[{"error":"x"}]}', 'application/json');
+  assert.equal(dataErrItem.ok, false);
+  assert.equal(dataErrItem.reason, 'json_error_response');
+
+  const dataNonPricing = extractStructuralSnapshot('{"data":[{"id":"note","text":"maintenance"}]}', 'application/json');
+  assert.equal(dataNonPricing.ok, false);
+  assert.equal(dataNonPricing.reason, 'invalid_json_pricing_payload');
+
   const validBsApi = extractStructuralSnapshot(
     JSON.stringify({
       data: [{ id: 'logs:ingestion:us', type: 'price', attributes: { price: 0.15, unit: 'GB' } }]
@@ -765,4 +808,64 @@ test('Regression [P2-7]: malformed 400KB+ unclosed HTML completes in linear time
   assert.equal(snap.ok, false);
   assert.equal(snap.reason, 'missing_rates_or_units');
   assert.ok(elapsedMs < 200, `Expected linear-time parsing <200ms on malformed HTML, took ${elapsedMs.toFixed(1)}ms`);
+});
+
+test('Regression [R2-P1]: literal "<script" inside a <script> block does NOT leave subsequent <script> tags unstripped', () => {
+  const htmlV1 = `<!doctype html><html><head>
+    <script>const snippet = "<script src=\\"https://example.com/a.js\\">"; console.log(snippet);</script>
+    <script>/* analytics v1 */</script>
+  </head><body><main><p>Logs: $0.15 / GB</p></main></body></html>`;
+
+  const htmlV2 = `<!doctype html><html><head>
+    <script>const snippet = "<script src=\\"https://example.com/a.js\\">"; console.log(snippet);</script>
+    <script>/* promo note: $99 / month inside JS comment */ const fake = "$99 / month";</script>
+  </head><body><main><p>Logs: $0.15 / GB</p></main></body></html>`;
+
+  const stripped1 = stripChromeHtml(htmlV1);
+  const stripped2 = stripChromeHtml(htmlV2);
+  assert.equal(/<script\b/i.test(stripped1), false, 'All <script> blocks must be stripped from v1');
+  assert.equal(/<script\b/i.test(stripped2), false, 'All <script> blocks must be stripped from v2');
+  assert.equal(stripped2.includes('$99 / month'), false, 'JS comment/string inside subsequent <script> must be stripped');
+
+  const snap1 = extractStructuralSnapshot(htmlV1, 'text/html');
+  const snap2 = extractStructuralSnapshot(htmlV2, 'text/html');
+  assert.equal(snap1.ok, true);
+  assert.equal(snap2.ok, true);
+  assert.equal(snap1.structuralDigest, snap2.structuralDigest);
+  assert.equal(
+    snap2.rates.some((r) => r.value === '99'),
+    false,
+    'Rates inside <script> must NEVER leak into extracted pricing rates'
+  );
+});
+
+test('Regression [R2-P2]: soft-404 with 0 matching anchors on policy_doc is quarantined WITH alert: true and missingAnchors', async () => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(
+      '<html><head><title>Page Not Found</title></head><body><main><h1>We moved this page</h1><p>Explore our observability platform documentation and customer stories to learn more about monitoring modern cloud infrastructure at scale.</p></main></body></html>'
+    );
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const out = await checkSources({
+      sources: [
+        {
+          id: 'GF_METRICS_DOCS',
+          vendor: 'Grafana Cloud',
+          url: `http://127.0.0.1:${port}/moved`,
+          ...POLICY_DOC_CONFIGS.GF_METRICS_DOCS
+        }
+      ],
+      state: { GF_METRICS_DOCS: { structuralDigest: 'prior-digest' } },
+      allowLocal: true
+    });
+    assert.equal(out.results[0].status, 'quarantined');
+    assert.equal(out.results[0].reason, 'missing_policy_anchors');
+    assert.equal(out.results[0].alert, true);
+    assert.deepEqual(out.results[0].missingAnchors, POLICY_DOC_CONFIGS.GF_METRICS_DOCS.anchors);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
 });

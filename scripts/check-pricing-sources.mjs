@@ -98,7 +98,9 @@ const JSON_CHALLENGE_PATTERNS = [
 const SHORT_CHALLENGE_TEXT_MAX = 4000;
 
 const RELATIVE_UPDATED_RE =
-  /\b(?:last\s+)?updated\s+\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago\b/gi;
+  /\b(?:last\s+)?updated\s+(?:\d+|an?)\s+(?:second|minute|hour|day|week|month|year)s?\s+ago\b/gi;
+
+const RAW_TEXT_TAGS = new Set(['script', 'style', 'title']);
 
 const TABLE_UNIT_HINT_RE =
   /\b(gb(?:-?hours?|-?hrs?)?|tb|mb|1m\b|million|events?|logs?|samples?|data\s+points?|series|users?|seats?|hosts?|containers?|spans?|traces?|monitors?|checks?|month|mo|year|yr|day|hour|hr|ingest(?:ed|ion)?|retention|storage|compute|query|queries|per\s+unit|per\s+gb|billed\s+(?:annually|month-to-month|on-demand))\b/i;
@@ -170,53 +172,49 @@ function stripHtmlCommentsLinear(html) {
 }
 
 function createCloseTagFinder(lower) {
-  const cache = new Map();
+  const eofFrom = new Map();
   return function findNextClose(tagName, from) {
-    const cached = cache.get(tagName);
-    if (cached === -1) return -1;
-    if (cached !== undefined && cached >= from) return cached;
+    const noCloseAt = eofFrom.get(tagName);
+    if (noCloseAt !== undefined && from >= noCloseAt) return -1;
     const needle = `</${tagName}`;
     let search = from;
     while (search < lower.length) {
       const idx = lower.indexOf(needle, search);
       if (idx === -1) {
-        cache.set(tagName, -1);
+        eofFrom.set(tagName, noCloseAt === undefined ? from : Math.min(noCloseAt, from));
         return -1;
       }
       const after = lower[idx + needle.length];
       if (after === '>' || after === ' ' || after === '\t' || after === '\n' || after === '\r' || after === '\f') {
-        cache.set(tagName, idx);
         return idx;
       }
       search = idx + 2;
     }
-    cache.set(tagName, -1);
+    eofFrom.set(tagName, noCloseAt === undefined ? from : Math.min(noCloseAt, from));
     return -1;
   };
 }
 
 function createOpenTagFinder(lower) {
-  const cache = new Map();
+  const eofFrom = new Map();
   return function findNextOpen(tagName, from) {
-    const cached = cache.get(tagName);
-    if (cached === -1) return -1;
-    if (cached !== undefined && cached >= from) return cached;
+    const noOpenAt = eofFrom.get(tagName);
+    if (noOpenAt !== undefined && from >= noOpenAt) return -1;
     const needle = `<${tagName}`;
     let search = from;
     while (search < lower.length) {
       const idx = lower.indexOf(needle, search);
       if (idx === -1) {
-        cache.set(tagName, -1);
+        eofFrom.set(tagName, noOpenAt === undefined ? from : Math.min(noOpenAt, from));
         return -1;
       }
       const after = lower[idx + needle.length];
       if (isTagBoundary(after)) {
-        cache.set(tagName, idx);
         return idx;
       }
       search = idx + 1;
     }
-    cache.set(tagName, -1);
+    eofFrom.set(tagName, noOpenAt === undefined ? from : Math.min(noOpenAt, from));
     return -1;
   };
 }
@@ -262,7 +260,7 @@ function findTagBlocks(html, tagNames, { nested = false, attrPredicate = null } 
       continue;
     }
 
-    if (nested) {
+    if (nested && !RAW_TEXT_TAGS.has(tag)) {
       let scan = openEnd + 1;
       let depth = 1;
       while (depth > 0) {
@@ -331,9 +329,12 @@ function stripTagBlocks(html, tagNames, options = {}) {
   return parts.join('');
 }
 
-function stripChromeHtml(html) {
+export function stripChromeHtml(html) {
   const noComments = stripHtmlCommentsLinear(html);
-  return stripTagBlocks(noComments, ['script', 'style', 'noscript', 'svg', 'nav', 'header', 'footer'], {
+  // Strip raw-text non-nested <script>/<style> blocks first so literal "<nav>"/"<script>"
+  // inside JS strings or CSS never confuses nested HTML chrome stripping.
+  const noRawText = stripTagBlocks(noComments, ['script', 'style'], { nested: false });
+  return stripTagBlocks(noRawText, ['noscript', 'svg', 'nav', 'header', 'footer'], {
     nested: true
   });
 }
@@ -629,6 +630,52 @@ function extractPolicyDocText(strippedHtml, articleRegion = null) {
   return regional.replace(RELATIVE_UPDATED_RE, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function classifyJsonError(canonical) {
+  for (const pat of JSON_CHALLENGE_PATTERNS) {
+    if (pat.test(canonical)) {
+      return { ok: false, reason: 'challenge_or_login_wall' };
+    }
+  }
+  return { ok: false, reason: 'json_error_response' };
+}
+
+function isJsonErrorObject(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  if ('error' in obj && obj.error !== null && obj.error !== false && obj.error !== undefined) return true;
+  if ('errors' in obj && obj.errors !== null && obj.errors !== false && (!Array.isArray(obj.errors) || obj.errors.length > 0)) {
+    return true;
+  }
+  if (obj.success === false || obj.ok === false) return true;
+  if (typeof obj.code === 'number' && obj.code >= 400) return true;
+  if (typeof obj.status === 'number' && obj.status >= 400) return true;
+  if (typeof obj.status === 'string' && /^(?:error|fail|failed|denied|blocked|unauthorized|forbidden)$/i.test(obj.status)) {
+    return true;
+  }
+  if (
+    (typeof obj.message === 'string' || typeof obj.msg === 'string') &&
+    !('data' in obj) &&
+    !('prices' in obj) &&
+    !('items' in obj)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function hasPricingFields(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  const checkContainer = (c) => {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
+    for (const [k, v] of Object.entries(c)) {
+      if (/(?:price|rate|cost|amount)/i.test(k) && (typeof v === 'number' || typeof v === 'string')) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return checkContainer(obj) || checkContainer(obj.attributes);
+}
+
 function validateJsonPricingPayload(raw) {
   let parsed;
   try {
@@ -643,23 +690,30 @@ function validateJsonPricingPayload(raw) {
 
   const canonical = JSON.stringify(parsed);
 
-  if (!Array.isArray(parsed)) {
-    const hasExplicitError =
-      'error' in parsed ||
-      'errors' in parsed ||
-      (typeof parsed.message === 'string' && !('data' in parsed) && !('prices' in parsed) && !('items' in parsed));
-    if (hasExplicitError) {
-      for (const pat of JSON_CHALLENGE_PATTERNS) {
-        if (pat.test(canonical)) {
-          return { ok: false, reason: 'challenge_or_login_wall' };
-        }
-      }
-      return { ok: false, reason: 'json_error_response' };
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) {
+      return { ok: false, reason: 'empty_json_payload' };
+    }
+    if (parsed.some((item) => isJsonErrorObject(item))) {
+      return classifyJsonError(canonical);
+    }
+    if (!parsed.some((item) => hasPricingFields(item))) {
+      return { ok: false, reason: 'invalid_json_pricing_payload' };
+    }
+  } else {
+    if (isJsonErrorObject(parsed)) {
+      return classifyJsonError(canonical);
     }
 
     if ('data' in parsed) {
       if (!Array.isArray(parsed.data) || parsed.data.length === 0) {
         return { ok: false, reason: 'empty_json_payload' };
+      }
+      if (parsed.data.some((item) => isJsonErrorObject(item))) {
+        return classifyJsonError(canonical);
+      }
+      if (!parsed.data.some((item) => hasPricingFields(item))) {
+        return { ok: false, reason: 'invalid_json_pricing_payload' };
       }
     } else {
       if (Object.keys(parsed).length === 0) {
@@ -672,9 +726,21 @@ function validateJsonPricingPayload(raw) {
           }
         }
       }
+      const listField = Array.isArray(parsed.prices)
+        ? parsed.prices
+        : Array.isArray(parsed.items)
+          ? parsed.items
+          : null;
+      if (listField) {
+        if (listField.length === 0) return { ok: false, reason: 'empty_json_payload' };
+        if (listField.some((item) => isJsonErrorObject(item))) return classifyJsonError(canonical);
+        if (!listField.some((item) => hasPricingFields(item))) {
+          return { ok: false, reason: 'invalid_json_pricing_payload' };
+        }
+      } else if (!hasPricingFields(parsed)) {
+        return { ok: false, reason: 'invalid_json_pricing_payload' };
+      }
     }
-  } else if (parsed.length === 0) {
-    return { ok: false, reason: 'empty_json_payload' };
   }
 
   return {
@@ -725,7 +791,15 @@ export function extractStructuralSnapshot(body, contentType = 'text/html', optio
       const lowerDoc = docText.toLowerCase();
       const missingAnchors = anchors.filter((a) => !lowerDoc.includes(String(a).toLowerCase()));
       if (missingAnchors.length > 0) {
-        return { ok: false, reason: 'missing_policy_anchors', missingAnchors };
+        return {
+          ok: false,
+          mode: 'policy_doc',
+          reason: 'missing_policy_anchors',
+          missingAnchors,
+          matchedAnchorsCount: anchors.length - missingAnchors.length,
+          totalAnchors: anchors.length,
+          structuralDigest: sha256(docText)
+        };
       }
     }
     const docDigest = sha256(docText);
@@ -1129,17 +1203,67 @@ export async function checkSources({
     });
 
     if (!snap.ok) {
+      // Policy doc anchor-breaking edit on an existing baseline where other vendor anchors
+      // still match (e.g. "50% premium" -> "75% premium" or "two months in a row" -> "one month"):
+      // alert via pending_review with missingAnchors rather than silent quarantine.
+      if (
+        snap.reason === 'missing_policy_anchors' &&
+        Boolean(entry.structuralDigest) &&
+        snap.matchedAnchorsCount > 0
+      ) {
+        const dedupKey = `${src.id}|policy_anchor|${entry.structuralDigest}|${snap.structuralDigest}`;
+        const seenKeys = new Set(entry.dedupKeys || []);
+        entry.pendingPolicyDigest = snap.structuralDigest;
+        if (seenKeys.has(dedupKey)) {
+          nextState[src.id] = entry;
+          results.push({
+            id: src.id,
+            httpStatus: 200,
+            status: 'duplicate_suppressed',
+            reason: 'policy_anchor_changed',
+            missingAnchors: snap.missingAnchors,
+            dedupKey,
+            freezeComparison: Boolean(entry.freezeComparison),
+            liveRatesPreserved: true,
+            alert: false
+          });
+          continue;
+        }
+        seenKeys.add(dedupKey);
+        entry.dedupKeys = [...seenKeys];
+        nextState[src.id] = entry;
+        results.push({
+          id: src.id,
+          httpStatus: 200,
+          status: 'pending_review',
+          reason: 'policy_anchor_changed',
+          missingAnchors: snap.missingAnchors,
+          dedupKey,
+          oldDigest: entry.structuralDigest,
+          newDigest: snap.structuralDigest,
+          freezeComparison: Boolean(entry.freezeComparison),
+          liveRatesPreserved: true,
+          alert: true
+        });
+        continue;
+      }
+
       entry.inIncident = true;
       entry.lastQuarantineReason = snap.reason;
       nextState[src.id] = entry;
-      results.push({
+      const quarantinedResult = {
         id: src.id,
         httpStatus: 200,
         status: 'quarantined',
         reason: snap.reason,
         freezeComparison: true,
         liveRatesPreserved: true
-      });
+      };
+      if (snap.reason === 'missing_policy_anchors') {
+        quarantinedResult.missingAnchors = snap.missingAnchors;
+        quarantinedResult.alert = true;
+      }
+      results.push(quarantinedResult);
       continue;
     }
 
