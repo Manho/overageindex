@@ -1,4 +1,4 @@
-// Client-side interactive controller for OverageIndex v2.0 (Direction B · Archival Print Broadsheet).
+// Client-side interactive controller for OverageIndex v2.
 // Runs 100% in memory using the identical deterministic Rat engine as scripts/recompute.mjs.
 // Driven by single-source locale dictionary injected via bootApp(dict).
 // Zero network requests after initial asset load; zero inline style= mutations (strict style-src 'self' CSP).
@@ -19,6 +19,19 @@ import { buildLocalizedMarkdown } from './markdown-i18n.mjs';
 import { WORKLOAD_SCENARIOS } from './scenarios.mjs';
 import { fmt, localizeEngineError } from './i18n/format.mjs';
 import { initLangSwitcher } from './lang-switch.mjs';
+import {
+  esc as escapeHtml,
+  bare,
+  num,
+  verdictGeometry,
+  verdictRatio,
+  ratioSize,
+  ledgerRows,
+  crossoverTable,
+  recommitTable,
+  betterStackTable,
+  grafanaGeometry
+} from './render.mjs';
 
 const DEFAULT_STATE = {
   ingestedGB: WORKLOAD_SCENARIOS[0].ingestedGB,
@@ -46,14 +59,6 @@ let isStale = false;
 
 function $(id) {
   return document.getElementById(id);
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function isBlank(v) {
@@ -175,19 +180,17 @@ function renderVerdictBox(sim) {
   const ddPay = payCmp.rows.find((r) => r.vendor === 'Datadog');
   if (!ddSync || !ddPay || ddSync.delta === null || ddPay.delta === null) return;
 
-  const syncDeltaNum = Number(ddSync.delta.toFixed(2));
-  const syncOvgNum = ddSync.indexOverageDelta ? Number(ddSync.indexOverageDelta.toFixed(2)) : 0;
-  const syncIngNum = Math.max(0, syncDeltaNum - syncOvgNum);
-  const payDeltaNum = Number(ddPay.delta.toFixed(2));
-
-  const ratioStr = !ddPay.delta.isZero() ? `${ddSync.delta.div(ddPay.delta).toFixed(1)}×` : '1.0×';
+  const ratioStr = verdictRatio(ddSync, ddPay);
 
   if ($('vbox-kicker-text')) {
     $('vbox-kicker-text').textContent = fmt(dict.verdict.kicker, {
-      extraGB: syncCmp.expanded.delta.extraGB.formatNumber(0)
+      extraGB: num(dict, syncCmp.expanded.delta.extraGB.formatNumber(0))
     });
   }
-  if ($('vbox-ratio')) $('vbox-ratio').textContent = ratioStr;
+  if ($('vbox-ratio')) {
+    $('vbox-ratio').textContent = ratioStr;
+    $('vbox-ratio').dataset.size = ratioSize(ratioStr);
+  }
   if ($('pod-sync-delta')) $('pod-sync-delta').textContent = ddSync.delta.formatUSD({ signed: true });
   if ($('pod-sync-note')) {
     $('pod-sync-note').textContent = fmt(dict.verdict.overageNote, {
@@ -195,18 +198,19 @@ function renderVerdictBox(sim) {
     });
   }
   if ($('pod-payload-delta')) $('pod-payload-delta').textContent = ddPay.delta.formatUSD({ signed: true });
-  if ($('vbox-lbl-sync')) $('vbox-lbl-sync').textContent = ddSync.delta.formatUSD({ signed: true });
-  if ($('vbox-lbl-pay')) $('vbox-lbl-pay').textContent = ddPay.delta.formatUSD({ signed: true });
 
-  const maxBar = Math.max(syncDeltaNum, payDeltaNum, 1);
-  const sIngW = syncIngNum > 0 ? Math.max(5, Math.round((syncIngNum / maxBar) * 248)) : 0;
-  const sOvgW = syncOvgNum > 0 ? Math.min(248 - sIngW, Math.round((syncOvgNum / maxBar) * 248)) : 0;
-  const pIngW = payDeltaNum > 0 ? Math.max(5, Math.round((payDeltaNum / maxBar) * 248)) : 0;
+  // The paragraph works through one fixed example; show it only while it matches the bars
+  const isExample =
+    syncCmp.expanded.delta.extraGB.formatNumber(0) === '40' &&
+    ddSync.delta.formatUSD() === '$154.00' &&
+    ddPay.delta.formatUSD() === '$4.00';
+  document.querySelector('.vbox-explain')?.classList.toggle('is-hidden', !isExample);
 
-  $('vbox-bar-sync-ing')?.setAttribute('width', String(sIngW));
-  $('vbox-bar-sync-ovg')?.setAttribute('x', String(sIngW));
-  $('vbox-bar-sync-ovg')?.setAttribute('width', String(sOvgW));
-  $('vbox-bar-pay-ing')?.setAttribute('width', String(pIngW));
+  const g = verdictGeometry(ddSync, ddPay);
+  $('vbox-bar-sync-ing')?.setAttribute('width', String(g.syncIng));
+  $('vbox-bar-sync-ovg')?.setAttribute('x', String(g.syncIng));
+  $('vbox-bar-sync-ovg')?.setAttribute('width', String(g.syncOvg));
+  $('vbox-bar-pay-ing')?.setAttribute('width', String(g.payIng));
 }
 
 function renderMainLedger(sim) {
@@ -217,130 +221,16 @@ function renderMainLedger(sim) {
 
   const exp = sim.expanded;
   const L = dict.ledger;
-  const maxRowDelta = Math.max(
-    ...sim.rows.map((r) => (r.delta !== null ? Math.abs(Number(r.delta.toFixed(2))) : 0)),
-    1
-  );
 
-  tbody.innerHTML = sim.rows
-    .map((row) => {
-      const vendorKey = row.vendor === 'Datadog' ? 'dd' : row.vendor === 'OpenObserve' ? 'oo' : 'sz';
-
-      const baseSub =
-        row.vendor === 'Datadog'
-          ? `${exp.baseline.ingestedGB.formatNumber(0)} GB / ${exp.baseline.indexedM.formatNumber(0)}M`
-          : row.vendor === 'OpenObserve'
-            ? exp.baseline.queryGB === null
-              ? fmt(L.ingestPrefix, { amount: row.baseline.lines[0].amount.formatUSD() })
-              : `Q = ${exp.baseline.queryGB.formatNumber(0)} GB`
-            : row.baseline.floorApplied
-              ? L.floorActive
-              : `${exp.baseline.ingestedGB.formatNumber(0)} GB × $0.40`;
-
-      const incSub =
-        row.vendor === 'Datadog'
-          ? `${exp.incident.ingestedGB.formatNumber(0)} GB / ${exp.incident.indexedM.formatNumber(0)}M`
-          : row.vendor === 'OpenObserve'
-            ? exp.incident.queryGB === null
-              ? fmt(L.ingestPrefix, { amount: row.incident.lines[0].amount.formatUSD() })
-              : `Q = ${exp.incident.queryGB.formatNumber(0)} GB`
-            : row.incident.floorApplied
-              ? L.floorActive
-              : `${exp.incident.ingestedGB.formatNumber(0)} GB × $0.40`;
-
-      const baseCell =
-        row.baseline.total !== null
-          ? `<div class="amt-ink">${escapeHtml(row.baseline.total.formatUSD())}</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`
-          : `<div class="amt-refused">${escapeHtml(L.totalRefused)}</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`;
-
-      const incCell =
-        row.incident.total !== null
-          ? `<div class="amt-ink" id="val-${vendorKey}-inc">${escapeHtml(row.incident.total.formatUSD())}</div><div class="amt-sub">${escapeHtml(incSub)}</div>`
-          : `<div class="amt-refused" id="val-${vendorKey}-inc">${escapeHtml(L.totalRefused)}</div><div class="amt-sub">${escapeHtml(incSub)}</div>`;
-
-      let deltaHtml;
-      if (row.delta === null) {
-        const ingDelta = row.incident.lines[0].amount.sub(row.baseline.lines[0].amount);
-        deltaHtml = `<div class="delta-stack">
-          <div class="delta-line"><span class="amt-refused" id="val-${vendorKey}-delta">${escapeHtml(L.refusedQUnknown)}</span></div>
-          <div class="delta-caption">${escapeHtml(fmt(L.ingestDeltaOnly, { amount: ingDelta.formatUSD({ signed: true }) }))}</div>
-        </div>`;
-      } else {
-        const deltaVal = Number(row.delta.toFixed(2));
-        const ovgVal = row.indexOverageDelta ? Number(row.indexOverageDelta.toFixed(2)) : 0;
-        const isPenalty = ovgVal > 0.001;
-        const barTotal = Math.round((Math.abs(deltaVal) / maxRowDelta) * 180);
-        const ingDeltaVal = Math.max(0, deltaVal - ovgVal);
-        const barIng =
-          deltaVal > 0 ? Math.max(ingDeltaVal > 0 ? 4 : 0, Math.round((ingDeltaVal / maxRowDelta) * 180)) : 0;
-        const barOvg = isPenalty ? Math.max(0, barTotal - barIng) : 0;
-
-        const caption = isPenalty
-          ? fmt(L.captionOverage, { amount: row.indexOverageDelta.formatUSD() })
-          : row.vendor === 'Datadog' && deltaVal > 0
-            ? L.captionDdIngestOnly
-            : deltaVal > 0
-              ? L.captionLinearIngest
-              : row.vendor === 'SigNoz' && row.incident.floorApplied
-                ? L.captionFloorAbsorbed
-                : L.captionNoSpike;
-
-        deltaHtml = `<div class="delta-stack">
-          <div class="delta-line">
-            <span class="delta-num${isPenalty ? ' is-vermilion' : ''}" id="val-${vendorKey}-delta">${escapeHtml(row.delta.formatUSD({ signed: true }))}</span>
-            <svg class="delta-svg" viewBox="0 0 180 12" aria-hidden="true">
-              <rect x="0" y="2" width="180" height="8" fill="#EFECE4"></rect>
-              <rect x="0" y="2" width="${isPenalty ? barIng : barTotal}" height="8" fill="#1C1917"></rect>
-              ${barOvg > 0 ? `<rect x="${barIng}" y="2" width="${barOvg}" height="8" fill="url(#hatch-vermilion)" stroke="#B92B1E" stroke-width="0.75"></rect>` : ''}
-            </svg>
-          </div>
-          <div class="delta-caption${isPenalty ? ' is-red' : ''}">${escapeHtml(caption)}</div>
-        </div>`;
-      }
-
-      const lineBreakdowns = row.incident.lines
-        .map((l) => {
-          const amt = l.missing ? L.unknownRefused : l.amount.formatUSD();
-          const lineLabel = (L.lineLabels && L.lineLabels[`${row.planId}:${l.id}`]) || l.label;
-          const formulaDisp = l.missing ? L.unknownRefused : l.formulaText;
-          return `<div>${escapeHtml(lineLabel)}: ${escapeHtml(formulaDisp)} = <strong>${escapeHtml(amt)}</strong></div>`;
-        })
-        .join('');
-
-      const allRefs = [...new Set([...row.incident.refs, ...row.incident.lines.flatMap((l) => l.refs)])];
-      const basisText = (L.planContractBasis && L.planContractBasis[row.planId]) || row.contractBasis;
-      const totalFormulaDisp =
-        row.incident.total === null ? L.totalRefused : row.incident.totalFormulaText;
-
-      return `<tr data-vendor="${escapeHtml(row.vendor)}">
-        <td class="col-vendor">
-          <div class="v-head">
-            <span class="v-name">${escapeHtml(row.displayName)}</span>
-            <span class="status-mark" data-status="${escapeHtml(row.status)}">${escapeHtml(statusLabel(row.status))}</span>
-          </div>
-          <div class="v-sub">
-            <span class="v-basis-text">${escapeHtml(basisText)}</span>
-          </div>
-          <details class="formula-toggle">
-            <summary>${escapeHtml(L.formulaToggle)}</summary>
-            <div class="formula-note">
-              ${lineBreakdowns}
-              <div>${escapeHtml(L.totalLabel)}: ${escapeHtml(totalFormulaDisp)}</div>
-              <ul>${renderSourceLinks(allRefs)}</ul>
-            </div>
-          </details>
-        </td>
-        <td class="col-base num">${baseCell}</td>
-        <td class="col-inc num">${incCell}</td>
-        <td class="col-delta">${deltaHtml}</td>
-      </tr>`;
-    })
-    .join('');
+  // Keep any open "exact math" panels open while numbers update around them.
+  const openKeys = [...tbody.querySelectorAll('details[open]')].map((d) => d.dataset.key);
+  tbody.innerHTML = ledgerRows({ sim, dict, sources: renderSourceLinks });
+  for (const d of tbody.querySelectorAll('details')) d.open = openKeys.includes(d.dataset.key);
 
   if ($('ledger-scope-readout')) {
     $('ledger-scope-readout').textContent = fmt(L.scopeReadout, {
-      gb: exp.incident.ingestedGB.formatNumber(0),
-      events: exp.incident.indexedM.formatNumber(0),
+      gb: num(dict, exp.incident.ingestedGB.formatNumber(0)),
+      events: num(dict, exp.incident.indexedM.formatNumber(0)),
       rev: PRICING_SCHEMA.revision,
       stale: isStale ? L.staleTag : ''
     });
@@ -349,10 +239,10 @@ function renderMainLedger(sim) {
   if ($('avg-bytes-hint')) {
     const avgTxt = sim.derived.avgBytesBaseline
       ? fmt(L.avgBytesDerived, {
-          base: sim.derived.avgBytesBaseline.formatNumber(0),
+          base: num(dict, sim.derived.avgBytesBaseline.formatNumber(0)),
           inc:
             sim.inputs.spikeMode !== 'baseline' && sim.derived.avgBytesIncident
-              ? fmt(L.avgBytesArrow, { inc: sim.derived.avgBytesIncident.formatNumber(0) })
+              ? fmt(L.avgBytesArrow, { inc: num(dict, sim.derived.avgBytesIncident.formatNumber(0)) })
               : ''
         })
       : L.avgBytesNA;
@@ -369,16 +259,16 @@ function renderMainLedger(sim) {
           ? D.modePayloadShort
           : D.modeBaselineShort;
     const qText =
-      exp.incident.queryGB === null ? D.unknownText : `${exp.incident.queryGB.formatNumber(0)} GB`;
+      exp.incident.queryGB === null ? D.unknownText : `${num(dict, exp.incident.queryGB.formatNumber(0))} GB`;
     const activeDesc =
       sim.inputs.spikeMode === 'baseline'
         ? D.modeBaselineDesc
         : fmt(D.modeActiveDesc, {
-            hours: sim.inputs.spikeWindowHours.formatNumber(0),
-            factor: sim.inputs.spikeFactor.formatNumber(2),
+            hours: num(dict, sim.inputs.spikeWindowHours.formatNumber(0)),
+            factor: num(dict, sim.inputs.spikeFactor.formatNumber(2)),
             mode: modeLabel
           });
-    customSum.firstElementChild.textContent = fmt(D.customSummary, { active: activeDesc, q: qText });
+    customSum.firstElementChild.textContent = bare(fmt(D.customSummary, { active: activeDesc, q: qText }));
   }
 
   updateTabulatorStates();
@@ -387,40 +277,13 @@ function renderMainLedger(sim) {
 function renderCrossoverDrawer() {
   const out = $('crossover-output');
   if (!out) return;
-  const C = dict.crossover;
   const cross = computeQueryCrossover(PRICING_SCHEMA, {
     ingestedGB: '300',
     indexedM: '60',
     queryPoints: ['3000', '4500', '6000']
   });
 
-  const rowsHtml = cross.points
-    .map((p) => {
-      const qStr = p.queryGB.toFixed(0);
-      const isSelected = String(state.crossQ) === qStr;
-      const isHigher = !p.diffVsDatadog.isZero() && !p.diffVsDatadog.isNegative();
-      return `<tr${isSelected ? ' class="is-cross"' : ''}>
-        <td class="mono">${escapeHtml(p.queryGB.formatNumber(0))} GB</td>
-        <td class="num mono">${escapeHtml(p.openObserve.total.formatUSD())}</td>
-        <td class="num mono">${escapeHtml(p.datadogOnDemand.total.formatUSD())}</td>
-        <td class="num mono${isHigher ? ' delta-caption is-red' : ''}">${escapeHtml(p.diffVsDatadog.formatUSD({ signed: true }))}</td>
-        <td class="num mono">${escapeHtml(p.signozStandalone.total.formatUSD())}</td>
-      </tr>`;
-    })
-    .join('');
-
-  out.innerHTML = `<table class="ref-table">
-    <thead>
-      <tr>
-        <th>${escapeHtml(C.colQueryScan)}</th>
-        <th class="num">${escapeHtml(C.colOO)}</th>
-        <th class="num">${escapeHtml(C.colDd)}</th>
-        <th class="num">${escapeHtml(C.colDiff)}</th>
-        <th class="num">${escapeHtml(C.colSzRef)}</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>`;
+  out.innerHTML = crossoverTable(cross, dict, state.crossQ);
 
   for (const qVal of ['3000', '4500', '6000']) {
     const btn = $(`btn-cross-${qVal}`);
@@ -460,12 +323,12 @@ function renderRecommitDrawer() {
 
   if (sum && sum.firstElementChild) {
     const bytesTxt = refFlip.flipAvgBytes
-      ? fmt(D.bPerEvt, { bytes: refFlip.flipAvgBytes.formatNumber(0) })
+      ? fmt(D.bPerEvt, { bytes: num(dict, refFlip.flipAvgBytes.formatNumber(0)) })
       : 'N/A';
-    sum.firstElementChild.textContent = fmt(D.recommitSummary, {
-      events: refFlip.flipEventsM.formatNumber(2),
+    sum.firstElementChild.textContent = bare(fmt(D.recommitSummary, {
+      events: num(dict, refFlip.flipEventsM.formatNumber(2)),
       bytes: bytesTxt
-    });
+    }));
   }
 
   const pts = ['29', '30', '31'].map((m) =>
@@ -476,29 +339,7 @@ function renderRecommitDrawer() {
     })
   );
 
-  const rowsHtml = pts
-    .map((r) => {
-      const avgB = r.ingestedGB.mul(1000).div(r.indexedM);
-      return `<tr>
-        <td class="num mono">${escapeHtml(r.indexedM.formatNumber(0))}M (${escapeHtml(fmt(D.bPerEvt, { bytes: avgB.formatNumber(0) }))})</td>
-        <td class="num mono">${escapeHtml(r.datadogRecommit.total.formatUSD())}</td>
-        <td class="num mono">${escapeHtml(r.signozStandalone.total.formatUSD())}</td>
-        <td class="num mono">${escapeHtml(r.datadogLocked.total.formatUSD())}</td>
-      </tr>`;
-    })
-    .join('');
-
-  out.innerHTML = `<table class="ref-table">
-    <thead>
-      <tr>
-        <th class="num">${escapeHtml(D.colIndexedEvents)}</th>
-        <th class="num">${escapeHtml(D.colDdRecommit)}</th>
-        <th class="num">${escapeHtml(D.colSzStandalone)}</th>
-        <th class="num">${escapeHtml(fmt(D.colDdLocked, { commit: currentCommit }))}</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
+  out.innerHTML = `${recommitTable(pts, dict, currentCommit)}
   <p class="readout-note">${escapeHtml(fmt(D.recommitNoteRuntime, { commit: currentCommit }))}</p>`;
 }
 
@@ -622,12 +463,11 @@ function renderGrafanaDrill() {
   const excessNum = Number(res.excessSeries.toFixed(0));
   const hasExcess = !res.excessSeries.isZero();
 
-  const incW = Math.min(100, Math.round((Math.min(billableNum, 10000) / 50000) * 500));
-  const excW = Math.min(400, Math.round((excessNum / 50000) * 500));
-  $('gf-svg-included')?.setAttribute('width', String(incW));
-  $('gf-svg-excess')?.setAttribute('width', String(excW));
+  const g = grafanaGeometry(billableNum, excessNum);
+  $('gf-svg-included')?.setAttribute('width', String(g.included));
+  $('gf-svg-excess')?.setAttribute('width', String(g.excess));
   if ($('gf-svg-active-lbl')) {
-    $('gf-svg-active-lbl').textContent = fmt(G.svgBillable, { n: res.billableSeries.formatNumber(0) });
+    $('gf-svg-active-lbl').textContent = fmt(G.svgBillable, { n: num(dict, res.billableSeries.formatNumber(0)) });
   }
   const excLbl = $('gf-svg-excess-lbl');
   if (excLbl) {
@@ -635,7 +475,7 @@ function renderGrafanaDrill() {
     excLbl.setAttribute('class', hasExcess ? 'svg-lbl-red' : 'svg-lbl-secondary');
     excLbl.textContent = hasExcess
       ? fmt(G.svgExcess, {
-          excess: res.excessSeries.formatNumber(0),
+          excess: num(dict, res.excessSeries.formatNumber(0)),
           cost: res.illustrativeFirstTierUSD.formatUSD()
         })
       : G.svgWithinFree;
@@ -649,15 +489,15 @@ function renderGrafanaDrill() {
   out.innerHTML = `<div class="dpm-grid">
     <div class="dpm-cell">
       <span class="dpm-label">${escapeHtml(G.lblDpm)}</span>
-      <span class="dpm-value" id="gf-out-dpm">${escapeHtml(res.totalDpm.formatNumber(0))}</span>
+      <span class="dpm-value" id="gf-out-dpm">${escapeHtml(num(dict, res.totalDpm.formatNumber(0)))}</span>
     </div>
     <div class="dpm-cell">
       <span class="dpm-label">${escapeHtml(G.lblBillable)}</span>
-      <span class="dpm-value" id="gf-out-billable">${escapeHtml(res.billableSeries.formatNumber(0))}</span>
+      <span class="dpm-value" id="gf-out-billable">${escapeHtml(num(dict, res.billableSeries.formatNumber(0)))}</span>
     </div>
     <div class="dpm-cell">
       <span class="dpm-label">${escapeHtml(G.lblExcess)}</span>
-      <span class="dpm-value${hasExcess ? ' is-red' : ''}" id="gf-out-excess">${escapeHtml(res.excessSeries.formatNumber(0))}</span>
+      <span class="dpm-value${hasExcess ? ' is-red' : ''}" id="gf-out-excess">${escapeHtml(num(dict, res.excessSeries.formatNumber(0)))}</span>
     </div>
     <div class="dpm-cell">
       <span class="dpm-label">${escapeHtml(G.lblCost)}</span>
@@ -687,42 +527,14 @@ function renderBetterStackRef() {
 
   if ($('bs-scope-meta')) {
     $('bs-scope-meta').textContent = fmt(B.meta, {
-      ingested: res.ingestedGB.formatNumber(0),
+      ingested: num(dict, res.ingestedGB.formatNumber(0)),
       free: res.freeIngestGB.formatNumber(0),
       days: res.freeRetentionDays,
-      billable: res.billableIngestGB.formatNumber(2)
+      billable: num(dict, res.billableIngestGB.formatNumber(2))
     });
   }
 
-  const rowsHtml = res.regions
-    .map((r) => {
-      const regionName = (B.regions && B.regions[r.code]) || r.label;
-      return `<tr>
-      <td>${escapeHtml(regionName)} (${escapeHtml(r.code)})</td>
-      <td class="num mono">${escapeHtml(r.ingestRate.formatUSD())} / GB</td>
-      <td class="num mono">${escapeHtml(r.billableIngestGB.formatNumber(2))} GB</td>
-      <td class="num mono"><strong>${escapeHtml(r.ingestUSD.formatUSD())}</strong></td>
-      <td class="num mono">${escapeHtml(r.retentionRate.formatUSD())} ${escapeHtml(B.gbMoUnit)}</td>
-      <td class="num mono amt-refused">${escapeHtml(B.unverifiedRefused)}</td>
-      <td class="num mono amt-refused">${escapeHtml(B.unverifiedRefused)}</td>
-    </tr>`;
-    })
-    .join('');
-
-  out.innerHTML = `<table class="ref-table">
-    <thead>
-      <tr>
-        <th>${escapeHtml(B.colRegion)}</th>
-        <th class="num">${escapeHtml(B.colIngestRate)}</th>
-        <th class="num">${escapeHtml(B.colBillable)}</th>
-        <th class="num">${escapeHtml(B.colIngestFee)}</th>
-        <th class="num">${escapeHtml(B.colRetentionList)}</th>
-        <th class="num">${escapeHtml(B.colRetentionFee)}</th>
-        <th class="num">${escapeHtml(B.colTotal30d)}</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
+  out.innerHTML = `${betterStackTable(res, dict)}
   <p class="readout-note">${escapeHtml(B.unverifiedNote)}</p>`;
 }
 

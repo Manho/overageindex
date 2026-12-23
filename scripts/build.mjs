@@ -21,6 +21,24 @@ import {
 } from '../src/engine/drills.mjs';
 import { SITE } from '../src/site/config.mjs';
 import { WORKLOAD_SCENARIOS } from '../src/site/scenarios.mjs';
+import {
+  esc,
+  bare,
+  num,
+  verdictGeometry,
+  verdictRatio,
+  ratioSize,
+  verdictBars,
+  ledgerRows,
+  refTable,
+  crossoverTable,
+  recommitTable,
+  betterStackTable,
+  crossoverChart,
+  newRelicChart,
+  grafanaGeometry,
+  grafanaChart
+} from '../src/site/render.mjs';
 import { LOCALE_META } from '../src/i18n/locales.mjs';
 import { fmt } from '../src/i18n/format.mjs';
 
@@ -50,14 +68,6 @@ const dist = resolve(root, 'dist');
 
 const schemaRaw = readFileSync(resolve(root, 'data/pricing-schemas.json'), 'utf8');
 const schema = assertValidPricingSchema(JSON.parse(schemaRaw));
-
-function esc(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function wrapEmailOff(html) {
   const emailEsc = esc(SITE.contactEmail);
@@ -157,7 +167,7 @@ function renderLangSwitcher(dict, pageKind) {
   }).join('');
 
   return `<details class="lang-switcher">
-          <summary class="lang-trigger" aria-label="${esc(dict.nav.langAria)}"><span>${esc(dict.meta.shortLabel)}</span><span class="lang-caret" aria-hidden="true">▾</span></summary>
+          <summary class="lang-trigger" aria-label="${esc(dict.nav.langAria)}"><span>${esc(dict.meta.shortLabel)}</span><span class="lang-caret" aria-hidden="true"></span></summary>
           <ul class="lang-menu" aria-label="${esc(dict.nav.langAria)}">${items}</ul>
         </details>`;
 }
@@ -243,21 +253,8 @@ function buildHomeHtml(dict) {
   const ddSyncRow = defaultSim.rows.find((r) => r.vendor === 'Datadog');
   const ddPayloadRow = payloadCmpSim.rows.find((r) => r.vendor === 'Datadog');
 
-  const syncDeltaNum = Number(ddSyncRow.delta.toFixed(2));
-  const syncOvgNum = Number(ddSyncRow.indexOverageDelta.toFixed(2));
-  const syncIngNum = syncDeltaNum - syncOvgNum;
-  const payloadDeltaNum = Number(ddPayloadRow.delta.toFixed(2));
-  const divergenceRatio = ddSyncRow.delta.div(ddPayloadRow.delta).toFixed(1);
-
-  const maxVboxBar = Math.max(syncDeltaNum, payloadDeltaNum, 1);
-  const vboxSyncIngW = Math.max(5, Math.round((syncIngNum / maxVboxBar) * 248));
-  const vboxSyncOvgW = Math.min(248 - vboxSyncIngW, Math.round((syncOvgNum / maxVboxBar) * 248));
-  const vboxPayIngW = Math.max(5, Math.round((payloadDeltaNum / maxVboxBar) * 248));
-
-  const maxRowDelta = Math.max(
-    ...defaultSim.rows.map((r) => (r.delta ? Math.abs(Number(r.delta.toFixed(2))) : 0)),
-    1
-  );
+  const divergenceRatio = verdictRatio(ddSyncRow, ddPayloadRow);
+  const verdictGeo = verdictGeometry(ddSyncRow, ddPayloadRow);
 
   const L = dict.ledger;
   const H = dict.hero;
@@ -268,136 +265,24 @@ function buildHomeHtml(dict) {
   const G = dict.drills.gf;
   const B = dict.betterStack;
 
-  const preRenderedRows = defaultSim.rows
-    .map((row) => {
-      const lineBreakdowns = row.incident.lines
-        .map((l) => {
-          const lineLabel = (L.lineLabels && L.lineLabels[`${row.planId}:${l.id}`]) || l.label;
-          return `<div>${esc(lineLabel)}: ${esc(l.formulaText)} = <strong>${esc(l.amount.formatUSD())}</strong></div>`;
-        })
-        .join('');
-      const allRefs = [...new Set([...row.incident.refs, ...row.incident.lines.flatMap((l) => l.refs)])];
-
-      const deltaVal = Number(row.delta.toFixed(2));
-      const ovgVal = row.indexOverageDelta ? Number(row.indexOverageDelta.toFixed(2)) : 0;
-      const isPenalty = ovgVal > 0.001;
-      const barTotal = Math.round((Math.abs(deltaVal) / maxRowDelta) * 180);
-      const ingDeltaVal = Math.max(0, deltaVal - ovgVal);
-      const barIng = deltaVal > 0 ? Math.max(ingDeltaVal > 0 ? 4 : 0, Math.round((ingDeltaVal / maxRowDelta) * 180)) : 0;
-      const barOvg = isPenalty ? Math.max(0, barTotal - barIng) : 0;
-
-      const baseSub =
-        row.vendor === 'Datadog'
-          ? `${defaultSim.expanded.baseline.ingestedGB.formatNumber(0)} GB / ${defaultSim.expanded.baseline.indexedM.formatNumber(0)}M`
-          : row.vendor === 'OpenObserve'
-            ? `Q = ${defaultSim.expanded.baseline.queryGB.formatNumber(0)} GB`
-            : `${defaultSim.expanded.baseline.ingestedGB.formatNumber(0)} GB × $0.40`;
-      const incSub =
-        row.vendor === 'Datadog'
-          ? `${defaultSim.expanded.incident.ingestedGB.formatNumber(0)} GB / ${defaultSim.expanded.incident.indexedM.formatNumber(0)}M`
-          : row.vendor === 'OpenObserve'
-            ? `Q = ${defaultSim.expanded.incident.queryGB.formatNumber(0)} GB`
-            : `${defaultSim.expanded.incident.ingestedGB.formatNumber(0)} GB × $0.40`;
-
-      const deltaCaption = isPenalty
-        ? fmt(L.captionOverage, { amount: row.indexOverageDelta.formatUSD() })
-        : L.captionLinearIngest;
-
-      const vendorKey = row.vendor === 'Datadog' ? 'dd' : row.vendor === 'OpenObserve' ? 'oo' : 'sz';
-      const basisText = (L.planContractBasis && L.planContractBasis[row.planId]) || row.contractBasis;
-
-      return `<tr data-vendor="${esc(row.vendor)}">
-        <td class="col-vendor">
-          <div class="v-head">
-            <span class="v-name">${esc(row.displayName)}</span>
-            <span class="status-mark" data-status="${esc(row.status)}">${esc(statusLabel(dict, row.status))}</span>
-          </div>
-          <div class="v-sub">
-            <span class="v-basis-text">${esc(basisText)}</span>
-          </div>
-          <details class="formula-toggle">
-            <summary>${esc(L.formulaToggle)}</summary>
-            <div class="formula-note">
-              ${lineBreakdowns}
-              <div>${esc(L.totalLabel)}: ${esc(row.incident.totalFormulaText)}</div>
-              <ul>${renderSourceListHtml(dict, allRefs)}</ul>
-            </div>
-          </details>
-        </td>
-        <td class="col-base num">
-          <div class="amt-ink">${esc(row.baseline.total.formatUSD())}</div>
-          <div class="amt-sub">${esc(baseSub)}</div>
-        </td>
-        <td class="col-inc num">
-          <div class="amt-ink" id="val-${vendorKey}-inc">${esc(row.incident.total.formatUSD())}</div>
-          <div class="amt-sub">${esc(incSub)}</div>
-        </td>
-        <td class="col-delta">
-          <div class="delta-stack">
-            <div class="delta-line">
-              <span class="delta-num${isPenalty ? ' is-vermilion' : ''}" id="val-${vendorKey}-delta">${esc(row.delta.formatUSD({ signed: true }))}</span>
-              <svg class="delta-svg" viewBox="0 0 180 12" aria-hidden="true">
-                <rect x="0" y="2" width="180" height="8" fill="#EFECE4"></rect>
-                <rect x="0" y="2" width="${isPenalty ? barIng : barTotal}" height="8" fill="#1C1917"></rect>
-                ${barOvg > 0 ? `<rect x="${barIng}" y="2" width="${barOvg}" height="8" fill="url(#hatch-vermilion)" stroke="#B92B1E" stroke-width="0.75"></rect>` : ''}
-              </svg>
-            </div>
-            <div class="delta-caption${isPenalty ? ' is-red' : ''}">${esc(deltaCaption)}</div>
-          </div>
-        </td>
-      </tr>`;
-    })
-    .join('');
-
-  const crossover = computeQueryCrossover(schema);
-  const crossoverRows = crossover.points
-    .map((p) => {
-      const isCross = p.diffVsDatadog.isZero();
-      const isHigher = !isCross && !p.diffVsDatadog.isNegative();
-      return `<tr${isCross ? ' class="is-cross"' : ''}>
-        <td class="mono">${esc(p.queryGB.formatNumber(0))} GB</td>
-        <td class="num mono">${esc(p.openObserve.total.formatUSD())}</td>
-        <td class="num mono">${esc(p.datadogOnDemand.total.formatUSD())}</td>
-        <td class="num mono${isHigher ? ' delta-caption is-red' : ''}">${esc(p.diffVsDatadog.formatUSD({ signed: true }))}</td>
-        <td class="num mono">${esc(p.signozStandalone.total.formatUSD())}</td>
-      </tr>`;
-    })
-    .join('');
-
-  const recommitPoints = ['29', '30', '31'].map((m) =>
-    computeNextMonthRecommit(schema, { ingestedGB: '300', indexedM: m, lockedCommittedM: '300' })
+  const preRenderedRows = ledgerRows({
+    sim: defaultSim,
+    dict,
+    sources: (refs) => renderSourceListHtml(dict, refs)
+  });
+  const crossoverTableHtml = crossoverTable(computeQueryCrossover(schema), dict, '4500');
+  const recommitTableHtml = recommitTable(
+    ['29', '30', '31'].map((m) =>
+      computeNextMonthRecommit(schema, { ingestedGB: '300', indexedM: m, lockedCommittedM: '300' })
+    ),
+    dict,
+    '300'
   );
-  const recommitRows = recommitPoints
-    .map((r) => {
-      const avgB = r.ingestedGB.mul(1000).div(r.indexedM);
-      return `<tr>
-        <td class="num mono">${esc(r.indexedM.formatNumber(0))}M (${esc(fmt(D.bPerEvt, { bytes: avgB.formatNumber(0) }))})</td>
-        <td class="num mono">${esc(r.datadogRecommit.total.formatUSD())}</td>
-        <td class="num mono">${esc(r.signozStandalone.total.formatUSD())}</td>
-        <td class="num mono">${esc(r.datadogLocked.total.formatUSD())}</td>
-      </tr>`;
-    })
-    .join('');
 
   const nr5 = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: 5, coreUsers: 0 });
   const gf60 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '60' });
   const gf15 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '15' });
   const bs303 = evaluateBetterStackRegional(schema, { ingestedGB: '303' });
-
-  const bsRows = bs303.regions
-    .map((r) => {
-      const regionName = (B.regions && B.regions[r.code]) || r.label;
-      return `<tr>
-      <td>${esc(regionName)} (${esc(r.code)})</td>
-      <td class="num mono">${esc(r.ingestRate.formatUSD())} / GB</td>
-      <td class="num mono">${esc(r.billableIngestGB.formatNumber(2))} GB</td>
-      <td class="num mono"><strong>${esc(r.ingestUSD.formatUSD())}</strong></td>
-      <td class="num mono">${esc(r.retentionRate.formatUSD())} ${esc(B.gbMoUnit)}</td>
-      <td class="num mono amt-refused">${esc(B.unverifiedRefused)}</td>
-      <td class="num mono amt-refused">${esc(B.unverifiedRefused)}</td>
-    </tr>`;
-    })
-    .join('');
 
   const scenarioOptionsHtml = WORKLOAD_SCENARIOS.map((sc, idx) => {
     const label = (H.scenarios && H.scenarios[sc.id]) || sc.label;
@@ -419,140 +304,135 @@ function buildHomeHtml(dict) {
     rev: schema.revision,
     stale: ''
   });
-  const avgHintText = `${fmt(L.avgBytesDerived, { base: '1,000', inc: '' })} · ${L.inMemoryNote}`;
-  const customActiveDesc = fmt(D.modeActiveDesc, { hours: '24', factor: '5.00', mode: D.modeSyncShort });
-  const customSummaryText = fmt(D.customSummary, { active: customActiveDesc, q: '3,000 GB' });
+  const avgHintText = `${fmt(L.avgBytesDerived, { base: num(dict, '1,000'), inc: '' })} · ${L.inMemoryNote}`;
+  const customActiveDesc = fmt(D.modeActiveDesc, { hours: '24', factor: num(dict, '5.00'), mode: D.modeSyncShort });
+  const customSummaryText = fmt(D.customSummary, { active: customActiveDesc, q: `${num(dict, '3,000')} GB` });
   const recommitSummaryText = fmt(D.recommitSummary, {
-    events: '30.00',
-    bytes: fmt(D.bPerEvt, { bytes: '10,000' })
+    events: num(dict, '30.00'),
+    bytes: fmt(D.bPerEvt, { bytes: num(dict, '10,000') })
   });
   const bsMetaText = fmt(B.meta, {
     ingested: '303',
     free: '3',
     days: '3',
-    billable: '300.00'
+    billable: num(dict, '300.00')
   });
 
   const bodyHtml = `
     <div id="global-error-banner" class="banner-error is-hidden" role="alert"></div>
 
-    <div class="mobile-stack">
-      <div class="front-page">
-        <div class="front-title">
-          <h1>${esc(dict.meta.h1)}</h1>
-          <p class="deck-line">${esc(dict.nav.deck)}</p>
+    <section class="hero">
+      <h1>${esc(dict.meta.h1)}</h1>
+      <p class="deck-line">${esc(dict.nav.deck)}</p>
+    </section>
+
+    <section class="verdict" aria-live="polite">
+      <div class="verdict-figure">
+        <p class="vbox-label" id="vbox-kicker-text">${esc(fmt(V.kicker, { extraGB: num(dict, defaultSim.expanded.delta.extraGB.formatNumber(0)) }))}</p>
+        <p class="vbox-ratio" id="vbox-ratio" data-size="${ratioSize(divergenceRatio)}">${esc(divergenceRatio)}</p>
+      </div>
+      <div class="verdict-scale" role="group" aria-label="${esc(V.svgAria)}">
+        <button type="button" class="vbox-choice" id="pod-sync" aria-pressed="true">
+          <span class="vbox-sub">${esc(V.syncLabel)}</span>
+          <span class="vbox-num is-vermilion" id="pod-sync-delta">${esc(ddSyncRow.delta.formatUSD({ signed: true }))}</span>
+          ${verdictBars('sync', verdictGeo)}
+          <span class="vbox-foot" id="pod-sync-note">${esc(fmt(V.overageNote, { amount: ddSyncRow.indexOverageDelta.formatUSD() }))}</span>
+        </button>
+        <button type="button" class="vbox-choice" id="pod-payload" aria-pressed="false">
+          <span class="vbox-sub">${esc(V.payloadLabel)}</span>
+          <span class="vbox-num" id="pod-payload-delta">${esc(ddPayloadRow.delta.formatUSD({ signed: true }))}</span>
+          ${verdictBars('payload', verdictGeo)}
+          <span class="vbox-foot">${esc(V.zeroOverageNote)}</span>
+        </button>
+        <p class="vbox-explain">${esc(V.plainExplain)}</p>
+      </div>
+    </section>
+
+    <section class="workload" aria-label="${esc(H.presetsAria)}">
+      <div class="inputs-grid">
+        <div class="input-block">
+          <label class="input-label" for="inp-gb">${esc(H.inputs.gbLabel)}</label>
+          <span class="inline-field">
+            <input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.gbAria)}">
+            <label class="input-unit" for="inp-gb">${esc(H.inputs.gbUnit)}</label>
+          </span>
+          <p class="input-hint">${esc(H.inputs.gbHint)}</p>
         </div>
-
-        <div class="front-controls">
-          <div class="inputs-grid">
-            <div class="input-block">
-              <div class="input-top">
-                <label class="input-label" for="inp-gb">${esc(H.inputs.gbLabel)}</label>
-                <span class="inline-field">
-                  <input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.gbAria)}">
-                  <span class="input-unit">${esc(H.inputs.gbUnit)}</span>
-                </span>
-              </div>
-              <p class="input-hint">${esc(H.inputs.gbHint)}</p>
-            </div>
-
-            <div class="input-block">
-              <div class="input-top">
-                <label class="input-label" for="inp-events">${esc(H.inputs.eventsLabel)}</label>
-                <span class="inline-field">
-                  <input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.eventsAria)}">
-                  <span class="input-unit">${esc(H.inputs.eventsUnit)}</span>
-                </span>
-              </div>
-              <p class="input-hint">${esc(H.inputs.eventsHint)}</p>
-            </div>
-
-            <div class="input-block">
-              <div class="input-top">
-                <label class="input-label" for="inp-commit">${esc(H.inputs.commitLabel)}</label>
-                <span class="inline-field">
-                  <input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.commitAria)}">
-                  <span class="input-unit">${esc(H.inputs.commitUnit)}</span>
-                </span>
-              </div>
-              <p class="input-hint">${esc(H.inputs.commitHint)}</p>
-            </div>
-
-            <div class="input-block">
-              <div class="input-top">
-                <label class="input-label" for="inp-query">${esc(H.inputs.queryLabel)}</label>
-                <span class="inline-field">
-                  <input id="inp-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="${esc(H.unknownPlaceholder)}" autocomplete="off" aria-label="${esc(H.queryAria)}">
-                  <span class="input-unit">${esc(H.inputs.queryUnit)}</span>
-                  <button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">${esc(H.unknownBtn)}</button>
-                </span>
-              </div>
-              <p class="input-hint">${esc(H.inputs.queryHint)}</p>
-            </div>
-          </div>
-
-          <div class="controls-strip-row">
-            <div class="tabulator-strip" role="group" aria-label="${esc(H.presetsAria)}">
-              <button type="button" class="tab-key" id="btn-preset-24-sync" aria-pressed="true">${esc(H.preset24Sync)}</button>
-              <button type="button" class="tab-key" id="btn-preset-24-payload" aria-pressed="false">${esc(H.preset24Payload)}</button>
-              <button type="button" class="tab-key" id="btn-preset-72-sync" aria-pressed="false">${esc(H.preset72Sync)}</button>
-              <button type="button" class="tab-key" id="btn-preset-base" aria-pressed="false">${esc(H.presetBase)}</button>
-            </div>
-
-            <div class="broadsheet-tools">
-              <select id="sel-demo-workload" class="broadsheet-select" aria-label="${esc(H.scenariosAria)}">
-                ${scenarioOptionsHtml}
-              </select>
-              <button type="button" id="btn-reset-all" class="ink-link">${esc(H.resetBtn)}</button>
-            </div>
-          </div>
+        <div class="input-block">
+          <label class="input-label" for="inp-events">${esc(H.inputs.eventsLabel)}</label>
+          <span class="inline-field">
+            <input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.eventsAria)}">
+            <label class="input-unit" for="inp-events">${esc(H.inputs.eventsUnit)}</label>
+          </span>
+          <p class="input-hint">${esc(H.inputs.eventsHint)}</p>
         </div>
-
-        <div class="front-right">
-          <div class="vermilion-box" aria-live="polite">
-            <div class="vbox-kicker">
-              <span class="vbox-label" id="vbox-kicker-text">${esc(fmt(V.kicker, { extraGB: defaultSim.expanded.delta.extraGB.formatNumber(0) }))}</span>
-              <span class="vbox-ratio" id="vbox-ratio">${esc(divergenceRatio)}×</span>
-            </div>
-
-            <div class="vbox-pair">
-              <button type="button" class="vbox-choice is-vermilion-active" id="pod-sync" aria-pressed="true">
-                <span class="vbox-sub">${esc(V.syncLabel)}</span>
-                <span class="vbox-num is-vermilion" id="pod-sync-delta">${esc(ddSyncRow.delta.formatUSD({ signed: true }))}</span>
-                <span class="vbox-foot" id="pod-sync-note">${esc(fmt(V.overageNote, { amount: ddSyncRow.indexOverageDelta.formatUSD() }))}</span>
-              </button>
-              <button type="button" class="vbox-choice" id="pod-payload" aria-pressed="false">
-                <span class="vbox-sub">${esc(V.payloadLabel)}</span>
-                <span class="vbox-num" id="pod-payload-delta">${esc(ddPayloadRow.delta.formatUSD({ signed: true }))}</span>
-                <span class="vbox-foot">${esc(V.zeroOverageNote)}</span>
-              </button>
-            </div>
-
-            <svg class="vbox-svg" viewBox="0 0 340 44" role="img" aria-label="${esc(V.svgAria)}">
-              <defs>
-                <pattern id="hatch-vermilion" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <rect width="6" height="6" fill="#FCECEB"></rect>
-                  <line x1="0" y1="0" x2="0" y2="6" stroke="#B92B1E" stroke-width="2"></line>
-                </pattern>
-              </defs>
-              <rect x="0" y="3" width="248" height="14" fill="#EFECE4"></rect>
-              <rect id="vbox-bar-sync-ing" x="0" y="3" width="${vboxSyncIngW}" height="14" fill="#1C1917"></rect>
-              <rect id="vbox-bar-sync-ovg" x="${vboxSyncIngW}" y="3" width="${vboxSyncOvgW}" height="14" fill="url(#hatch-vermilion)" stroke="#B92B1E" stroke-width="1"></rect>
-              <text x="256" y="14" class="svg-lbl-red" id="vbox-lbl-sync">${esc(ddSyncRow.delta.formatUSD({ signed: true }))}</text>
-              <rect x="0" y="25" width="248" height="14" fill="#EFECE4"></rect>
-              <rect id="vbox-bar-pay-ing" x="0" y="25" width="${vboxPayIngW}" height="14" fill="#1C1917"></rect>
-              <text x="256" y="36" class="svg-lbl-strong" id="vbox-lbl-pay">${esc(ddPayloadRow.delta.formatUSD({ signed: true }))}</text>
-            </svg>
-            <p class="vbox-explain">${esc(V.plainExplain)}</p>
-          </div>
+        <div class="input-block">
+          <label class="input-label" for="inp-commit">${esc(H.inputs.commitLabel)}</label>
+          <span class="inline-field">
+            <input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.commitAria)}">
+            <label class="input-unit" for="inp-commit">${esc(H.inputs.commitUnit)}</label>
+          </span>
+          <p class="input-hint">${esc(H.inputs.commitHint)}</p>
+        </div>
+        <div class="input-block">
+          <label class="input-label" for="inp-query">${esc(H.inputs.queryLabel)}</label>
+          <span class="inline-field">
+            <input id="inp-query" class="inline-input" type="text" inputmode="decimal" value="3000" placeholder="${esc(H.unknownPlaceholder)}" autocomplete="off" aria-label="${esc(H.queryAria)}">
+            <label class="input-unit" for="inp-query">${esc(H.inputs.queryUnit)}</label>
+            <button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">${esc(H.unknownBtn)}</button>
+          </span>
+          <p class="input-hint">${esc(H.inputs.queryHint)}</p>
         </div>
       </div>
 
+      <div class="controls-strip-row">
+        <div class="tabulator-strip" role="group" aria-label="${esc(H.presetsAria)}">
+          <button type="button" class="tab-key" id="btn-preset-24-sync" aria-pressed="true">${esc(H.preset24Sync)}</button>
+          <button type="button" class="tab-key" id="btn-preset-24-payload" aria-pressed="false">${esc(H.preset24Payload)}</button>
+          <button type="button" class="tab-key" id="btn-preset-72-sync" aria-pressed="false">${esc(H.preset72Sync)}</button>
+          <button type="button" class="tab-key" id="btn-preset-base" aria-pressed="false">${esc(H.presetBase)}</button>
+        </div>
+        <div class="broadsheet-tools">
+          <select id="sel-demo-workload" class="broadsheet-select" aria-label="${esc(H.scenariosAria)}">
+            ${scenarioOptionsHtml}
+          </select>
+          <button type="button" id="btn-reset-all" class="ink-link">${esc(H.resetBtn)}</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="drawer-list">
+    <details class="editorial-drawer" id="drawer-custom">
+      <summary id="custom-spike-summary">
+        <span>${esc(bare(customSummaryText))}</span>
+        <span class="drawer-action">${esc(D.editLabel)}</span>
+      </summary>
+      <div class="drawer-body">
+        <div class="drawer-inputs">
+          <label class="drawer-field">${esc(D.windowLabel)}
+            <input id="inp-window-h" class="inline-input" type="text" inputmode="decimal" value="24" autocomplete="off">
+          </label>
+          <label class="drawer-field">${esc(D.factorLabel)}
+            <input id="inp-factor" class="inline-input" type="text" inputmode="decimal" value="5" autocomplete="off">
+          </label>
+          <label class="drawer-field">${esc(D.modeLabel)}
+            <select id="inp-mode" class="broadsheet-select" aria-label="${esc(D.modeAria)}">
+              <option value="sync" selected>${esc(D.modeSync)}</option>
+              <option value="payload">${esc(D.modePayload)}</option>
+              <option value="baseline">${esc(D.modeBaseline)}</option>
+            </select>
+          </label>
+          <label class="drawer-field">${esc(D.incQueryLabel)}
+            <input id="inp-inc-query" class="inline-input" type="text" inputmode="decimal" value="3000" placeholder="${esc(D.unknownText)}" autocomplete="off">
+          </label>
+        </div>
+      </div>
+    </details>
       <details class="editorial-drawer glossary-drawer" id="drawer-glossary">
         <summary>
-          <span class="glossary-title"><span class="glossary-marker" aria-hidden="true"></span>${esc(dict.glossary.summary)}</span>
-          <span class="mono glossary-closed-label">${esc(dict.glossary.toggleLabel)}</span>
-          <span class="mono glossary-open-label">${esc(dict.glossary.closeLabel)}</span>
+          <span>${esc(dict.glossary.summary)}</span>
+          <span class="drawer-action glossary-closed-label">${esc(dict.glossary.toggleLabel)}</span>
+          <span class="drawer-action glossary-open-label">${esc(dict.glossary.closeLabel)}</span>
         </summary>
         <div class="drawer-body">
           <dl class="glossary-grid">
@@ -568,7 +448,9 @@ function buildHomeHtml(dict) {
         </div>
       </details>
 
-      <section class="broadsheet-section mobile-schedule-a" id="schedule-a" aria-label="${esc(L.sectionAria)}">
+    </div>
+
+      <section class="broadsheet-section" id="schedule-a" aria-label="${esc(L.sectionAria)}">
         <div class="sec-head">
           <h2>${esc(L.heading)}</h2>
           <span class="sec-meta" id="ledger-scope-readout">${esc(scopeReadoutText)}</span>
@@ -617,53 +499,15 @@ function buildHomeHtml(dict) {
           <textarea id="markdown-preview" class="code-preview code-preview-tall" readonly></textarea>
         </div>
       </section>
-    </div>
-
-    <details class="editorial-drawer" id="drawer-custom">
-      <summary id="custom-spike-summary">
-        <span>${esc(customSummaryText)}</span>
-        <span class="mono">${esc(D.editLabel)}</span>
-      </summary>
-      <div class="drawer-body">
-        <div class="drawer-inputs">
-          <label class="drawer-field">${esc(D.windowLabel)}
-            <input id="inp-window-h" class="inline-input" type="text" inputmode="decimal" value="24" autocomplete="off">
-          </label>
-          <label class="drawer-field">${esc(D.factorLabel)}
-            <input id="inp-factor" class="inline-input" type="text" inputmode="decimal" value="5" autocomplete="off">
-          </label>
-          <label class="drawer-field">${esc(D.modeLabel)}
-            <select id="inp-mode" class="broadsheet-select" aria-label="${esc(D.modeAria)}">
-              <option value="sync" selected>${esc(D.modeSync)}</option>
-              <option value="payload">${esc(D.modePayload)}</option>
-              <option value="baseline">${esc(D.modeBaseline)}</option>
-            </select>
-          </label>
-          <label class="drawer-field">${esc(D.incQueryLabel)}
-            <input id="inp-inc-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="${esc(D.unknownText)}" autocomplete="off">
-          </label>
-        </div>
-      </div>
-    </details>
 
     <details class="editorial-drawer" id="drawer-recommit">
       <summary id="recommit-summary">
-        <span>${esc(recommitSummaryText)}</span>
-        <span class="mono">${esc(D.inspectLabel)}</span>
+        <span>${esc(bare(recommitSummaryText))}</span>
+        <span class="drawer-action">${esc(D.inspectLabel)}</span>
       </summary>
       <div class="drawer-body">
         <div id="recommit-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(D.recommitTableAria)}">
-          <table class="ref-table">
-            <thead>
-              <tr>
-                <th class="num">${esc(D.colIndexedEvents)}</th>
-                <th class="num">${esc(D.colDdRecommit)}</th>
-                <th class="num">${esc(D.colSzStandalone)}</th>
-                <th class="num">${esc(fmt(D.colDdLocked, { commit: '300' }))}</th>
-              </tr>
-            </thead>
-            <tbody>${recommitRows}</tbody>
-          </table>
+          ${recommitTableHtml}
           <p class="readout-note">${esc(D.recommitNoteSSR)}</p>
         </div>
       </div>
@@ -672,75 +516,23 @@ function buildHomeHtml(dict) {
     <section class="broadsheet-section" id="crossover-section" aria-label="${esc(C.sectionAria)}">
       <div class="sec-head">
         <h2>${esc(C.heading)}</h2>
-        <span class="sec-meta">${esc(C.meta)}</span>
-      </div>
-      <p class="sec-intro">${esc(C.intro)}</p>
-      <div class="crossover-stack">
-        <div class="plate-box">
-          <div class="plate-title">
-            <span>${esc(C.plateTitle)}</span>
-            <span>${esc(C.plateRight)}</span>
-          </div>
-          <svg class="crossover-svg" viewBox="0 0 1080 240" role="img" aria-label="${esc(C.svgAria)}">
-            <defs>
-              <pattern id="hatch-cross" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="6" height="6" fill="#FCECEB"></rect>
-                <line x1="0" y1="0" x2="0" y2="6" stroke="#B92B1E" stroke-width="1.5"></line>
-              </pattern>
-            </defs>
-            <polygon points="650,104.5 1030,53.5 1030,104.5" fill="url(#hatch-cross)"></polygon>
-            <line x1="80" y1="198" x2="1030" y2="198" class="svg-axis"></line>
-            <line x1="80" y1="28" x2="80" y2="198" class="svg-axis"></line>
-            <line x1="80" y1="155.5" x2="1030" y2="155.5" class="svg-grid"></line>
-            <line x1="80" y1="70.5" x2="1030" y2="70.5" class="svg-grid"></line>
-            <line x1="80" y1="28" x2="1030" y2="28" class="svg-grid"></line>
-            <line x1="80" y1="104.5" x2="1030" y2="104.5" stroke="#234B5E" stroke-width="1.75" stroke-dasharray="6 4"></line>
-            <line x1="80" y1="181" x2="650" y2="104.5" stroke="#1C1917" stroke-width="2.25"></line>
-            <line x1="650" y1="104.5" x2="1030" y2="53.5" stroke="#B92B1E" stroke-width="2.5"></line>
-            <line x1="650" y1="104.5" x2="650" y2="198" stroke="#234B5E" stroke-width="1.25" stroke-dasharray="3 3"></line>
-            <circle cx="460" cy="130" r="3.5" fill="#1C1917"></circle>
-            <circle cx="650" cy="104.5" r="5" fill="#234B5E"></circle>
-            <circle cx="840" cy="79" r="4" fill="#B92B1E"></circle>
-            <text x="68" y="202" text-anchor="end" class="svg-lbl">$200</text>
-            <text x="68" y="109" text-anchor="end" class="svg-lbl-strong">$255</text>
-            <text x="68" y="32" text-anchor="end" class="svg-lbl">$300</text>
-            <text x="80" y="224" text-anchor="middle" class="svg-lbl">0</text>
-            <text x="270" y="224" text-anchor="middle" class="svg-lbl">1,500 GB</text>
-            <text x="460" y="224" text-anchor="middle" class="svg-lbl">3,000 GB</text>
-            <text x="650" y="224" text-anchor="middle" class="svg-lbl-strong">4,500 GB</text>
-            <text x="840" y="224" text-anchor="middle" class="svg-lbl">6,000 GB</text>
-            <text x="1030" y="224" text-anchor="end" class="svg-lbl">7,500 GB</text>
-            <text x="96" y="92" class="svg-lbl-prussian">${esc(C.svgDdLabel)}</text>
-            <text x="666" y="132" class="svg-lbl-strong">${esc(C.svgCrossLabel)}</text>
-            <text x="830" y="54" text-anchor="end" class="svg-lbl-red">${esc(C.svgSlopeLabel)}</text>
-          </svg>
-        </div>
-
-        <div class="crossover-band">
-          <div id="crossover-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(C.tableAria)}">
-            <table class="ref-table">
-              <thead>
-                <tr>
-                  <th>${esc(C.colQueryScan)}</th>
-                  <th class="num">${esc(C.colOO)}</th>
-                  <th class="num">${esc(C.colDd)}</th>
-                  <th class="num">${esc(C.colDiff)}</th>
-                  <th class="num">${esc(C.colSzRef)}</th>
-                </tr>
-              </thead>
-              <tbody>${crossoverRows}</tbody>
-            </table>
-          </div>
-          <div class="crossover-actions">
-            <div class="crossover-presets" role="group" aria-label="${esc(C.loadAria)}">
-              <button type="button" id="btn-cross-3000" class="action-btn" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '3,000' }))}</button>
-              <button type="button" id="btn-cross-4500" class="action-btn" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '4,500' }))}</button>
-              <button type="button" id="btn-cross-6000" class="action-btn" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '6,000' }))}</button>
-            </div>
-          </div>
-          <p class="readout-note">${esc(C.note)}</p>
+        <div class="sec-side">
+          <p class="sec-intro">${esc(C.intro)}</p>
+          <p class="sec-meta">${esc(C.meta)}</p>
         </div>
       </div>
+      <figure class="crossover-figure">
+        <figcaption class="plate-title"><span>${esc(C.plateTitle)}</span><span class="plate-key">${esc(C.plateRight)}</span></figcaption>
+        ${crossoverChart(dict, 'wide')}
+        ${crossoverChart(dict, 'narrow')}
+      </figure>
+      <div class="tabulator-strip crossover-presets" role="group" aria-label="${esc(C.loadAria)}">
+        <button type="button" id="btn-cross-3000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: num(dict, '3,000') }))}</button>
+        <button type="button" id="btn-cross-4500" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: num(dict, '4,500') }))}</button>
+        <button type="button" id="btn-cross-6000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: num(dict, '6,000') }))}</button>
+      </div>
+      <div id="crossover-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(C.tableAria)}">${crossoverTableHtml}</div>
+      <p class="readout-note">${esc(C.note)}</p>
     </section>
 
     <section class="broadsheet-section" id="drills-section" aria-label="${esc(dict.drills.sectionAria)}">
@@ -761,25 +553,7 @@ function buildHomeHtml(dict) {
           <span id="nr-share-feedback" class="copy-feedback" aria-live="polite"></span>
           <p class="drill-intro">${esc(N.intro)}</p>
 
-          <svg class="drill-plate-svg" viewBox="0 0 600 96" role="img" aria-label="${esc(N.svgAria)}">
-            <defs>
-              <pattern id="hatch-nr" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="6" height="6" fill="#FCECEB"></rect>
-                <line x1="0" y1="0" x2="0" y2="6" stroke="#B92B1E" stroke-width="1.75"></line>
-              </pattern>
-            </defs>
-            <line x1="18" y1="68" x2="582" y2="68" class="svg-axis"></line>
-            <rect x="18" y="42" width="84" height="26" fill="#1C1917"></rect>
-            <text x="18" y="36" id="nr-svg-5std" class="svg-lbl-strong">${esc(N.svg5Std)}</text>
-            <line x1="160" y1="14" x2="160" y2="68" id="nr-svg-cap-line" stroke="#B92B1E" stroke-width="2" stroke-dasharray="3 2"></line>
-            <text x="168" y="22" id="nr-svg-6cap" class="svg-lbl-red">${esc(N.svg6Cap)}</text>
-            <rect x="168" y="44" width="66" height="24" fill="#1C1917"></rect>
-            <rect x="234" y="44" width="278" height="24" fill="url(#hatch-nr)" stroke="#B92B1E" stroke-width="1"></rect>
-            <text x="520" y="60" class="svg-lbl-strong">$2,094</text>
-            <text x="234" y="38" id="nr-svg-prodelta" class="svg-lbl-red">${esc(N.svgProDelta)}</text>
-            <text x="18" y="85" id="nr-svg-stdfoot" class="svg-lbl">${esc(N.svgStdFoot)}</text>
-            <text x="582" y="85" text-anchor="end" id="nr-svg-profoot" class="svg-lbl">${esc(N.svgProFoot)}</text>
-          </svg>
+          ${newRelicChart(dict)}
 
           <div class="tabulator-strip" role="group" aria-label="${esc(N.presetsAria)}">
             <button type="button" class="tab-key" id="btn-nr-5" aria-pressed="true">${esc(N.p5)}</button>
@@ -796,13 +570,13 @@ function buildHomeHtml(dict) {
               </select>
             </label>
             <div class="stepper-item">
-              <span class="mono">${esc(N.fullLabel)}</span>
+              <span>${esc(N.fullLabel)}</span>
               <button type="button" class="step-key" id="nr-full-dec" aria-label="${esc(N.decFullAria)}">−</button>
               <input id="inp-nr-full" class="step-input" type="number" min="0" step="1" value="5" aria-label="${esc(N.fullAria)}">
               <button type="button" class="step-key" id="nr-full-inc" aria-label="${esc(N.incFullAria)}">+</button>
             </div>
             <div class="stepper-item">
-              <span class="mono">${esc(N.coreLabel)}</span>
+              <span>${esc(N.coreLabel)}</span>
               <button type="button" class="step-key" id="nr-core-dec" aria-label="${esc(N.decCoreAria)}">−</button>
               <input id="inp-nr-core" class="step-input" type="number" min="0" step="1" value="0" aria-label="${esc(N.coreAria)}">
               <button type="button" class="step-key" id="nr-core-inc" aria-label="${esc(N.incCoreAria)}">+</button>
@@ -818,7 +592,7 @@ function buildHomeHtml(dict) {
           </div>
 
           <details class="formula-toggle">
-            <summary>${esc(N.sourcesToggle)}</summary>
+            <summary>${esc(bare(N.sourcesToggle))}</summary>
             <div class="formula-note"><ul>${renderSourceListHtml(dict, schema.drills.newRelicSeats.standard.refs)}</ul></div>
           </details>
         </article>
@@ -834,27 +608,7 @@ function buildHomeHtml(dict) {
           <span id="gf-share-feedback" class="copy-feedback" aria-live="polite"></span>
           <p class="drill-intro">${esc(G.intro)}</p>
 
-          <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="${esc(G.svgAria)}">
-            <defs>
-              <pattern id="hatch-gf" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="6" height="6" fill="#FCECEB"></rect>
-                <line x1="0" y1="0" x2="0" y2="6" stroke="#B92B1E" stroke-width="1.75"></line>
-              </pattern>
-            </defs>
-            <line x1="20" y1="68" x2="520" y2="68" class="svg-axis"></line>
-            <rect x="20" y="34" width="500" height="24" fill="#EFECE4"></rect>
-            <rect id="gf-svg-included" x="20" y="34" width="80" height="24" fill="#1C1917"></rect>
-            <rect id="gf-svg-excess" x="120" y="34" width="0" height="24" fill="url(#hatch-gf)" stroke="#B92B1E" stroke-width="1"></rect>
-            <line x1="120" y1="14" x2="120" y2="72" stroke="#234B5E" stroke-width="1.75" stroke-dasharray="4 3"></line>
-            <text x="128" y="24" class="svg-lbl-prussian">${esc(G.svgIncluded)}</text>
-            <text x="20" y="24" class="svg-lbl-strong" id="gf-svg-active-lbl">${esc(fmt(G.svgBillable, { n: '8,000' }))}</text>
-            <text x="518" y="24" text-anchor="end" class="svg-lbl-secondary" id="gf-svg-excess-lbl">${esc(G.svgPreview15s)}</text>
-            <text x="20" y="83" class="svg-lbl">0</text>
-            <text x="120" y="83" text-anchor="middle" class="svg-lbl">10k</text>
-            <text x="220" y="83" text-anchor="middle" class="svg-lbl">20k</text>
-            <text x="340" y="83" text-anchor="middle" class="svg-lbl">32k</text>
-            <text x="518" y="83" text-anchor="end" class="svg-lbl">${esc(G.svgSeriesAxis)}</text>
-          </svg>
+          ${grafanaChart(dict, grafanaGeometry(8000, 0))}
 
           <div class="tabulator-strip" role="group" aria-label="${esc(G.presetsAria)}">
             <button type="button" class="tab-key" id="btn-gf-60" aria-pressed="true">${esc(G.p60)}</button>
@@ -865,7 +619,7 @@ function buildHomeHtml(dict) {
 
           <div class="stepper-bar">
             <label class="drawer-field">${esc(G.seriesLabel)}
-              <input id="inp-gf-series" class="inline-input is-wide" type="text" inputmode="decimal" value="8000" autocomplete="off">
+              <input id="inp-gf-series" class="inline-input" type="text" inputmode="decimal" value="8000" autocomplete="off">
             </label>
             <label class="drawer-field">${esc(G.intervalLabel)}
               <input id="inp-gf-interval" class="inline-input" type="text" inputmode="decimal" value="60" autocomplete="off">
@@ -876,15 +630,15 @@ function buildHomeHtml(dict) {
             <div class="dpm-grid">
               <div class="dpm-cell">
                 <span class="dpm-label">${esc(G.lblDpm)}</span>
-                <span class="dpm-value" id="gf-out-dpm">${esc(gf60.totalDpm.formatNumber(0))}</span>
+                <span class="dpm-value" id="gf-out-dpm">${esc(num(dict, gf60.totalDpm.formatNumber(0)))}</span>
               </div>
               <div class="dpm-cell">
                 <span class="dpm-label">${esc(G.lblBillable)}</span>
-                <span class="dpm-value" id="gf-out-billable">${esc(gf60.billableSeries.formatNumber(0))}</span>
+                <span class="dpm-value" id="gf-out-billable">${esc(num(dict, gf60.billableSeries.formatNumber(0)))}</span>
               </div>
               <div class="dpm-cell">
                 <span class="dpm-label">${esc(G.lblExcess)}</span>
-                <span class="dpm-value" id="gf-out-excess">${esc(gf60.excessSeries.formatNumber(0))}</span>
+                <span class="dpm-value" id="gf-out-excess">${esc(num(dict, gf60.excessSeries.formatNumber(0)))}</span>
               </div>
               <div class="dpm-cell">
                 <span class="dpm-label">${esc(G.lblCost)}</span>
@@ -908,7 +662,7 @@ function buildHomeHtml(dict) {
           </div>
 
           <details class="formula-toggle">
-            <summary>${esc(G.sourcesToggle)}</summary>
+            <summary>${esc(bare(G.sourcesToggle))}</summary>
             <div class="formula-note"><ul>${renderSourceListHtml(dict, schema.drills.grafanaDpm.refs)}</ul></div>
           </details>
         </article>
@@ -918,39 +672,28 @@ function buildHomeHtml(dict) {
     <section class="broadsheet-section" id="ref-betterstack" aria-label="${esc(B.sectionAria)}">
       <div class="sec-head">
         <h2>${esc(B.heading)}</h2>
-        <span class="sec-meta" id="bs-scope-meta">${esc(bsMetaText)}</span>
+        <div class="sec-side">
+          <p class="sec-intro">${esc(B.intro)}</p>
+          <p class="sec-meta" id="bs-scope-meta">${esc(bsMetaText)}</p>
+        </div>
       </div>
-      <p class="sec-intro">${esc(B.intro)}</p>
       <div class="bs-controls">
         <label class="drawer-field">${esc(B.inputLabel)}
-          <input id="inp-bs-gb" class="inline-input is-wide" type="text" inputmode="decimal" value="303" autocomplete="off">
+          <input id="inp-bs-gb" class="inline-input" type="text" inputmode="decimal" value="303" autocomplete="off">
         </label>
         <span class="sec-meta">${esc(B.inputHint)}</span>
       </div>
       <div id="bs-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(B.tableAria)}">
-        <table class="ref-table">
-          <thead>
-            <tr>
-              <th>${esc(B.colRegion)}</th>
-              <th class="num">${esc(B.colIngestRate)}</th>
-              <th class="num">${esc(B.colBillable)}</th>
-              <th class="num">${esc(B.colIngestFee)}</th>
-              <th class="num">${esc(B.colRetentionList)}</th>
-              <th class="num">${esc(B.colRetentionFee)}</th>
-              <th class="num">${esc(B.colTotal30d)}</th>
-            </tr>
-          </thead>
-          <tbody>${bsRows}</tbody>
-        </table>
+        ${betterStackTable(bs303, dict)}
         <p class="readout-note">${esc(B.unverifiedNote)}</p>
       </div>
       <details class="formula-toggle">
-        <summary>${esc(B.sourcesToggle)}</summary>
+        <summary>${esc(bare(B.sourcesToggle))}</summary>
         <div class="formula-note"><ul>${renderSourceListHtml(dict, schema.regionalReferences.betterStackTelemetry.refs)}</ul></div>
       </details>
     </section>
 
-    <section class="broadsheet-section" id="faq" aria-label="${esc(dict.faq.sectionAria)}">
+    <section class="broadsheet-section is-split" id="faq" aria-label="${esc(dict.faq.sectionAria)}">
       <div class="sec-head">
         <h2>${esc(dict.faq.heading)}</h2>
         <span class="sec-meta">${esc(dict.faq.meta)}</span>
@@ -977,44 +720,53 @@ function buildHomeHtml(dict) {
 function buildMethodologyHtml(dict) {
   const M = dict.methodology;
 
-  const coverageRows = schema.coverageBoundaries
-    .map((c) => {
+  const coverageTable = refTable(
+    M.s2Cols.map((text) => ({ text })),
+    schema.coverageBoundaries.map((c) => {
       const locRow = (M.coverageRows && M.coverageRows[c.vendor]) || c;
-      return `<tr>
-      <td><span class="v-name">${esc(c.vendor)}</span></td>
-      <td>${esc(locRow.placement)}</td>
-      <td><span class="status-mark" data-status="${esc(c.status)}">${esc(statusLabel(dict, c.status))}</span></td>
-      <td>${esc(locRow.included)}</td>
-      <td>${esc(locRow.excluded)}</td>
-    </tr>`;
-    })
-    .join('');
+      return {
+        cells: [
+          { html: `<span class="v-name">${esc(c.vendor)}</span>`, cls: 'row-key' },
+          { html: esc(locRow.placement) },
+          { html: `<span class="status-mark" data-status="${esc(c.status)}">${esc(statusLabel(dict, c.status))}</span>` },
+          { html: esc(locRow.included) },
+          { html: esc(locRow.excluded) }
+        ]
+      };
+    }),
+    'ref-table is-prose'
+  );
 
-  const revRows = schema.revisionLog
-    .map((r) => {
-      const summary = (M.revSummaries && M.revSummaries[r.revision]) || r.summary;
-      return `<tr>
-      <td class="mono">${esc(r.revision)}</td>
-      <td class="mono">${esc(r.discoveredAt)}</td>
-      <td class="mono">${esc(r.verifiedAt)}</td>
-      <td class="mono">${esc(r.vendorEffectiveAt || M.notStated)}</td>
-      <td class="mono">${esc(r.siteUpdatedAt)}</td>
-      <td>${esc(summary)}</td>
-    </tr>`;
-    })
-    .join('');
+  const revisionTable = refTable(
+    M.s3Cols.map((text) => ({ text })),
+    schema.revisionLog.map((r) => ({
+      cells: [
+        { html: esc(r.revision), cls: 'row-key mono' },
+        { html: esc(r.discoveredAt), cls: 'mono' },
+        { html: esc(r.verifiedAt), cls: 'mono' },
+        { html: esc(r.vendorEffectiveAt || M.notStated), cls: 'mono' },
+        { html: esc(r.siteUpdatedAt), cls: 'mono' },
+        { html: esc((M.revSummaries && M.revSummaries[r.revision]) || r.summary) }
+      ]
+    })),
+    'ref-table is-prose'
+  );
 
-  const sourceRows = Object.entries(schema.sources)
-    .map(
-      ([id, s]) => `<tr>
-      <td class="mono">${esc(id)}</td>
-      <td>${esc(s.vendor)}</td>
-      <td><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(s.section)}</a></td>
-      <td class="mono">${esc(s.checkedAt)}</td>
-      <td>${esc(s.diffNotes)}</td>
-    </tr>`
-    )
-    .join('');
+  const sourcesTable = refTable(
+    M.s4Cols.map((text) => ({ text })),
+    Object.entries(schema.sources).map(([id, src]) => ({
+      cells: [
+        { html: esc(id), cls: 'row-key mono' },
+        { html: esc(src.vendor) },
+        {
+          html: `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(src.section)}</a>`
+        },
+        { html: esc(src.checkedAt), cls: 'mono' },
+        { html: esc(src.diffNotes) }
+      ]
+    })),
+    'ref-table is-prose'
+  );
 
   const statusOrder = ['reproducible', 'conditional', 'partial_only', 'over_limit', 'invalid'];
   const statusRowsHtml = statusOrder
@@ -1069,14 +821,7 @@ function buildMethodologyHtml(dict) {
             <span class="sec-meta">${esc(fmt(M.s2Meta, { verifiedAt: schema.verifiedAt }))}</span>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s2TableAria)}">
-            <table class="ref-table">
-              <thead>
-                <tr>
-                  ${M.s2Cols.map((c) => `<th>${esc(c)}</th>`).join('')}
-                </tr>
-              </thead>
-              <tbody>${coverageRows}</tbody>
-            </table>
+            ${coverageTable}
           </div>
         </section>
 
@@ -1086,14 +831,7 @@ function buildMethodologyHtml(dict) {
             <span class="sec-meta">${esc(M.s3Meta)}</span>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s3TableAria)}">
-            <table class="ref-table">
-              <thead>
-                <tr>
-                  ${M.s3Cols.map((c) => `<th>${esc(c)}</th>`).join('')}
-                </tr>
-              </thead>
-              <tbody>${revRows}</tbody>
-            </table>
+            ${revisionTable}
           </div>
         </section>
 
@@ -1103,14 +841,7 @@ function buildMethodologyHtml(dict) {
             <span class="sec-meta">${esc(fmt(M.s4Meta, { count: Object.keys(schema.sources).length }))}</span>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s4TableAria)}">
-            <table class="ref-table">
-              <thead>
-                <tr>
-                  ${M.s4Cols.map((c) => `<th>${esc(c)}</th>`).join('')}
-                </tr>
-              </thead>
-              <tbody>${sourceRows}</tbody>
-            </table>
+            ${sourcesTable}
           </div>
         </section>
 
@@ -1355,6 +1086,7 @@ copyFileSync(resolve(root, 'src/site/styles.css'), resolve(dist, 'assets/styles.
 for (const mod of ['decimal.mjs', 'core.mjs', 'drills.mjs', 'fragment.mjs', 'markdown.mjs']) {
   copyFileSync(resolve(root, `src/engine/${mod}`), resolve(dist, `assets/js/${mod}`));
 }
+copyFileSync(resolve(root, 'src/site/render.mjs'), resolve(dist, 'assets/js/render.mjs'));
 copyFileSync(resolve(root, 'src/site/scenarios.mjs'), resolve(dist, 'assets/js/scenarios.mjs'));
 copyFileSync(resolve(root, 'src/site/markdown-i18n.mjs'), resolve(dist, 'assets/js/markdown-i18n.mjs'));
 copyFileSync(resolve(root, 'src/site/lang-switch.mjs'), resolve(dist, 'assets/js/lang-switch.mjs'));
