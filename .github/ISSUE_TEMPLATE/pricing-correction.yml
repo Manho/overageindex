@@ -1,0 +1,79 @@
+name: Pricing correction
+description: A rate in OverageIndex does not match the vendor's official public page.
+title: "[Pricing] "
+labels: ["pricing-correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when a public list price looks wrong or out of date. We check every report against the vendor's own page before changing a rate.
+
+        This issue is public. Please do not post invoices, contract terms, private discounts or account identifiers.
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Vendor
+      options:
+        - Datadog
+        - OpenObserve
+        - SigNoz
+        - New Relic
+        - Grafana Cloud
+        - Better Stack
+        - Honeycomb
+        - Axiom
+        - ClickHouse Observability
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: source-url
+    attributes:
+      label: Official source URL
+      description: A pricing or documentation page on the vendor's own site. Blog posts and screenshots by third parties are not enough.
+      placeholder: https://
+    validations:
+      required: true
+  - type: input
+    id: line-item
+    attributes:
+      label: Line item
+      description: Which charge is wrong, including region and billing term if the page lists several.
+      placeholder: 30-day indexed log events, on-demand, US
+    validations:
+      required: true
+  - type: input
+    id: current-rate
+    attributes:
+      label: Rate shown by OverageIndex
+      description: Include the unit.
+    validations:
+      required: true
+  - type: input
+    id: expected-rate
+    attributes:
+      label: Expected rate
+      description: The rate on the official page, with the unit.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Rate card revision
+      description: Shown on https://overageindex.com/pricing-changes/ and in every CLI and MCP result.
+    validations:
+      required: true
+  - type: input
+    id: seen-on
+    attributes:
+      label: Date you saw the price
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: Wording on the official page
+      description: Paste the sentence or table row. It helps if the page changes again before we look.
+    validations:
+      required: false

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Deterministic static site generator for OverageIndex v2.0 (Direction B · Archival Print Broadsheet).
-// Generates all 8 mainstream Cloud/SRE/FinOps locales (16 canonical pages + /404.html),
+// Generates all 8 mainstream Cloud/SRE/FinOps locales (16 localized pages + 4 English topic pages + /404.html),
 // pre-rendered no-JS SSR HTML (default 24h 5x Sync state), pure geometric SVGs (zero inline style=),
 // reciprocal hreflang + x-default, per-locale JSON-LD @graph, sitemap.xml with xhtml:link,
 // llms.txt, robots.txt, _headers, IndexNow key, and zero-fetch local ES modules.
 
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { assertValidPricingSchema } from '../src/schema/validate.mjs';
@@ -21,6 +21,8 @@ import {
 } from '../src/engine/drills.mjs';
 import { SITE } from '../src/site/config.mjs';
 import { WORKLOAD_SCENARIOS } from '../src/site/scenarios.mjs';
+import { TOPIC_NAV, NETWORK_PATTERN_SOURCE, buildTopicPages } from '../src/site/topics.mjs';
+import { createMcpHandler } from '../src/mcp/server.mjs';
 import {
   esc,
   bare,
@@ -65,7 +67,12 @@ const DICTS = Object.freeze({
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
-const dist = resolve(root, 'dist');
+// Tests build into their own directory so they never race with readers of dist/.
+const dist = process.env.OVERAGEINDEX_DIST ? resolve(process.env.OVERAGEINDEX_DIST) : resolve(root, 'dist');
+if (dist === root || root.startsWith(`${dist}/`)) {
+  console.error(`ERROR: refusing to clean ${dist}: it contains the source tree`);
+  process.exit(1);
+}
 
 const schemaRaw = readFileSync(resolve(root, 'data/pricing-schemas.json'), 'utf8');
 const schema = assertValidPricingSchema(JSON.parse(schemaRaw));
@@ -178,6 +185,38 @@ function renderHreflangHead(pageKind) {
   return links.join('\n');
 }
 
+function renderSocialMeta({ title, description, canonicalUrl }) {
+  const image = `${SITE.origin}/assets/og-card.png`;
+  return [
+    ['property', 'og:type', 'website'],
+    ['property', 'og:site_name', SITE.brand],
+    ['property', 'og:title', title],
+    ['property', 'og:description', description],
+    ['property', 'og:url', canonicalUrl],
+    ['property', 'og:image', image],
+    ['property', 'og:image:width', '1200'],
+    ['property', 'og:image:height', '630'],
+    ['name', 'twitter:card', 'summary_large_image'],
+    ['name', 'twitter:title', title],
+    ['name', 'twitter:description', description],
+    ['name', 'twitter:image', image]
+  ]
+    .map(([attr, key, value]) => `  <meta ${attr}="${key}" content="${esc(value)}">`)
+    .join('\n');
+}
+
+// Topic pages exist only in English, so only English pages link to them.
+function renderTopicLinks(dict, currentPath) {
+  if (dict.meta.slug !== 'en') return '';
+  const links = TOPIC_NAV.map(
+    (t) => `<a href="${esc(t.path)}"${t.path === currentPath ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`
+  ).join('\n        ');
+  return `
+      <nav class="footer-links footer-topics" aria-label="Topic pages">
+        ${links}
+      </nav>`;
+}
+
 function renderLangSwitcher(dict, pageKind) {
   const pathKey = pageKind === 'methodology' ? 'methodologyPath' : 'homePath';
   const items = LOCALE_META.map((loc) => {
@@ -230,7 +269,7 @@ function renderLayout({
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   ${noindex ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${esc(canonicalUrl)}">`}
-${hreflangHtml ? `${hreflangHtml}\n` : ''}  <link rel="stylesheet" href="/assets/styles.css">
+${hreflangHtml ? `${hreflangHtml}\n` : ''}${noindex ? '' : `${renderSocialMeta({ title, description, canonicalUrl })}\n`}  <link rel="stylesheet" href="/assets/styles.css">
   ${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}
 </head>
 <body>
@@ -256,7 +295,7 @@ ${hreflangHtml ? `${hreflangHtml}\n` : ''}  <link rel="stylesheet" href="/assets
         <a href="${esc(dict.meta.methodologyPath)}">${esc(dict.footer.linkMethodology)}</a>
         <a href="/pricing-schemas.json">pricing-schemas.json</a>
         <a href="/llms.txt">llms.txt</a>
-      </div>
+      </div>${renderTopicLinks(dict, canonicalPath)}
     </footer>
   </main>
   ${scriptSrc ? `<script type="module" src="${esc(scriptSrc)}"></script>` : ''}
@@ -948,7 +987,66 @@ function build404Html() {
   });
 }
 
+/* ---------- English topic pages ---------- */
+
+function shippedScripts(pkg) {
+  const roots = pkg.files.map((f) => f.replace(/\/$/, '')).filter((f) => /^(bin|src)(\/|$)/.test(f));
+  const walk = (rel) => {
+    const abs = resolve(root, rel);
+    if (statSync(abs).isFile()) return rel.endsWith('.mjs') ? [rel] : [];
+    return readdirSync(abs)
+      .sort()
+      .flatMap((name) => walk(`${rel}/${name}`));
+  };
+  return { roots, files: roots.flatMap(walk) };
+}
+
+// The MCP page quotes the real server: its tool list, its protocol versions and one of its answers.
+function readMcpFacts(pkg) {
+  const handle = createMcpHandler();
+  const request = (method, params = {}) => handle({ jsonrpc: '2.0', id: 1, method, params }).result;
+  const { roots, files } = shippedScripts(pkg);
+  const network = new RegExp(NETWORK_PATTERN_SOURCE);
+  const speaks = (v) =>
+    request('initialize', { protocolVersion: v, capabilities: {}, clientInfo: { name: 'build', version: '0' } })
+      .protocolVersion === v;
+  return {
+    tools: request('tools/list').tools,
+    protocolVersions: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'].filter(speaks),
+    call: (name, args) => JSON.parse(request('tools/call', { name, arguments: args }).content[0].text),
+    scannedRoots: roots,
+    scannedFiles: files.length,
+    networkReferences: files.filter((f) => network.test(readFileSync(resolve(root, f), 'utf8'))).length
+  };
+}
+
+const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+const topicPages = buildTopicPages({
+  schema,
+  pkg,
+  serverJson: JSON.parse(readFileSync(resolve(root, 'server.json'), 'utf8')),
+  mcp: readMcpFacts(pkg),
+  baseGraph: JSON.parse(buildJsonLd(enDict))['@graph'].filter((node) => node['@type'] !== 'FAQPage')
+});
+
+function buildTopicHtml(page) {
+  return renderLayout({
+    dict: enDict,
+    title: `${page.title} — ${SITE.brand}`,
+    description: page.description,
+    canonicalPath: page.path,
+    pageKind: 'topic',
+    activeNav: '',
+    jsonLd: page.jsonLd,
+    bodyHtml: wrapEmailOff(page.bodyHtml),
+    scriptSrc: '/assets/js/lang-switch.mjs'
+  });
+}
+
 function buildLlmsTxt() {
+  const topicLines = topicPages
+    .map((p) => `- [${TOPIC_NAV.find((t) => t.path === p.path).label} (en)](${SITE.origin}${p.path}): ${p.summary}`)
+    .join('\n');
   const localizedHomeLines = LOCALE_META.map(
     (loc) => `- [${loc.nativeName} (${loc.hreflang}) — Simulator](${SITE.origin}${loc.homePath})`
   ).join('\n');
@@ -1011,6 +1109,10 @@ function buildLlmsTxt() {
 - [30-Day Hot Log Bill & Incident Spike Simulator (en)](${SITE.origin}/)
 - [Methodology, Coverage Boundaries & Revision Log (en)](${SITE.origin}/methodology/)
 - [Machine-Readable Rate Card Schema (JSON)](${SITE.origin}/pricing-schemas.json)
+
+## Topic Pages (English)
+
+${topicLines}
 
 ## Localized Editions (8 Languages · Simulator)
 
@@ -1077,6 +1179,13 @@ ${renderAlternates('methodologyPath', '/methodology/')}
   </url>`);
   }
 
+  for (const page of topicPages) {
+    urlEntries.push(`  <url>
+    <loc>${esc(SITE.origin + page.path)}</loc>
+    <lastmod>${esc(schema.verifiedAt)}</lastmod>
+  </url>`);
+  }
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -1106,6 +1215,16 @@ mkdirSync(resolve(dist, 'assets/js/i18n'), { recursive: true });
 let maxHtmlBytes = 0;
 let builtPages = 0;
 
+function countPage(label, content) {
+  const bytes = Buffer.byteLength(content, 'utf8');
+  if (bytes > maxHtmlBytes) maxHtmlBytes = bytes;
+  builtPages++;
+  if (bytes > 300 * 1024) {
+    console.error(`ERROR: ${label} exceeds 300 KB budget (${bytes} bytes)`);
+    process.exit(1);
+  }
+}
+
 for (const loc of LOCALE_META) {
   const dict = DICTS[loc.slug];
   const homeDir = loc.slug === 'en' ? dist : resolve(dist, loc.slug);
@@ -1121,18 +1240,16 @@ for (const loc of LOCALE_META) {
   writeFileSync(homePath, homeHtml, 'utf8');
   writeFileSync(methodPath, methodHtml, 'utf8');
 
-  for (const [label, content] of [
-    [loc.homePath, homeHtml],
-    [loc.methodologyPath, methodHtml]
-  ]) {
-    const bytes = Buffer.byteLength(content, 'utf8');
-    if (bytes > maxHtmlBytes) maxHtmlBytes = bytes;
-    builtPages++;
-    if (bytes > 300 * 1024) {
-      console.error(`ERROR: ${label} exceeds 300 KB budget (${bytes} bytes)`);
-      process.exit(1);
-    }
-  }
+  countPage(loc.homePath, homeHtml);
+  countPage(loc.methodologyPath, methodHtml);
+}
+
+for (const page of topicPages) {
+  const html = buildTopicHtml(page);
+  const dir = resolve(dist, page.path.slice(1));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(resolve(dir, 'index.html'), html, 'utf8');
+  countPage(page.path, html);
 }
 
 writeFileSync(resolve(dist, '404.html'), build404Html(), 'utf8');
@@ -1145,6 +1262,7 @@ writeFileSync(resolve(dist, 'pricing-schemas.json'), JSON.stringify(schema, null
 
 // Copy CSS & client-side engine modules + embedded schema constant + per-locale i18n bundles (zero runtime fetch!)
 copyFileSync(resolve(root, 'src/site/styles.css'), resolve(dist, 'assets/styles.css'));
+copyFileSync(resolve(root, 'assets/og-card.png'), resolve(dist, 'assets/og-card.png'));
 for (const mod of ['decimal.mjs', 'core.mjs', 'drills.mjs', 'fragment.mjs', 'markdown.mjs']) {
   copyFileSync(resolve(root, `src/engine/${mod}`), resolve(dist, `assets/js/${mod}`));
 }
@@ -1171,5 +1289,5 @@ writeFileSync(
 );
 
 console.log(
-  `Built OverageIndex 8-locale static site to dist/ (${builtPages} canonical pages + 404.html, max page: ${maxHtmlBytes} bytes, rev: ${schema.revision})`
+  `Built OverageIndex 8-locale static site to ${process.env.OVERAGEINDEX_DIST ? dist : 'dist/'} (${builtPages} canonical pages + 404.html, max page: ${maxHtmlBytes} bytes, rev: ${schema.revision})`
 );
