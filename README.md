@@ -64,6 +64,7 @@ Example MCP client configuration:
   3. `drill_grafana_metrics_dpm` — Scrape interval DPM amplification (`8,000` series at `15s` → `32,000` billable / `22,000` excess / `$143.00` first-tier illustrative).
   4. `get_pricing_schemas` — Locked schema, USD list rates, official source URLs, Better Stack regional ingest (`303 GB` → `$45.00` US / `$30.00` EU / `$105.00` SG), and explicit `Unverified` boundaries.
 - **Read-only resource**: `overageindex://pricing-schemas/v1` (`application/json`).
+- **MCP directories**: Listed on the [Official MCP Registry](https://registry.modelcontextprotocol.io/) (`io.github.Manho/overageindex`) and [Glama MCP Server Listing](https://glama.ai/mcp/servers/Manho/overageindex) (inspect tools, quality checks, and test online with [MCP Inspector](https://glama.ai/mcp/inspector)).
 
 ## Development & Verification Commands
 
