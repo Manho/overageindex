@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Deterministic static site generator for OverageIndex v2.0 (Direction B · Archival Print Broadsheet).
-// Validates pricing-schemas.json strictly and pre-renders complete no-JS HTML (default 24h 5x Sync state),
-// pure geometric SVGs (zero inline style=), JSON-LD, llms.txt, robots.txt, sitemap.xml, _headers,
-// 404.html, IndexNow key, and local ES modules.
+// Generates all 8 mainstream Cloud/SRE/FinOps locales (16 canonical pages + /404.html),
+// pre-rendered no-JS SSR HTML (default 24h 5x Sync state), pure geometric SVGs (zero inline style=),
+// reciprocal hreflang + x-default, per-locale JSON-LD @graph, sitemap.xml with xhtml:link,
+// llms.txt, robots.txt, _headers, IndexNow key, and zero-fetch local ES modules.
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,16 +12,37 @@ import { assertValidPricingSchema } from '../src/schema/validate.mjs';
 import {
   simulateHotLogs,
   computeNextMonthRecommit,
-  computeQueryCrossover,
-  LEGAL_DISCLAIMER
+  computeQueryCrossover
 } from '../src/engine/core.mjs';
 import {
   evaluateNewRelicSeats,
   evaluateGrafanaDpm,
   evaluateBetterStackRegional
 } from '../src/engine/drills.mjs';
-import { SITE, FAQ_ITEMS } from '../src/site/config.mjs';
-import { WORKLOAD_SCENARIOS, STATUS_LABELS } from '../src/site/scenarios.mjs';
+import { SITE } from '../src/site/config.mjs';
+import { WORKLOAD_SCENARIOS } from '../src/site/scenarios.mjs';
+import { LOCALE_META } from '../src/i18n/locales.mjs';
+import { fmt } from '../src/i18n/format.mjs';
+
+import enDict from '../src/i18n/en.mjs';
+import zhCnDict from '../src/i18n/zh-cn.mjs';
+import zhTwDict from '../src/i18n/zh-tw.mjs';
+import jaDict from '../src/i18n/ja.mjs';
+import koDict from '../src/i18n/ko.mjs';
+import deDict from '../src/i18n/de.mjs';
+import esDict from '../src/i18n/es.mjs';
+import frDict from '../src/i18n/fr.mjs';
+
+const DICTS = Object.freeze({
+  en: enDict,
+  'zh-cn': zhCnDict,
+  'zh-tw': zhTwDict,
+  ja: jaDict,
+  ko: koDict,
+  de: deDict,
+  es: esDict,
+  fr: frDict
+});
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
@@ -43,30 +65,32 @@ function wrapEmailOff(html) {
   return html.replaceAll(emailEsc, mailLink);
 }
 
-function statusLabel(code) {
-  return STATUS_LABELS[code] || code;
+function statusLabel(dict, code) {
+  return (dict.statusLabels && dict.statusLabels[code]) || code;
 }
 
-function renderSourceListHtml(refIds) {
+function renderSourceListHtml(dict, refIds) {
   return refIds
     .map((id) => {
       const s = schema.sources[id];
       if (!s) return '';
-      return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(s.vendor)}: ${esc(s.section)}</a> (Verified ${esc(s.checkedAt)})</li>`;
+      return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(s.vendor)}: ${esc(s.section)}</a> (${esc(dict.ledger.verifiedPrefix)} ${esc(s.checkedAt)})</li>`;
     })
     .join('');
 }
 
-function buildJsonLd() {
+function buildJsonLd(dict) {
+  const pageUrl = `${SITE.origin}${dict.meta.homePath}`;
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'WebSite',
-        '@id': `${SITE.origin}/#website`,
-        url: `${SITE.origin}/`,
+        '@id': `${pageUrl}#website`,
+        url: pageUrl,
+        inLanguage: dict.meta.htmlLang,
         name: SITE.brand,
-        description: SITE.tagline,
+        description: dict.meta.tagline,
         publisher: { '@id': `${SITE.origin}/#org` }
       },
       {
@@ -78,15 +102,16 @@ function buildJsonLd() {
       },
       {
         '@type': 'SoftwareApplication',
-        '@id': `${SITE.origin}/#app`,
+        '@id': `${pageUrl}#app`,
+        inLanguage: dict.meta.htmlLang,
         name: SITE.brand,
-        description: SITE.tagline,
-        url: `${SITE.origin}/`,
+        description: dict.meta.tagline,
+        url: pageUrl,
         downloadUrl: `${SITE.origin}/pricing-schemas.json`,
         applicationCategory: 'FinanceApplication',
         operatingSystem: 'Web, CLI',
         softwareVersion: schema.revision,
-        sameAs: [`${SITE.origin}/`],
+        sameAs: [pageUrl],
         offers: {
           '@type': 'Offer',
           price: SITE.toolPriceUSD,
@@ -96,8 +121,9 @@ function buildJsonLd() {
       },
       {
         '@type': 'FAQPage',
-        '@id': `${SITE.origin}/#faq`,
-        mainEntity: FAQ_ITEMS.map((item) => ({
+        '@id': `${pageUrl}#faq`,
+        inLanguage: dict.meta.htmlLang,
+        mainEntity: dict.faq.items.map((item) => ({
           '@type': 'Question',
           name: item.name,
           acceptedAnswer: {
@@ -111,22 +137,52 @@ function buildJsonLd() {
   return JSON.stringify(graph).replace(/</g, '\\u003c');
 }
 
+function renderHreflangHead(pageKind) {
+  if (pageKind !== 'home' && pageKind !== 'methodology') return '';
+  const pathKey = pageKind === 'home' ? 'homePath' : 'methodologyPath';
+  const defaultPath = pageKind === 'home' ? '/' : '/methodology/';
+  const links = LOCALE_META.map(
+    (loc) => `  <link rel="alternate" hreflang="${esc(loc.hreflang)}" href="${esc(SITE.origin + loc[pathKey])}">`
+  );
+  links.push(`  <link rel="alternate" hreflang="x-default" href="${esc(SITE.origin + defaultPath)}">`);
+  return links.join('\n');
+}
+
+function renderLangSwitcher(dict, pageKind) {
+  const pathKey = pageKind === 'methodology' ? 'methodologyPath' : 'homePath';
+  const items = LOCALE_META.map((loc) => {
+    const isCurrent = loc.slug === dict.meta.slug;
+    const href = loc[pathKey];
+    return `<li><a class="lang-link" href="${esc(href)}" hreflang="${esc(loc.hreflang)}" lang="${esc(loc.htmlLang)}"${isCurrent ? ' aria-current="true"' : ''}><span>${esc(loc.nativeName)}</span><span class="lang-code">${esc(loc.hreflang)}</span></a></li>`;
+  }).join('');
+
+  return `<details class="lang-switcher">
+          <summary class="lang-trigger" aria-label="${esc(dict.nav.langAria)}"><span>${esc(dict.meta.shortLabel)}</span><span class="lang-caret" aria-hidden="true">▾</span></summary>
+          <ul class="lang-menu" aria-label="${esc(dict.nav.langAria)}">${items}</ul>
+        </details>`;
+}
+
 function renderLayout({
+  dict,
   title,
   description,
   canonicalPath,
+  pageKind,
   activeNav,
   noindex = false,
   jsonLd = null,
   bodyHtml,
-  includeAppScript = false
+  scriptSrc = ''
 }) {
   const canonicalUrl = `${SITE.origin}${canonicalPath}`;
   const cspMeta =
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'";
+  const hreflangHtml = noindex ? '' : renderHreflangHead(pageKind);
+  const editionText = fmt(dict.nav.edition, { verifiedAt: schema.verifiedAt });
+  const charterHtml = wrapEmailOff(esc(fmt(dict.footer.charterText, { email: SITE.contactEmail })));
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${esc(dict.meta.htmlLang)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,41 +193,41 @@ function renderLayout({
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(canonicalUrl)}">`}
-  <link rel="stylesheet" href="/assets/styles.css">
+${hreflangHtml ? `${hreflangHtml}\n` : ''}  <link rel="stylesheet" href="/assets/styles.css">
   ${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}
 </head>
 <body>
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="masthead-brand" href="/">${esc(SITE.brand)}</a>
-      <div class="masthead-edition">Synthetic Example · Public List Prices · Verified ${esc(schema.verifiedAt)}</div>
-      <nav class="masthead-nav" aria-label="Primary">
-        <a class="nav-item${activeNav === 'home' ? ' is-active' : ''}" href="/"${activeNav === 'home' ? ' aria-current="page"' : ''}>Simulator</a>
-        <a class="nav-item${activeNav === 'methodology' ? ' is-active' : ''}" href="/methodology/"${activeNav === 'methodology' ? ' aria-current="page"' : ''}>Methodology</a>
+      <a class="masthead-brand" href="${esc(dict.meta.homePath)}">${esc(SITE.brand)}</a>
+      <div class="masthead-edition">${esc(editionText)}</div>
+      <nav class="masthead-nav" aria-label="${esc(dict.nav.primaryAria)}">
+        <a class="nav-item${activeNav === 'home' ? ' is-active' : ''}" href="${esc(dict.meta.homePath)}"${activeNav === 'home' ? ' aria-current="page"' : ''}>${esc(dict.nav.simulator)}</a>
+        <a class="nav-item${activeNav === 'methodology' ? ' is-active' : ''}" href="${esc(dict.meta.methodologyPath)}"${activeNav === 'methodology' ? ' aria-current="page"' : ''}>${esc(dict.nav.methodology)}</a>
+        ${renderLangSwitcher(dict, pageKind)}
       </nav>
     </div>
   </header>
   <main class="sheet-wrap">
     ${bodyHtml}
     <footer class="broadsheet-footer">
-      <p><strong>Disclosure:</strong> ${esc(LEGAL_DISCLAIMER)}</p>
-      <p><strong>Independence Charter:</strong> OverageIndex operates as an independent public rate-card audit. No affiliate links, no tracking scripts, no external fonts, and no paid rankings. Corrections (public source links and redacted numbers only): ${wrapEmailOff(esc(SITE.contactEmail))}.</p>
+      <p><strong>${esc(dict.footer.disclosureLabel)}</strong> ${esc(dict.footer.legalDisclaimer)}</p>
+      <p><strong>${esc(dict.footer.charterLabel)}</strong> ${charterHtml}</p>
       <div class="footer-links">
-        <a href="/">Simulator</a>
-        <a href="/methodology/">Methodology &amp; Revision Log</a>
+        <a href="${esc(dict.meta.homePath)}">${esc(dict.footer.linkSimulator)}</a>
+        <a href="${esc(dict.meta.methodologyPath)}">${esc(dict.footer.linkMethodology)}</a>
         <a href="/pricing-schemas.json">pricing-schemas.json</a>
         <a href="/llms.txt">llms.txt</a>
       </div>
     </footer>
   </main>
-  ${includeAppScript ? '<script type="module" src="/assets/js/app.mjs"></script>' : ''}
+  ${scriptSrc ? `<script type="module" src="${esc(scriptSrc)}"></script>` : ''}
 </body>
 </html>
 `;
 }
 
-function buildHomeHtml() {
-  // SSR default: 24h 5x · Events Scale 5x (0.5s visual event straight from raw no-JS HTML)
+function buildHomeHtml(dict) {
   const defaultScenario = WORKLOAD_SCENARIOS[0];
   const defaultSim = simulateHotLogs(schema, defaultScenario);
   const payloadCmpSim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[1]);
@@ -195,10 +251,22 @@ function buildHomeHtml() {
     1
   );
 
+  const L = dict.ledger;
+  const H = dict.hero;
+  const V = dict.verdict;
+  const D = dict.drawers;
+  const C = dict.crossover;
+  const N = dict.drills.nr;
+  const G = dict.drills.gf;
+  const B = dict.betterStack;
+
   const preRenderedRows = defaultSim.rows
     .map((row) => {
       const lineBreakdowns = row.incident.lines
-        .map((l) => `<div>${esc(l.label)}: ${esc(l.formulaText)} = <strong>${esc(l.amount.formatUSD())}</strong></div>`)
+        .map((l) => {
+          const lineLabel = (L.lineLabels && L.lineLabels[`${row.planId}:${l.id}`]) || l.label;
+          return `<div>${esc(lineLabel)}: ${esc(l.formulaText)} = <strong>${esc(l.amount.formatUSD())}</strong></div>`;
+        })
         .join('');
       const allRefs = [...new Set([...row.incident.refs, ...row.incident.lines.flatMap((l) => l.refs)])];
 
@@ -224,24 +292,25 @@ function buildHomeHtml() {
             : `${defaultSim.expanded.incident.ingestedGB.formatNumber(0)} GB × $0.40`;
 
       const deltaCaption = isPenalty
-        ? `+${row.indexOverageDelta.formatUSD()} on-demand index overage`
-        : 'linear ingest only · no overage tier';
+        ? fmt(L.captionOverage, { amount: row.indexOverageDelta.formatUSD() })
+        : L.captionLinearIngest;
 
       const vendorKey = row.vendor === 'Datadog' ? 'dd' : row.vendor === 'OpenObserve' ? 'oo' : 'sz';
+      const basisText = (L.planContractBasis && L.planContractBasis[row.planId]) || row.contractBasis;
 
       return `<tr data-vendor="${esc(row.vendor)}">
         <td class="col-vendor">
           <div class="v-name">${esc(row.displayName)}</div>
           <div class="v-sub">
-            <span class="v-basis-text">${esc(row.contractBasis)}</span>
-            <span class="status-mark" data-status="${esc(row.status)}">${esc(statusLabel(row.status))}</span>
+            <span class="v-basis-text">${esc(basisText)}</span>
+            <span class="status-mark" data-status="${esc(row.status)}">${esc(statusLabel(dict, row.status))}</span>
           </div>
           <details class="formula-toggle">
-            <summary>▸ Formula &amp; verified sources</summary>
+            <summary>${esc(L.formulaToggle)}</summary>
             <div class="formula-note">
               ${lineBreakdowns}
-              <div>Total: ${esc(row.incident.totalFormulaText)}</div>
-              <ul>${renderSourceListHtml(allRefs)}</ul>
+              <div>${esc(L.totalLabel)}: ${esc(row.incident.totalFormulaText)}</div>
+              <ul>${renderSourceListHtml(dict, allRefs)}</ul>
             </div>
           </details>
         </td>
@@ -292,7 +361,7 @@ function buildHomeHtml() {
     .map((r) => {
       const avgB = r.ingestedGB.mul(1000).div(r.indexedM);
       return `<tr>
-        <td class="num mono">${esc(r.indexedM.formatNumber(0))}M (${esc(avgB.formatNumber(0))} B/evt)</td>
+        <td class="num mono">${esc(r.indexedM.formatNumber(0))}M (${esc(fmt(D.bPerEvt, { bytes: avgB.formatNumber(0) }))})</td>
         <td class="num mono">${esc(r.datadogRecommit.total.formatUSD())}</td>
         <td class="num mono">${esc(r.signozStandalone.total.formatUSD())}</td>
         <td class="num mono">${esc(r.datadogLocked.total.formatUSD())}</td>
@@ -306,29 +375,54 @@ function buildHomeHtml() {
   const bs303 = evaluateBetterStackRegional(schema, { ingestedGB: '303' });
 
   const bsRows = bs303.regions
-    .map(
-      (r) => `<tr>
-      <td>${esc(r.label)} (${esc(r.code)})</td>
+    .map((r) => {
+      const regionName = (B.regions && B.regions[r.code]) || r.label;
+      return `<tr>
+      <td>${esc(regionName)} (${esc(r.code)})</td>
       <td class="num mono">${esc(r.ingestRate.formatUSD())} / GB</td>
       <td class="num mono">${esc(r.billableIngestGB.formatNumber(2))} GB</td>
       <td class="num mono"><strong>${esc(r.ingestUSD.formatUSD())}</strong></td>
-      <td class="num mono">${esc(r.retentionRate.formatUSD())} / GB-mo</td>
-      <td class="num mono amt-refused">Unverified (total refused)</td>
-      <td class="num mono amt-refused">Unverified (total refused)</td>
-    </tr>`
-    )
+      <td class="num mono">${esc(r.retentionRate.formatUSD())} ${esc(B.gbMoUnit)}</td>
+      <td class="num mono amt-refused">${esc(B.unverifiedRefused)}</td>
+      <td class="num mono amt-refused">${esc(B.unverifiedRefused)}</td>
+    </tr>`;
+    })
     .join('');
 
-  const scenarioOptionsHtml = WORKLOAD_SCENARIOS.map(
-    (sc, idx) => `<option value="${idx}"${idx === 0 ? ' selected' : ''}>${esc(sc.label)}</option>`
-  ).join('');
+  const scenarioOptionsHtml = WORKLOAD_SCENARIOS.map((sc, idx) => {
+    const label = (H.scenarios && H.scenarios[sc.id]) || sc.label;
+    return `<option value="${idx}"${idx === 0 ? ' selected' : ''}>${esc(label)}</option>`;
+  }).join('');
 
-  const faqHtml = FAQ_ITEMS.map(
-    (item) => `<div class="faq-item">
+  const faqHtml = dict.faq.items
+    .map(
+      (item) => `<div class="faq-item">
       <h3>${esc(item.name)}</h3>
       <p>${wrapEmailOff(esc(item.answer))}</p>
     </div>`
-  ).join('');
+    )
+    .join('');
+
+  const cl = H.clause;
+  const scopeReadoutText = fmt(L.scopeReadout, {
+    gb: defaultSim.expanded.incident.ingestedGB.formatNumber(0),
+    events: defaultSim.expanded.incident.indexedM.formatNumber(0),
+    rev: schema.revision,
+    stale: ''
+  });
+  const avgHintText = `${fmt(L.avgBytesDerived, { base: '1,000', inc: '' })} · ${L.inMemoryNote}`;
+  const customActiveDesc = fmt(D.modeActiveDesc, { hours: '24', factor: '5.00', mode: D.modeSyncShort });
+  const customSummaryText = fmt(D.customSummary, { active: customActiveDesc, q: '3,000 GB' });
+  const recommitSummaryText = fmt(D.recommitSummary, {
+    events: '30.00',
+    bytes: fmt(D.bPerEvt, { bytes: '10,000' })
+  });
+  const bsMetaText = fmt(B.meta, {
+    ingested: '303',
+    free: '3',
+    days: '3',
+    billable: '300.00'
+  });
 
   const bodyHtml = `
     <div id="global-error-banner" class="banner-error is-hidden" role="alert"></div>
@@ -336,33 +430,28 @@ function buildHomeHtml() {
     <div class="mobile-stack">
       <div class="front-page">
         <div class="front-title">
-          <h1>${esc(SITE.h1)}</h1>
-          <p class="deck-line">Fixed 30d (720h) · US public list · 100% indexed · $0 · Offline CLI recomputable (<code class="mono">node scripts/recompute.mjs</code>)</p>
+          <h1>${esc(dict.meta.h1)}</h1>
+          <p class="deck-line">${esc(dict.nav.deckPrefix)}<code class="mono">node scripts/recompute.mjs</code>${esc(dict.nav.deckSuffix)}</p>
         </div>
 
         <div class="front-controls">
           <p class="madlibs-clause">
-            Simulate
-            <span class="inline-field"><input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="Baseline Ingest GB"></span> GB/mo baseline &amp;
-            <span class="inline-field"><input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="Indexed Events Millions"></span> M indexed events, with Datadog commit <span class="clause-lock">locked</span> at
-            <span class="inline-field"><input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="Locked Datadog Commitment Millions"></span> M and OpenObserve query scan
-            <span class="inline-field"><input id="inp-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="Unknown" autocomplete="off" aria-label="OpenObserve Query Scan GB"></span> GB
-            <button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">Unknown</button>, under:
+            ${esc(cl.p1)}<span class="inline-field"><input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.gbAria)}"></span>${esc(cl.p2)}<span class="inline-field"><input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.eventsAria)}"></span>${esc(cl.p3)}<span class="clause-lock">${esc(cl.locked)}</span>${esc(cl.p4)}<span class="inline-field"><input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.commitAria)}"></span>${esc(cl.p5)}<span class="inline-field"><input id="inp-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="${esc(H.unknownPlaceholder)}" autocomplete="off" aria-label="${esc(H.queryAria)}"></span>${esc(cl.p6)}<button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">${esc(H.unknownBtn)}</button>${esc(cl.p7)}
           </p>
 
           <div class="controls-strip-row">
-            <div class="tabulator-strip" role="group" aria-label="Incident Spike Presets">
-              <button type="button" class="tab-key" id="btn-preset-24-sync" aria-pressed="true">24h 5× · Events 5×</button>
-              <button type="button" class="tab-key" id="btn-preset-24-payload" aria-pressed="false">24h 5× · Payload</button>
-              <button type="button" class="tab-key" id="btn-preset-72-sync" aria-pressed="false">72h 5× · Events 5×</button>
-              <button type="button" class="tab-key" id="btn-preset-base" aria-pressed="false">Baseline (0)</button>
+            <div class="tabulator-strip" role="group" aria-label="${esc(H.presetsAria)}">
+              <button type="button" class="tab-key" id="btn-preset-24-sync" aria-pressed="true">${esc(H.preset24Sync)}</button>
+              <button type="button" class="tab-key" id="btn-preset-24-payload" aria-pressed="false">${esc(H.preset24Payload)}</button>
+              <button type="button" class="tab-key" id="btn-preset-72-sync" aria-pressed="false">${esc(H.preset72Sync)}</button>
+              <button type="button" class="tab-key" id="btn-preset-base" aria-pressed="false">${esc(H.presetBase)}</button>
             </div>
 
             <div class="broadsheet-tools">
-              <select id="sel-demo-workload" class="broadsheet-select" aria-label="12 Audited Workload Scenarios">
+              <select id="sel-demo-workload" class="broadsheet-select" aria-label="${esc(H.scenariosAria)}">
                 ${scenarioOptionsHtml}
               </select>
-              <button type="button" id="btn-reset-all" class="ink-link">Reset</button>
+              <button type="button" id="btn-reset-all" class="ink-link">${esc(H.resetBtn)}</button>
             </div>
           </div>
         </div>
@@ -370,24 +459,24 @@ function buildHomeHtml() {
         <div class="front-right">
           <div class="vermilion-box" aria-live="polite">
             <div class="vbox-kicker">
-              <span class="vbox-label" id="vbox-kicker-text">Same +${esc(defaultSim.expanded.delta.extraGB.formatNumber(0))} GB Spike · Datadog Delta</span>
+              <span class="vbox-label" id="vbox-kicker-text">${esc(fmt(V.kicker, { extraGB: defaultSim.expanded.delta.extraGB.formatNumber(0) }))}</span>
               <span class="vbox-ratio" id="vbox-ratio">${esc(divergenceRatio)}×</span>
             </div>
 
             <div class="vbox-pair">
               <button type="button" class="vbox-choice is-vermilion-active" id="pod-sync" aria-pressed="true">
-                <span class="vbox-sub">Events Scale 5×</span>
+                <span class="vbox-sub">${esc(V.syncLabel)}</span>
                 <span class="vbox-num is-vermilion" id="pod-sync-delta">${esc(ddSyncRow.delta.formatUSD({ signed: true }))}</span>
-                <span class="vbox-foot" id="pod-sync-note">+${esc(ddSyncRow.indexOverageDelta.formatUSD())} overage</span>
+                <span class="vbox-foot" id="pod-sync-note">${esc(fmt(V.overageNote, { amount: ddSyncRow.indexOverageDelta.formatUSD() }))}</span>
               </button>
               <button type="button" class="vbox-choice" id="pod-payload" aria-pressed="false">
-                <span class="vbox-sub">Payload Only</span>
+                <span class="vbox-sub">${esc(V.payloadLabel)}</span>
                 <span class="vbox-num" id="pod-payload-delta">${esc(ddPayloadRow.delta.formatUSD({ signed: true }))}</span>
-                <span class="vbox-foot">$0.00 overage</span>
+                <span class="vbox-foot">${esc(V.zeroOverageNote)}</span>
               </button>
             </div>
 
-            <svg class="vbox-svg" viewBox="0 0 340 44" role="img" aria-label="Proportional comparison of Datadog Events Scale 5x versus Payload Only delta">
+            <svg class="vbox-svg" viewBox="0 0 340 44" role="img" aria-label="${esc(V.svgAria)}">
               <defs>
                 <pattern id="hatch-vermilion" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                   <rect width="6" height="6" fill="#FCECEB"></rect>
@@ -406,19 +495,19 @@ function buildHomeHtml() {
         </div>
       </div>
 
-      <section class="broadsheet-section mobile-schedule-a" id="schedule-a" aria-label="30-Day Hot Log Reconciliation Ledger">
+      <section class="broadsheet-section mobile-schedule-a" id="schedule-a" aria-label="${esc(L.sectionAria)}">
         <div class="sec-head">
-          <h2>Schedule A · 30-Day Full-Index Hot Log Comparison (Fixed Alphabetical Order)</h2>
-          <span class="sec-meta" id="ledger-scope-readout">340 GB · 340M evts · rev ${esc(schema.revision)}</span>
+          <h2>${esc(L.heading)}</h2>
+          <span class="sec-meta" id="ledger-scope-readout">${esc(scopeReadoutText)}</span>
         </div>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Schedule A 30-day hot log ledger">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(L.tableAria)}">
           <table class="print-table">
             <thead>
               <tr>
-                <th class="col-vendor">Vendor &amp; Public Rate Basis</th>
-                <th class="col-base num">Baseline (30d)</th>
-                <th class="col-inc num">Incident (30d)</th>
-                <th class="col-delta">Delta (30d) &amp; Penalty Split</th>
+                <th class="col-vendor">${esc(L.colVendor)}</th>
+                <th class="col-base num">${esc(L.colBase)}</th>
+                <th class="col-inc num">${esc(L.colInc)}</th>
+                <th class="col-delta">${esc(L.colDelta)}</th>
               </tr>
             </thead>
             <tbody id="main-ledger-body">
@@ -429,29 +518,29 @@ function buildHomeHtml() {
 
         <div class="ledger-toolbar">
           <div class="toolbar-group">
-            <button type="button" id="btn-open-share" class="action-btn is-espresso">Share (#fragment)</button>
-            <button type="button" id="btn-copy-md" class="action-btn">Copy Markdown</button>
+            <button type="button" id="btn-open-share" class="action-btn is-espresso">${esc(L.shareBtn)}</button>
+            <button type="button" id="btn-copy-md" class="action-btn">${esc(L.copyMdBtn)}</button>
             <span id="md-feedback" class="copy-feedback" aria-live="polite"></span>
           </div>
-          <span class="sec-meta" id="avg-bytes-hint">Derived avg: 1,000 B/event · In-memory only · 0 outbound requests</span>
+          <span class="sec-meta" id="avg-bytes-hint">${esc(avgHintText)}</span>
         </div>
 
         <div id="share-panel" class="export-panel is-hidden">
-          <p class="export-panel-note"><strong>Client-Side URL Fragment Preview:</strong> Per RFC 3986, browsers never transmit <code class="mono">#fragment</code> parameters to web servers, though fragments may appear in local browser history, sync, or recipient devices. Do not embed secrets, customer names, or private contract discounts.</p>
+          <p class="export-panel-note"><strong>${esc(L.sharePanelTitle)}</strong> ${esc(L.sharePanelNoteBefore)}<code class="mono">#fragment</code>${esc(L.sharePanelNoteAfter)}</p>
           <div class="checkbox-row">
-            <label class="checkbox-label"><input type="checkbox" id="chk-share-round"> Round numbers to whole integers</label>
-            <label class="checkbox-label"><input type="checkbox" id="chk-share-drills"> Include Drill A/B &amp; Better Stack inputs</label>
+            <label class="checkbox-label"><input type="checkbox" id="chk-share-round"> ${esc(L.shareRoundLabel)}</label>
+            <label class="checkbox-label"><input type="checkbox" id="chk-share-drills"> ${esc(L.shareDrillsLabel)}</label>
           </div>
-          <textarea id="share-url-preview" class="code-preview" readonly aria-label="Share URL preview"></textarea>
+          <textarea id="share-url-preview" class="code-preview" readonly aria-label="${esc(L.sharePreviewAria)}"></textarea>
           <div class="toolbar-group">
-            <button type="button" id="btn-copy-share" class="action-btn is-espresso">Copy Share Link</button>
-            <button type="button" id="btn-apply-hash" class="action-btn">Apply #fragment to Address Bar</button>
+            <button type="button" id="btn-copy-share" class="action-btn is-espresso">${esc(L.copyShareBtn)}</button>
+            <button type="button" id="btn-apply-hash" class="action-btn">${esc(L.applyHashBtn)}</button>
             <span id="share-feedback" class="copy-feedback" aria-live="polite"></span>
           </div>
         </div>
 
         <div id="markdown-panel" class="export-panel is-hidden">
-          <label for="markdown-preview" class="preview-label">Markdown Reconciliation Export (includes sources, exclusions &amp; mandatory legal disclaimer):</label>
+          <label for="markdown-preview" class="preview-label">${esc(L.mdPreviewLabel)}</label>
           <textarea id="markdown-preview" class="code-preview code-preview-tall" readonly></textarea>
         </div>
       </section>
@@ -459,26 +548,26 @@ function buildHomeHtml() {
 
     <details class="editorial-drawer" id="drawer-custom">
       <summary id="custom-spike-summary">
-        <span>▸ Custom spike window &amp; incident query scan · Active: 24h × 5.00× (Events Sync) · Incident Q = 3,000 GB</span>
-        <span class="mono">Edit</span>
+        <span>${esc(customSummaryText)}</span>
+        <span class="mono">${esc(D.editLabel)}</span>
       </summary>
       <div class="drawer-body">
         <div class="drawer-inputs">
-          <label class="drawer-field">Window (0–720h)
+          <label class="drawer-field">${esc(D.windowLabel)}
             <input id="inp-window-h" class="inline-input" type="text" inputmode="decimal" value="24" autocomplete="off">
           </label>
-          <label class="drawer-field">Multiplier (&gt;=1×)
+          <label class="drawer-field">${esc(D.factorLabel)}
             <input id="inp-factor" class="inline-input" type="text" inputmode="decimal" value="5" autocomplete="off">
           </label>
-          <label class="drawer-field">Mode
-            <select id="inp-mode" class="broadsheet-select" aria-label="Spike Mode">
-              <option value="sync" selected>Events scale synchronously</option>
-              <option value="payload">Payload bytes only (events fixed)</option>
-              <option value="baseline">Baseline (no spike)</option>
+          <label class="drawer-field">${esc(D.modeLabel)}
+            <select id="inp-mode" class="broadsheet-select" aria-label="${esc(D.modeAria)}">
+              <option value="sync" selected>${esc(D.modeSync)}</option>
+              <option value="payload">${esc(D.modePayload)}</option>
+              <option value="baseline">${esc(D.modeBaseline)}</option>
             </select>
           </label>
-          <label class="drawer-field">Incident OO Query (GB)
-            <input id="inp-inc-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="Unknown" autocomplete="off">
+          <label class="drawer-field">${esc(D.incQueryLabel)}
+            <input id="inp-inc-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="${esc(D.unknownText)}" autocomplete="off">
           </label>
         </div>
       </div>
@@ -486,39 +575,39 @@ function buildHomeHtml() {
 
     <details class="editorial-drawer" id="drawer-recommit">
       <summary id="recommit-summary">
-        <span>▸ Next-Month Re-Commitment Flip Point (does not alter locked contract C) · Parity at 30.00M events (10,000 B/evt)</span>
-        <span class="mono">Inspect</span>
+        <span>${esc(recommitSummaryText)}</span>
+        <span class="mono">${esc(D.inspectLabel)}</span>
       </summary>
       <div class="drawer-body">
-        <div id="recommit-output" class="table-wrap" tabindex="0" role="region" aria-label="Next-month re-commitment flip point">
+        <div id="recommit-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(D.recommitTableAria)}">
           <table class="ref-table">
             <thead>
               <tr>
-                <th class="num">Indexed Events (G=300 GB)</th>
-                <th class="num">Datadog Next-Month Re-Commit (C=I)</th>
-                <th class="num">SigNoz Standalone</th>
-                <th class="num">Datadog w/ Locked C=300M</th>
+                <th class="num">${esc(D.colIndexedEvents)}</th>
+                <th class="num">${esc(D.colDdRecommit)}</th>
+                <th class="num">${esc(D.colSzStandalone)}</th>
+                <th class="num">${esc(fmt(D.colDdLocked, { commit: '300' }))}</th>
               </tr>
             </thead>
             <tbody>${recommitRows}</tbody>
           </table>
-          <p class="readout-note">Flip point at G = 300 GB occurs at 30M events (10,000 B/event, $120.00) only when re-contracting next month. Under a locked 300M commitment, Datadog stays at $930.00. SigNoz existing-account incremental formula: max($49, prior + added) − max($49, prior) ($40 prior + $20 added logs = +$11.00).</p>
+          <p class="readout-note">${esc(D.recommitNoteSSR)}</p>
         </div>
       </div>
     </details>
 
-    <section class="broadsheet-section" id="crossover-section" aria-label="Query Scan Crossover">
+    <section class="broadsheet-section" id="crossover-section" aria-label="${esc(C.sectionAria)}">
       <div class="sec-head">
-        <h2>Schedule A.2 · Query Scan Crossover (OpenObserve vs Datadog On-Demand)</h2>
-        <span class="sec-meta">Fixed G = 300 GB · I = 60M events · C = 0M</span>
+        <h2>${esc(C.heading)}</h2>
+        <span class="sec-meta">${esc(C.meta)}</span>
       </div>
       <div class="two-col-print">
         <div class="plate-box">
           <div class="plate-title">
-            <span>30-Day Bill ($) vs Scanned Query Volume (GB)</span>
-            <span>Crossover: 4,500 GB ($255.00)</span>
+            <span>${esc(C.plateTitle)}</span>
+            <span>${esc(C.plateRight)}</span>
           </div>
-          <svg class="crossover-svg" viewBox="0 0 520 156" role="img" aria-label="OpenObserve vs Datadog On-Demand query scan crossover chart at 4,500 GB and $255">
+          <svg class="crossover-svg" viewBox="0 0 520 156" role="img" aria-label="${esc(C.svgAria)}">
             <defs>
               <pattern id="hatch-cross" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                 <rect width="6" height="6" fill="#FCECEB"></rect>
@@ -545,57 +634,57 @@ function buildHomeHtml() {
             <text x="316" y="143" text-anchor="middle" class="svg-lbl-strong">4,500 GB</text>
             <text x="406" y="143" text-anchor="middle" class="svg-lbl">6,000 GB</text>
             <text x="492" y="143" text-anchor="end" class="svg-lbl">7,500</text>
-            <text x="54" y="59" class="svg-lbl-prussian">Datadog On-Demand $255.00</text>
-            <text x="324" y="83" class="svg-lbl-strong">Crossover: 4,500 GB</text>
-            <text x="394" y="30" class="svg-lbl-red">+$15 / 1,500 GB</text>
+            <text x="54" y="59" class="svg-lbl-prussian">${esc(C.svgDdLabel)}</text>
+            <text x="324" y="83" class="svg-lbl-strong">${esc(C.svgCrossLabel)}</text>
+            <text x="394" y="30" class="svg-lbl-red">${esc(C.svgSlopeLabel)}</text>
           </svg>
         </div>
 
         <div>
-          <div id="crossover-output" class="table-wrap" tabindex="0" role="region" aria-label="Query scan crossover points">
+          <div id="crossover-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(C.tableAria)}">
             <table class="ref-table">
               <thead>
                 <tr>
-                  <th>Query Scan (Q)</th>
-                  <th class="num">OpenObserve</th>
-                  <th class="num">Datadog (C=0)</th>
-                  <th class="num">OO vs DD</th>
-                  <th class="num">SigNoz Ref</th>
+                  <th>${esc(C.colQueryScan)}</th>
+                  <th class="num">${esc(C.colOO)}</th>
+                  <th class="num">${esc(C.colDd)}</th>
+                  <th class="num">${esc(C.colDiff)}</th>
+                  <th class="num">${esc(C.colSzRef)}</th>
                 </tr>
               </thead>
               <tbody>${crossoverRows}</tbody>
             </table>
           </div>
           <div class="crossover-actions">
-            <div class="tabulator-strip" role="group" aria-label="Load query scan crossover point">
-              <button type="button" id="btn-cross-3000" class="tab-key" aria-pressed="false">Load Q = 3,000 GB</button>
-              <button type="button" id="btn-cross-4500" class="tab-key" aria-pressed="false">Load Q = 4,500 GB</button>
-              <button type="button" id="btn-cross-6000" class="tab-key" aria-pressed="false">Load Q = 6,000 GB</button>
+            <div class="tabulator-strip" role="group" aria-label="${esc(C.loadAria)}">
+              <button type="button" id="btn-cross-3000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '3,000' }))}</button>
+              <button type="button" id="btn-cross-4500" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '4,500' }))}</button>
+              <button type="button" id="btn-cross-6000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: '6,000' }))}</button>
             </div>
           </div>
-          <p class="readout-note">Sample: G = 300 GB, I = 60M events, C = 0 (pure on-demand). Every +1,500 GB queried shifts OpenObserve by +$15.00; only Datadog and OpenObserve cross at 4,500 GB ($255.00), while SigNoz remains $120.00.</p>
+          <p class="readout-note">${esc(C.note)}</p>
         </div>
       </div>
     </section>
 
-    <section class="broadsheet-section" id="drills-section" aria-label="Standalone High-Frequency Metering Drills">
+    <section class="broadsheet-section" id="drills-section" aria-label="${esc(dict.drills.sectionAria)}">
       <div class="sec-head">
-        <h2>Standalone Metering Cliffs · Seat Cap &amp; Scrape Amplification</h2>
-        <span class="sec-meta">Separate vendor rate card drills (excluded from Schedule A log totals)</span>
+        <h2>${esc(dict.drills.heading)}</h2>
+        <span class="sec-meta">${esc(dict.drills.meta)}</span>
       </div>
 
       <div class="broadsheet-columns">
         <article class="b-col" id="drill-newrelic">
           <div class="b-col-head">
-            <h3>Drill A · New Relic Seat Cliff (5 &rarr; 6)</h3>
+            <h3>${esc(N.title)}</h3>
             <div class="b-col-head-meta">
-              <span class="status-mark" id="nr-status-label" data-status="reproducible">${esc(statusLabel('reproducible'))}</span>
-              <button type="button" id="btn-share-nr" class="ink-link">Share Drill A</button>
+              <span class="status-mark" id="nr-status-label" data-status="reproducible">${esc(statusLabel(dict, 'reproducible'))}</span>
+              <button type="button" id="btn-share-nr" class="ink-link">${esc(N.shareBtn)}</button>
             </div>
           </div>
           <span id="nr-share-feedback" class="copy-feedback" aria-live="polite"></span>
 
-          <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="New Relic 5 to 6 seat cliff diagram">
+          <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="${esc(N.svgAria)}">
             <defs>
               <pattern id="hatch-nr" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                 <rect width="6" height="6" fill="#FCECEB"></rect>
@@ -604,70 +693,70 @@ function buildHomeHtml() {
             </defs>
             <line x1="18" y1="68" x2="522" y2="68" class="svg-axis"></line>
             <rect x="24" y="42" width="70" height="26" fill="#1C1917"></rect>
-            <text x="24" y="36" class="svg-lbl-strong">5 Std: $406</text>
+            <text x="24" y="36" class="svg-lbl-strong">${esc(N.svg5Std)}</text>
             <line x1="126" y1="14" x2="126" y2="68" stroke="#B92B1E" stroke-width="2" stroke-dasharray="3 2"></line>
-            <text x="132" y="22" class="svg-lbl-red">6th Seat: Standard Cap Refused (Max 5)</text>
+            <text x="132" y="22" class="svg-lbl-red">${esc(N.svg6Cap)}</text>
             <rect x="132" y="44" width="68" height="24" fill="#1C1917"></rect>
             <rect x="200" y="44" width="268" height="24" fill="url(#hatch-nr)" stroke="#B92B1E" stroke-width="1"></rect>
             <text x="476" y="60" class="svg-lbl-strong">$2,094</text>
-            <text x="200" y="38" class="svg-lbl-red">Pro delta: +$1,688 (+416%) min</text>
-            <text x="24" y="83" class="svg-lbl">Standard (Seats Only)</text>
-            <text x="202" y="83" class="svg-lbl">Pro: $2,094 Annual · $2,345.28 Monthly · $2,512.80 PAYG</text>
+            <text x="200" y="38" class="svg-lbl-red">${esc(N.svgProDelta)}</text>
+            <text x="24" y="83" class="svg-lbl">${esc(N.svgStdFoot)}</text>
+            <text x="202" y="83" class="svg-lbl">${esc(N.svgProFoot)}</text>
           </svg>
 
-          <div class="tabulator-strip" role="group" aria-label="New Relic seat presets">
-            <button type="button" class="tab-key" id="btn-nr-5" aria-pressed="true">5 Std ($406)</button>
-            <button type="button" class="tab-key" id="btn-nr-6-std" data-tone="cliff" aria-pressed="false">6th Std (Cliff)</button>
-            <button type="button" class="tab-key" id="btn-nr-5-core" aria-pressed="false">5+1 Core ($455)</button>
-            <button type="button" class="tab-key" id="btn-nr-6-pro" aria-pressed="false">6 Pro ($2,094+)</button>
+          <div class="tabulator-strip" role="group" aria-label="${esc(N.presetsAria)}">
+            <button type="button" class="tab-key" id="btn-nr-5" aria-pressed="true">${esc(N.p5)}</button>
+            <button type="button" class="tab-key" id="btn-nr-6-std" data-tone="cliff" aria-pressed="false">${esc(N.p6Std)}</button>
+            <button type="button" class="tab-key" id="btn-nr-5-core" aria-pressed="false">${esc(N.p5Core)}</button>
+            <button type="button" class="tab-key" id="btn-nr-6-pro" aria-pressed="false">${esc(N.p6Pro)}</button>
           </div>
 
           <div class="stepper-bar">
-            <label class="drawer-field">Edition
-              <select id="inp-nr-edition" class="broadsheet-select" aria-label="New Relic Edition">
-                <option value="standard" selected>Standard (max 5 Full)</option>
-                <option value="pro">Pro Edition</option>
+            <label class="drawer-field">${esc(N.editionLabel)}
+              <select id="inp-nr-edition" class="broadsheet-select" aria-label="${esc(N.editionAria)}">
+                <option value="standard" selected>${esc(N.optStd)}</option>
+                <option value="pro">${esc(N.optPro)}</option>
               </select>
             </label>
             <div class="stepper-item">
-              <span class="mono">Full:</span>
-              <button type="button" class="step-key" id="nr-full-dec" aria-label="Decrease Full Users">−</button>
-              <input id="inp-nr-full" class="step-input" type="number" min="0" step="1" value="5" aria-label="Full Users">
-              <button type="button" class="step-key" id="nr-full-inc" aria-label="Increase Full Users">+</button>
+              <span class="mono">${esc(N.fullLabel)}</span>
+              <button type="button" class="step-key" id="nr-full-dec" aria-label="${esc(N.decFullAria)}">−</button>
+              <input id="inp-nr-full" class="step-input" type="number" min="0" step="1" value="5" aria-label="${esc(N.fullAria)}">
+              <button type="button" class="step-key" id="nr-full-inc" aria-label="${esc(N.incFullAria)}">+</button>
             </div>
             <div class="stepper-item">
-              <span class="mono">Core ($49):</span>
-              <button type="button" class="step-key" id="nr-core-dec" aria-label="Decrease Core Users">−</button>
-              <input id="inp-nr-core" class="step-input" type="number" min="0" step="1" value="0" aria-label="Core Users">
-              <button type="button" class="step-key" id="nr-core-inc" aria-label="Increase Core Users">+</button>
+              <span class="mono">${esc(N.coreLabel)}</span>
+              <button type="button" class="step-key" id="nr-core-dec" aria-label="${esc(N.decCoreAria)}">−</button>
+              <input id="inp-nr-core" class="step-input" type="number" min="0" step="1" value="0" aria-label="${esc(N.coreAria)}">
+              <button type="button" class="step-key" id="nr-core-inc" aria-label="${esc(N.incCoreAria)}">+</button>
             </div>
           </div>
 
           <div class="drill-readout" id="nr-output">
             <div class="readout-top">
-              <span class="readout-big" id="nr-output-main">${esc(nr5.total.formatUSD())} / mo</span>
-              <span class="status-mark">Standard · 5 Full, 0 Core</span>
+              <span class="readout-big" id="nr-output-main">${esc(nr5.total.formatUSD())} ${esc(N.perMo)}</span>
+              <span class="status-mark">${esc(fmt(N.stdTag, { full: 5, core: 0 }))}</span>
             </div>
-            <div class="readout-note">${esc(nr5.formulaText)}. Adding a 6th Full User exceeds the Standard plan cap (refused without silent upgrade); explicit Pro yields $2,094.00 (Annual upfront equiv.) / $2,345.28 (Monthly) / $2,512.80 (Pay-as-you-go). Reference (reduced permissions): 5 Full + 1 Core = <strong>$455.00</strong>.</div>
+            <div class="readout-note">${esc(fmt(N.stdNoteSSR, { formula: nr5.formulaText }))}<strong>$455.00</strong>.</div>
           </div>
 
           <details class="formula-toggle">
-            <summary>▸ Verified sources (New Relic)</summary>
-            <div class="formula-note"><ul>${renderSourceListHtml(schema.drills.newRelicSeats.standard.refs)}</ul></div>
+            <summary>${esc(N.sourcesToggle)}</summary>
+            <div class="formula-note"><ul>${renderSourceListHtml(dict, schema.drills.newRelicSeats.standard.refs)}</ul></div>
           </details>
         </article>
 
         <article class="b-col" id="drill-grafana">
           <div class="b-col-head">
-            <h3>Drill B · Grafana Scrape Interval (60s &rarr; 15s)</h3>
+            <h3>${esc(G.title)}</h3>
             <div class="b-col-head-meta">
-              <span class="status-mark" data-status="conditional">${esc(statusLabel('conditional'))}</span>
-              <button type="button" id="btn-share-gf" class="ink-link">Share Drill B</button>
+              <span class="status-mark" data-status="conditional">${esc(statusLabel(dict, 'conditional'))}</span>
+              <button type="button" id="btn-share-gf" class="ink-link">${esc(G.shareBtn)}</button>
             </div>
           </div>
           <span id="gf-share-feedback" class="copy-feedback" aria-live="polite"></span>
 
-          <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="Grafana Cloud DPM billable series gauge">
+          <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="${esc(G.svgAria)}">
             <defs>
               <pattern id="hatch-gf" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                 <rect width="6" height="6" fill="#FCECEB"></rect>
@@ -679,28 +768,28 @@ function buildHomeHtml() {
             <rect id="gf-svg-included" x="20" y="34" width="80" height="24" fill="#1C1917"></rect>
             <rect id="gf-svg-excess" x="120" y="34" width="0" height="24" fill="url(#hatch-gf)" stroke="#B92B1E" stroke-width="1"></rect>
             <line x1="120" y1="14" x2="120" y2="72" stroke="#234B5E" stroke-width="1.75" stroke-dasharray="4 3"></line>
-            <text x="128" y="24" class="svg-lbl-prussian">10k Included</text>
-            <text x="20" y="24" class="svg-lbl-strong" id="gf-svg-active-lbl">8,000 bill.</text>
-            <text x="518" y="24" text-anchor="end" class="svg-lbl-red" id="gf-svg-excess-lbl">15s preview: 32k → $143/mo</text>
+            <text x="128" y="24" class="svg-lbl-prussian">${esc(G.svgIncluded)}</text>
+            <text x="20" y="24" class="svg-lbl-strong" id="gf-svg-active-lbl">${esc(fmt(G.svgBillable, { n: '8,000' }))}</text>
+            <text x="518" y="24" text-anchor="end" class="svg-lbl-secondary" id="gf-svg-excess-lbl">${esc(G.svgPreview15s)}</text>
             <text x="20" y="83" class="svg-lbl">0</text>
             <text x="120" y="83" text-anchor="middle" class="svg-lbl">10k</text>
             <text x="220" y="83" text-anchor="middle" class="svg-lbl">20k</text>
             <text x="340" y="83" text-anchor="middle" class="svg-lbl">32k</text>
-            <text x="518" y="83" text-anchor="end" class="svg-lbl">50k series</text>
+            <text x="518" y="83" text-anchor="end" class="svg-lbl">${esc(G.svgSeriesAxis)}</text>
           </svg>
 
-          <div class="tabulator-strip" role="group" aria-label="Grafana scrape interval presets">
-            <button type="button" class="tab-key" id="btn-gf-60" aria-pressed="true">60s · 1×</button>
-            <button type="button" class="tab-key" id="btn-gf-30" aria-pressed="false">30s · 2×</button>
-            <button type="button" class="tab-key" id="btn-gf-15" data-tone="cliff" aria-pressed="false">15s · 4× ($143)</button>
-            <button type="button" class="tab-key" id="btn-gf-10" data-tone="cliff" aria-pressed="false">10s · 6× ($247)</button>
+          <div class="tabulator-strip" role="group" aria-label="${esc(G.presetsAria)}">
+            <button type="button" class="tab-key" id="btn-gf-60" aria-pressed="true">${esc(G.p60)}</button>
+            <button type="button" class="tab-key" id="btn-gf-30" aria-pressed="false">${esc(G.p30)}</button>
+            <button type="button" class="tab-key" id="btn-gf-15" data-tone="cliff" aria-pressed="false">${esc(G.p15)}</button>
+            <button type="button" class="tab-key" id="btn-gf-10" data-tone="cliff" aria-pressed="false">${esc(G.p10)}</button>
           </div>
 
           <div class="stepper-bar">
-            <label class="drawer-field">P95 Active Series
+            <label class="drawer-field">${esc(G.seriesLabel)}
               <input id="inp-gf-series" class="inline-input is-wide" type="text" inputmode="decimal" value="8000" autocomplete="off">
             </label>
-            <label class="drawer-field">Scrape (sec)
+            <label class="drawer-field">${esc(G.intervalLabel)}
               <input id="inp-gf-interval" class="inline-input" type="text" inputmode="decimal" value="60" autocomplete="off">
             </label>
           </div>
@@ -708,73 +797,84 @@ function buildHomeHtml() {
           <div id="gf-output">
             <div class="dpm-grid">
               <div class="dpm-cell">
-                <span class="dpm-label">Total DPM</span>
+                <span class="dpm-label">${esc(G.lblDpm)}</span>
                 <span class="dpm-value" id="gf-out-dpm">${esc(gf60.totalDpm.formatNumber(0))}</span>
               </div>
               <div class="dpm-cell">
-                <span class="dpm-label">Billable Series</span>
+                <span class="dpm-label">${esc(G.lblBillable)}</span>
                 <span class="dpm-value" id="gf-out-billable">${esc(gf60.billableSeries.formatNumber(0))}</span>
               </div>
               <div class="dpm-cell">
-                <span class="dpm-label">Excess (&gt;10k)</span>
+                <span class="dpm-label">${esc(G.lblExcess)}</span>
                 <span class="dpm-value" id="gf-out-excess">${esc(gf60.excessSeries.formatNumber(0))}</span>
               </div>
               <div class="dpm-cell">
-                <span class="dpm-label">1st-Tier Overage</span>
+                <span class="dpm-label">${esc(G.lblCost)}</span>
                 <span class="dpm-value" id="gf-out-cost">${esc(gf60.illustrativeFirstTierUSD.formatUSD())}</span>
               </div>
             </div>
             <div class="readout-note" id="gf-formula-note">
-              Formula: ${esc(gf60.formulaText)} × $6.50/1k = ${esc(gf60.illustrativeFirstTierUSD.formatUSD())}. At 15s scrape: ${esc(gf15.billableSeries.formatNumber(0))} billable (${esc(gf15.excessSeries.formatNumber(0))} excess) &rarr; ${esc(gf15.illustrativeFirstTierUSD.formatUSD())}/mo illustrative first-tier. Excludes $19.00 Pro platform fee &amp; volume tiers.
+              ${esc(
+                fmt(G.formulaNoteSSR, {
+                  formula:
+                    dict.meta.code === 'en'
+                      ? gf60.formulaText
+                      : `max(${gf60.activeSeries.formatNumber(0)}, ${gf60.totalDpm.formatNumber(0)} / ${schema.drills.grafanaDpm.includedDpmPerSeries}) − ${gf60.includedSeries.formatNumber(0)} = ${gf60.excessSeries.formatNumber(0)}`,
+                  cost: gf60.illustrativeFirstTierUSD.formatUSD(),
+                  bill15: gf15.billableSeries.formatNumber(0),
+                  exc15: gf15.excessSeries.formatNumber(0),
+                  cost15: gf15.illustrativeFirstTierUSD.formatUSD()
+                })
+              )}
             </div>
           </div>
 
           <details class="formula-toggle">
-            <summary>▸ Verified sources (Grafana Cloud)</summary>
-            <div class="formula-note"><ul>${renderSourceListHtml(schema.drills.grafanaDpm.refs)}</ul></div>
+            <summary>${esc(G.sourcesToggle)}</summary>
+            <div class="formula-note"><ul>${renderSourceListHtml(dict, schema.drills.grafanaDpm.refs)}</ul></div>
           </details>
         </article>
       </div>
     </section>
 
-    <section class="broadsheet-section" id="ref-betterstack" aria-label="Better Stack Regional Reference Table">
+    <section class="broadsheet-section" id="ref-betterstack" aria-label="${esc(B.sectionAria)}">
       <div class="sec-head">
-        <h2>Schedule B · Better Stack Telemetry Regional Ingest Reference</h2>
-        <span class="sec-meta" id="bs-scope-meta">303 GB ingest − 3 GB / 3d free = 300.00 GB billable · Retention &amp; 30d total Unverified</span>
+        <h2>${esc(B.heading)}</h2>
+        <span class="sec-meta" id="bs-scope-meta">${esc(bsMetaText)}</span>
       </div>
       <div class="bs-controls">
-        <label class="drawer-field">Monthly Ingest Sample (GB)
+        <label class="drawer-field">${esc(B.inputLabel)}
           <input id="inp-bs-gb" class="inline-input is-wide" type="text" inputmode="decimal" value="303" autocomplete="off">
         </label>
-        <span class="sec-meta">3 GB free allowance deducted (303 &rarr; 300 GB billable)</span>
+        <span class="sec-meta">${esc(B.inputHint)}</span>
       </div>
-      <div id="bs-output" class="table-wrap" tabindex="0" role="region" aria-label="Better Stack Telemetry regional ingest reference">
+      <div id="bs-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(B.tableAria)}">
         <table class="ref-table">
           <thead>
             <tr>
-              <th>Region</th>
-              <th class="num">Ingest Rate</th>
-              <th class="num">Billable GB</th>
-              <th class="num">Ingest Fee</th>
-              <th class="num">Retention List</th>
-              <th class="num">30d Retention Fee</th>
-              <th class="num">30d Total</th>
+              <th>${esc(B.colRegion)}</th>
+              <th class="num">${esc(B.colIngestRate)}</th>
+              <th class="num">${esc(B.colBillable)}</th>
+              <th class="num">${esc(B.colIngestFee)}</th>
+              <th class="num">${esc(B.colRetentionList)}</th>
+              <th class="num">${esc(B.colRetentionFee)}</th>
+              <th class="num">${esc(B.colTotal30d)}</th>
             </tr>
           </thead>
           <tbody>${bsRows}</tbody>
         </table>
-        <p class="readout-note">${esc(bs303.unverifiedNote)}</p>
+        <p class="readout-note">${esc(B.unverifiedNote)}</p>
       </div>
       <details class="formula-toggle">
-        <summary>▸ Verified sources (Better Stack)</summary>
-        <div class="formula-note"><ul>${renderSourceListHtml(schema.regionalReferences.betterStackTelemetry.refs)}</ul></div>
+        <summary>${esc(B.sourcesToggle)}</summary>
+        <div class="formula-note"><ul>${renderSourceListHtml(dict, schema.regionalReferences.betterStackTelemetry.refs)}</ul></div>
       </details>
     </section>
 
-    <section class="broadsheet-section" id="faq" aria-label="Audit Scope &amp; Frequently Asked Questions">
+    <section class="broadsheet-section" id="faq" aria-label="${esc(dict.faq.sectionAria)}">
       <div class="sec-head">
-        <h2>Audit Scope &amp; Frequently Asked Questions</h2>
-        <span class="sec-meta">Matches JSON-LD FAQPage verbatim</span>
+        <h2>${esc(dict.faq.heading)}</h2>
+        <span class="sec-meta">${esc(dict.faq.meta)}</span>
       </div>
       <div class="faq-list">
         ${faqHtml}
@@ -783,40 +883,46 @@ function buildHomeHtml() {
   `;
 
   return renderLayout({
-    title: SITE.title,
-    description: SITE.tagline,
-    canonicalPath: '/',
+    dict,
+    title: dict.meta.title,
+    description: dict.meta.tagline,
+    canonicalPath: dict.meta.homePath,
+    pageKind: 'home',
     activeNav: 'home',
-    jsonLd: buildJsonLd(),
+    jsonLd: buildJsonLd(dict),
     bodyHtml,
-    includeAppScript: true
+    scriptSrc: `/assets/js/entry-${dict.meta.slug}.mjs`
   });
 }
 
-function buildMethodologyHtml() {
+function buildMethodologyHtml(dict) {
+  const M = dict.methodology;
+
   const coverageRows = schema.coverageBoundaries
-    .map(
-      (c) => `<tr>
+    .map((c) => {
+      const locRow = (M.coverageRows && M.coverageRows[c.vendor]) || c;
+      return `<tr>
       <td><span class="v-name">${esc(c.vendor)}</span></td>
-      <td>${esc(c.placement)}</td>
-      <td><span class="status-mark" data-status="${esc(c.status)}">${esc(statusLabel(c.status))}</span></td>
-      <td>${esc(c.included)}</td>
-      <td>${esc(c.excluded)}</td>
-    </tr>`
-    )
+      <td>${esc(locRow.placement)}</td>
+      <td><span class="status-mark" data-status="${esc(c.status)}">${esc(statusLabel(dict, c.status))}</span></td>
+      <td>${esc(locRow.included)}</td>
+      <td>${esc(locRow.excluded)}</td>
+    </tr>`;
+    })
     .join('');
 
   const revRows = schema.revisionLog
-    .map(
-      (r) => `<tr>
+    .map((r) => {
+      const summary = (M.revSummaries && M.revSummaries[r.revision]) || r.summary;
+      return `<tr>
       <td class="mono">${esc(r.revision)}</td>
       <td class="mono">${esc(r.discoveredAt)}</td>
       <td class="mono">${esc(r.verifiedAt)}</td>
-      <td class="mono">${esc(r.vendorEffectiveAt || 'Not stated')}</td>
+      <td class="mono">${esc(r.vendorEffectiveAt || M.notStated)}</td>
       <td class="mono">${esc(r.siteUpdatedAt)}</td>
-      <td>${esc(r.summary)}</td>
-    </tr>`
-    )
+      <td>${esc(summary)}</td>
+    </tr>`;
+    })
     .join('');
 
   const sourceRows = Object.entries(schema.sources)
@@ -831,76 +937,63 @@ function buildMethodologyHtml() {
     )
     .join('');
 
+  const statusOrder = ['reproducible', 'conditional', 'partial_only', 'over_limit', 'invalid'];
+  const statusRowsHtml = statusOrder
+    .map(
+      (code) => `<tr>
+                <td class="status-ledger-k" data-status="${esc(code)}">${esc(statusLabel(dict, code))}</td>
+                <td>${esc(M.s1StatusDescs[code])}</td>
+              </tr>`
+    )
+    .join('');
+
+  const tocIds = ['#calc-basis', '#coverage-table', '#revision-log', '#sources-registry', '#independence-charter'];
+  const tocHtml = M.toc.map((label, i) => `<li><a href="${tocIds[i]}">${esc(label)}</a></li>`).join('');
+  const intakeHtml = wrapEmailOff(esc(fmt(M.s5IntakeText, { email: SITE.contactEmail })));
+
   const bodyHtml = `
     <section class="method-hero">
-      <h1>Methodology, Coverage Boundaries &amp; Revision Log</h1>
-      <p>Deterministic fixed-point calculation rules, eight-vendor coverage boundaries, public rate card revision log, and sponsorship independence charter.</p>
+      <h1>${esc(M.heroH1)}</h1>
+      <p>${esc(M.heroDesc)}</p>
     </section>
 
     <div class="method-layout">
-      <nav class="method-toc" aria-label="Methodology Sections">
-        <p class="method-toc-title">On This Sheet</p>
+      <nav class="method-toc" aria-label="${esc(M.tocAria)}">
+        <p class="method-toc-title">${esc(M.tocTitle)}</p>
         <ul>
-          <li><a href="#calc-basis">1. Calculation Basis</a></li>
-          <li><a href="#coverage-table">2. Coverage Boundaries</a></li>
-          <li><a href="#revision-log">3. Revision Log</a></li>
-          <li><a href="#sources-registry">4. Official Sources</a></li>
-          <li><a href="#independence-charter">5. Independence Charter</a></li>
+          ${tocHtml}
         </ul>
       </nav>
 
       <div class="method-main">
         <section class="method-section" id="calc-basis">
           <div class="sec-head">
-            <h2>1. Deterministic Calculation Basis &amp; Verification Status Key</h2>
-            <span class="sec-meta">Engine v${esc(schema.engine)} · rev ${esc(schema.revision)}</span>
+            <h2>${esc(M.s1Title)}</h2>
+            <span class="sec-meta">${esc(fmt(M.s1Meta, { engine: schema.engine, rev: schema.revision }))}</span>
           </div>
           <div class="editorial-prose">
-            <p>All calculations execute over exact rational BigInt arithmetic with zero intermediate rounding and zero floating-point drift. Currency values are rounded half-up to the cent only at final display formatting. Only four enumerated operators are permitted in the core log billing engine: <code class="mono">linear</code>, <code class="mono">commitOverage</code>, <code class="mono">floorSpend</code>, and <code class="mono">sum</code>.</p>
+            <p>${esc(M.s1ProseBefore)}<code class="mono">linear</code>, <code class="mono">commitOverage</code>, <code class="mono">floorSpend</code>${esc(M.s1ProseAnd)}<code class="mono">sum</code>${esc(M.s1ProseEnd)}</p>
           </div>
-          <table class="status-ledger" aria-label="Verification status key">
+          <table class="status-ledger" aria-label="${esc(M.s1StatusAria)}">
             <tbody>
-              <tr>
-                <td class="status-ledger-k" data-status="reproducible">● Verified List</td>
-                <td>All required inputs are explicit, within published plan scope, and verified against official public rate cards.</td>
-              </tr>
-              <tr>
-                <td class="status-ledger-k" data-status="conditional">◐ Assumed Contract</td>
-                <td>Formula is deterministic under an explicitly disclosed contract or starting-tier assumption (e.g., Datadog month-to-month commitment + on-demand overage; Grafana first-tier linear rate without volume discounts).</td>
-              </tr>
-              <tr>
-                <td class="status-ledger-k" data-status="partial_only">○ Partial · Refused</td>
-                <td>One or more required billing inputs or rules are unverified or unknown (e.g., OpenObserve with unknown query GB; Better Stack retention/30d total). Known line items are shown; totals and cross-vendor deltas are refused.</td>
-              </tr>
-              <tr>
-                <td class="status-ledger-k" data-status="over_limit">▲ Plan Cap Exceeded</td>
-                <td>Requested workload exceeds published plan caps (e.g., New Relic Standard &gt; 5 Full Users; Honeycomb Pro &gt; 750M events). Calculation for the exceeded tier is refused without silent auto-upgrade.</td>
-              </tr>
-              <tr>
-                <td class="status-ledger-k" data-status="invalid">▲ Invalid Input</td>
-                <td>Negative, non-numeric, out-of-range, missing required commitment, unknown engine version, or unavailable schema revision. Previous valid ledger is retained and marked Stale.</td>
-              </tr>
+              ${statusRowsHtml}
             </tbody>
           </table>
           <div class="editorial-prose">
-            <p><strong>Self-Hosted Exclusion:</strong> OverageIndex does not model a zero-labor self-hosted baseline. Equivalent self-hosted comparisons must independently account for compute nodes, NVMe/SSD storage, object storage, cross-AZ transfer, backup/restore drills, and on-call engineering labor.</p>
+            <p><strong>${esc(M.s1SelfHostedStrong)}</strong>${esc(M.s1SelfHostedText)}</p>
           </div>
         </section>
 
         <section class="method-section" id="coverage-table">
           <div class="sec-head">
-            <h2>2. Vendor Coverage Boundary Table (8 Vendors + ClickHouse Deferred)</h2>
-            <span class="sec-meta">Verified ${esc(schema.verifiedAt)}</span>
+            <h2>${esc(M.s2Title)}</h2>
+            <span class="sec-meta">${esc(fmt(M.s2Meta, { verifiedAt: schema.verifiedAt }))}</span>
           </div>
-          <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor coverage boundary table">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s2TableAria)}">
             <table class="ref-table">
               <thead>
                 <tr>
-                  <th>Vendor</th>
-                  <th>Placement</th>
-                  <th>Status</th>
-                  <th>Included Scope</th>
-                  <th>Excluded / Refused Boundaries</th>
+                  ${M.s2Cols.map((c) => `<th>${esc(c)}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>${coverageRows}</tbody>
@@ -910,19 +1003,14 @@ function buildMethodologyHtml() {
 
         <section class="method-section" id="revision-log">
           <div class="sec-head">
-            <h2>3. Public Rate Card Revision Log</h2>
-            <span class="sec-meta">Discovery vs. Verification vs. Vendor Effective dates</span>
+            <h2>${esc(M.s3Title)}</h2>
+            <span class="sec-meta">${esc(M.s3Meta)}</span>
           </div>
-          <div class="table-wrap" tabindex="0" role="region" aria-label="Public rate card revision log">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s3TableAria)}">
             <table class="ref-table">
               <thead>
                 <tr>
-                  <th>Revision</th>
-                  <th>Discovered</th>
-                  <th>Verified</th>
-                  <th>Vendor Effective</th>
-                  <th>Site Updated</th>
-                  <th>Summary</th>
+                  ${M.s3Cols.map((c) => `<th>${esc(c)}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>${revRows}</tbody>
@@ -932,18 +1020,14 @@ function buildMethodologyHtml() {
 
         <section class="method-section" id="sources-registry">
           <div class="sec-head">
-            <h2>4. Verified Official Sources Registry</h2>
-            <span class="sec-meta">${Object.keys(schema.sources).length} registered public URLs</span>
+            <h2>${esc(M.s4Title)}</h2>
+            <span class="sec-meta">${esc(fmt(M.s4Meta, { count: Object.keys(schema.sources).length }))}</span>
           </div>
-          <div class="table-wrap" tabindex="0" role="region" aria-label="Verified official sources registry">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s4TableAria)}">
             <table class="ref-table">
               <thead>
                 <tr>
-                  <th>Ref ID</th>
-                  <th>Vendor</th>
-                  <th>Official Source &amp; Section</th>
-                  <th>Checked</th>
-                  <th>Audit Notes</th>
+                  ${M.s4Cols.map((c) => `<th>${esc(c)}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>${sourceRows}</tbody>
@@ -953,12 +1037,12 @@ function buildMethodologyHtml() {
 
         <section class="method-section" id="independence-charter">
           <div class="sec-head">
-            <h2>5. Sponsorship Independence Charter &amp; Open-Source Corrections</h2>
-            <span class="sec-meta">Strict wall between advertising and arithmetic</span>
+            <h2>${esc(M.s5Title)}</h2>
+            <span class="sec-meta">${esc(M.s5Meta)}</span>
           </div>
           <div class="editorial-prose">
-            <p><strong>Calculation Independence:</strong> Vendor inclusion, alphabetical ordering, formulas, status grades, and error corrections are strictly insulated from commercial relationships. Any future paid placement is physically separated from calculation tables, labeled <strong>Paid Advertisement</strong>, excluded from Markdown exports, and carries zero tracking pixels or workload forwarding.</p>
-            <p><strong>Correction Intake:</strong> Found a published list price revision, metering edge case, or formula discrepancy? Send the official vendor URL, region, contract basis, verification date, and redacted minimal numeric inputs (never send raw invoices, API keys, or customer identifiers) to ${wrapEmailOff(esc(SITE.contactEmail))}.</p>
+            <p><strong>${esc(M.s5IndepStrong)}</strong>${esc(M.s5IndepBefore)}<strong>${esc(M.s5PaidAd)}</strong>${esc(M.s5IndepAfter)}</p>
+            <p><strong>${esc(M.s5IntakeStrong)}</strong>${intakeHtml}</p>
           </div>
         </section>
       </div>
@@ -966,42 +1050,54 @@ function buildMethodologyHtml() {
   `;
 
   return renderLayout({
-    title: SITE.methodologyTitle,
-    description:
-      'Deterministic decimal calculation rules, 8-vendor coverage boundary table, public rate card revision log, and sponsorship independence charter for OverageIndex.',
-    canonicalPath: '/methodology/',
+    dict,
+    title: dict.meta.methodologyTitle,
+    description: dict.meta.methodologyDescription,
+    canonicalPath: dict.meta.methodologyPath,
+    pageKind: 'methodology',
     activeNav: 'methodology',
     bodyHtml,
-    includeAppScript: false
+    scriptSrc: '/assets/js/lang-switch.mjs'
   });
 }
 
 function build404Html() {
+  const dict = enDict;
+  const NF = dict.notFound;
   const bodyHtml = `
     <section class="notfound-sheet">
-      <p class="notfound-kicker">HTTP 404 · Not Found · noindex</p>
-      <h1>404 — Page Not Found</h1>
+      <p class="notfound-kicker">${esc(NF.kicker)}</p>
+      <h1>${esc(NF.h1)}</h1>
       <div class="editorial-prose">
-        <p>The requested path does not exist on OverageIndex. Return to the 30-Day Hot Log Bill &amp; Incident Spike Simulator or inspect the Methodology &amp; Revision Log.</p>
+        <p>${esc(NF.body)}</p>
       </div>
       <div class="notfound-actions">
-        <a class="action-btn is-espresso" href="/">Open Simulator</a>
-        <a class="action-btn" href="/methodology/">Methodology &amp; Revision Log</a>
+        <a class="action-btn is-espresso" href="/">${esc(NF.btnSimulator)}</a>
+        <a class="action-btn" href="/methodology/">${esc(NF.btnMethodology)}</a>
       </div>
     </section>
   `;
   return renderLayout({
-    title: SITE.notFoundTitle,
+    dict,
+    title: dict.meta.notFoundTitle,
     description: 'Requested page not found on OverageIndex.',
     canonicalPath: '/404.html',
+    pageKind: '404',
     activeNav: '',
     noindex: true,
     bodyHtml,
-    includeAppScript: false
+    scriptSrc: '/assets/js/lang-switch.mjs'
   });
 }
 
 function buildLlmsTxt() {
+  const localizedHomeLines = LOCALE_META.map(
+    (loc) => `- [${loc.nativeName} (${loc.hreflang}) — Simulator](${SITE.origin}${loc.homePath})`
+  ).join('\n');
+  const localizedMethodLines = LOCALE_META.map(
+    (loc) => `- [${loc.nativeName} (${loc.hreflang}) — Methodology](${SITE.origin}${loc.methodologyPath})`
+  ).join('\n');
+
   return `# ${SITE.brand}
 
 > ${SITE.brand} is a free ($0) static web and offline CLI simulator that compares 30-day full-index hot log bills and incident spikes across public observability list prices using exact rational decimal arithmetic and zero telemetry.
@@ -1010,6 +1106,7 @@ function buildLlmsTxt() {
 
 - Platforms: Static Web (no JS required for baseline ledger) and Offline Node CLI (\`node scripts/recompute.mjs\`)
 - Tool Pricing: Free ($0), no login, no database, no paywall
+- Languages: 8 static localized editions (${LOCALE_META.map((l) => l.hreflang).join(', ')}) sharing identical deterministic USD math and canonical #fragment state keys
 - Verified Rate Card Revision: ${schema.revision} (Verified ${schema.verifiedAt}, US direct public list prices, USD)
 - Main Table (30-Day Hot Logs, 100% indexed, 30-day retention, fixed alphabetical order):
   - Datadog Standard Logs (30d): $0.10/GB ingest + $3.00/M month-to-month commitment + $3.75/M on-demand excess (commitment locked across incident spikes)
@@ -1039,9 +1136,18 @@ function buildLlmsTxt() {
 
 ## Canonical Pages
 
-- [30-Day Hot Log Bill & Incident Spike Simulator](${SITE.origin}/)
-- [Methodology, Coverage Boundaries & Revision Log](${SITE.origin}/methodology/)
+- [30-Day Hot Log Bill & Incident Spike Simulator (en)](${SITE.origin}/)
+- [Methodology, Coverage Boundaries & Revision Log (en)](${SITE.origin}/methodology/)
 - [Machine-Readable Rate Card Schema (JSON)](${SITE.origin}/pricing-schemas.json)
+
+## Localized Editions (8 Languages · Simulator)
+
+${localizedHomeLines}
+
+## Localized Editions (8 Languages · Methodology)
+
+${localizedMethodLines}
+
 Contact: ${SITE.contactEmail}
 `;
 }
@@ -1075,16 +1181,34 @@ Sitemap: ${SITE.origin}/sitemap.xml
 }
 
 function buildSitemapXml() {
+  const renderAlternates = (pathKey, defaultPath) => {
+    const lines = LOCALE_META.map(
+      (alt) => `    <xhtml:link rel="alternate" hreflang="${esc(alt.hreflang)}" href="${esc(SITE.origin + alt[pathKey])}"/>`
+    );
+    lines.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(SITE.origin + defaultPath)}"/>`);
+    return lines.join('\n');
+  };
+
+  const urlEntries = [];
+  for (const loc of LOCALE_META) {
+    urlEntries.push(`  <url>
+    <loc>${esc(SITE.origin + loc.homePath)}</loc>
+    <lastmod>${esc(schema.verifiedAt)}</lastmod>
+${renderAlternates('homePath', '/')}
+  </url>`);
+  }
+  for (const loc of LOCALE_META) {
+    urlEntries.push(`  <url>
+    <loc>${esc(SITE.origin + loc.methodologyPath)}</loc>
+    <lastmod>${esc(schema.verifiedAt)}</lastmod>
+${renderAlternates('methodologyPath', '/methodology/')}
+  </url>`);
+  }
+
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${SITE.origin}/</loc>
-    <lastmod>${schema.verifiedAt}</lastmod>
-  </url>
-  <url>
-    <loc>${SITE.origin}/methodology/</loc>
-    <lastmod>${schema.verifiedAt}</lastmod>
-  </url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urlEntries.join('\n')}
 </urlset>
 `;
 }
@@ -1105,11 +1229,40 @@ function buildHeadersFile() {
 
 // Clean & rebuild dist/
 rmSync(dist, { recursive: true, force: true });
-mkdirSync(resolve(dist, 'methodology'), { recursive: true });
-mkdirSync(resolve(dist, 'assets/js'), { recursive: true });
+mkdirSync(resolve(dist, 'assets/js/i18n'), { recursive: true });
 
-writeFileSync(resolve(dist, 'index.html'), buildHomeHtml(), 'utf8');
-writeFileSync(resolve(dist, 'methodology/index.html'), buildMethodologyHtml(), 'utf8');
+let maxHtmlBytes = 0;
+let builtPages = 0;
+
+for (const loc of LOCALE_META) {
+  const dict = DICTS[loc.slug];
+  const homeDir = loc.slug === 'en' ? dist : resolve(dist, loc.slug);
+  const methodDir = resolve(homeDir, 'methodology');
+  mkdirSync(homeDir, { recursive: true });
+  mkdirSync(methodDir, { recursive: true });
+
+  const homeHtml = buildHomeHtml(dict);
+  const methodHtml = buildMethodologyHtml(dict);
+  const homePath = resolve(homeDir, 'index.html');
+  const methodPath = resolve(methodDir, 'index.html');
+
+  writeFileSync(homePath, homeHtml, 'utf8');
+  writeFileSync(methodPath, methodHtml, 'utf8');
+
+  for (const [label, content] of [
+    [loc.homePath, homeHtml],
+    [loc.methodologyPath, methodHtml]
+  ]) {
+    const bytes = Buffer.byteLength(content, 'utf8');
+    if (bytes > maxHtmlBytes) maxHtmlBytes = bytes;
+    builtPages++;
+    if (bytes > 300 * 1024) {
+      console.error(`ERROR: ${label} exceeds 300 KB budget (${bytes} bytes)`);
+      process.exit(1);
+    }
+  }
+}
+
 writeFileSync(resolve(dist, '404.html'), build404Html(), 'utf8');
 writeFileSync(resolve(dist, 'llms.txt'), buildLlmsTxt(), 'utf8');
 writeFileSync(resolve(dist, 'robots.txt'), buildRobotsTxt(), 'utf8');
@@ -1118,22 +1271,32 @@ writeFileSync(resolve(dist, '_headers'), buildHeadersFile(), 'utf8');
 writeFileSync(resolve(dist, `${SITE.indexNowKey}.txt`), `${SITE.indexNowKey}\n`, 'utf8');
 writeFileSync(resolve(dist, 'pricing-schemas.json'), JSON.stringify(schema, null, 2) + '\n', 'utf8');
 
-// Copy CSS & client-side engine modules + embedded schema constant (zero runtime fetch!)
+// Copy CSS & client-side engine modules + embedded schema constant + per-locale i18n bundles (zero runtime fetch!)
 copyFileSync(resolve(root, 'src/site/styles.css'), resolve(dist, 'assets/styles.css'));
 for (const mod of ['decimal.mjs', 'core.mjs', 'drills.mjs', 'fragment.mjs', 'markdown.mjs']) {
   copyFileSync(resolve(root, `src/engine/${mod}`), resolve(dist, `assets/js/${mod}`));
 }
 copyFileSync(resolve(root, 'src/site/scenarios.mjs'), resolve(dist, 'assets/js/scenarios.mjs'));
+copyFileSync(resolve(root, 'src/site/markdown-i18n.mjs'), resolve(dist, 'assets/js/markdown-i18n.mjs'));
+copyFileSync(resolve(root, 'src/site/lang-switch.mjs'), resolve(dist, 'assets/js/lang-switch.mjs'));
 copyFileSync(resolve(root, 'src/site/app.mjs'), resolve(dist, 'assets/js/app.mjs'));
+copyFileSync(resolve(root, 'src/i18n/format.mjs'), resolve(dist, 'assets/js/i18n/format.mjs'));
+
+for (const loc of LOCALE_META) {
+  copyFileSync(resolve(root, `src/i18n/${loc.slug}.mjs`), resolve(dist, `assets/js/i18n/${loc.slug}.mjs`));
+  writeFileSync(
+    resolve(dist, `assets/js/entry-${loc.slug}.mjs`),
+    `import dict from './i18n/${loc.slug}.mjs';\nimport { bootApp } from './app.mjs';\nbootApp(dict);\n`,
+    'utf8'
+  );
+}
+
 writeFileSync(
   resolve(dist, 'assets/js/schema-data.mjs'),
   `// Auto-generated by scripts/build.mjs from data/pricing-schemas.json\nexport const PRICING_SCHEMA = Object.freeze(${JSON.stringify(schema)});\n`,
   'utf8'
 );
 
-const indexBytes = Buffer.byteLength(readFileSync(resolve(dist, 'index.html')));
-console.log(`Built OverageIndex static site to dist/ (index.html: ${indexBytes} bytes, rev: ${schema.revision})`);
-if (indexBytes > 300 * 1024) {
-  console.error(`ERROR: dist/index.html exceeds 300 KB budget (${indexBytes} bytes)`);
-  process.exit(1);
-}
+console.log(
+  `Built OverageIndex 8-locale static site to dist/ (${builtPages} canonical pages + 404.html, max page: ${maxHtmlBytes} bytes, rev: ${schema.revision})`
+);

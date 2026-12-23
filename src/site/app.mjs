@@ -1,5 +1,6 @@
 // Client-side interactive controller for OverageIndex v2.0 (Direction B · Archival Print Broadsheet).
 // Runs 100% in memory using the identical deterministic Rat engine as scripts/recompute.mjs.
+// Driven by single-source locale dictionary injected via bootApp(dict).
 // Zero network requests after initial asset load; zero inline style= mutations (strict style-src 'self' CSP).
 
 import { PRICING_SCHEMA } from './schema-data.mjs';
@@ -14,8 +15,10 @@ import {
   evaluateBetterStackRegional
 } from './drills.mjs';
 import { serializeFragment, parseFragment } from './fragment.mjs';
-import { buildMarkdownReconciliation } from './markdown.mjs';
-import { WORKLOAD_SCENARIOS, STATUS_LABELS } from './scenarios.mjs';
+import { buildLocalizedMarkdown } from './markdown-i18n.mjs';
+import { WORKLOAD_SCENARIOS } from './scenarios.mjs';
+import { fmt, localizeEngineError } from './i18n/format.mjs';
+import { initLangSwitcher } from './lang-switch.mjs';
 
 const DEFAULT_STATE = {
   ingestedGB: WORKLOAD_SCENARIOS[0].ingestedGB,
@@ -26,17 +29,16 @@ const DEFAULT_STATE = {
   spikeWindowHours: WORKLOAD_SCENARIOS[0].spikeWindowHours,
   spikeFactor: WORKLOAD_SCENARIOS[0].spikeFactor,
   spikeMode: WORKLOAD_SCENARIOS[0].spikeMode,
-  // Drills & regional
   nrEdition: 'standard',
   nrFull: '5',
   nrCore: '0',
   gfSeries: '8000',
   gfInterval: '60',
   bsGb: '303',
-  // Crossover drawer highlight
   crossQ: '4500'
 };
 
+let dict = null;
 let state = { ...DEFAULT_STATE };
 let lastKnownQueryGB = '3000';
 let lastValidSim = simulateHotLogs(PRICING_SCHEMA, state);
@@ -59,7 +61,11 @@ function isBlank(v) {
 }
 
 function statusLabel(code) {
-  return STATUS_LABELS[code] || code;
+  return (dict && dict.statusLabels && dict.statusLabels[code]) || code;
+}
+
+function formatErrors(errList) {
+  return errList.map((e) => localizeEngineError(e, dict)).join('; ');
 }
 
 function showGlobalError(msg) {
@@ -71,7 +77,7 @@ function showGlobalError(msg) {
     return;
   }
   banner.classList.remove('is-hidden');
-  banner.innerHTML = `<strong>Validation / Replay Error:</strong> ${escapeHtml(msg)}<span class="stale-stamp">Stale · Last Valid Retained</span>`;
+  banner.innerHTML = `<strong>${escapeHtml(dict.errors.bannerPrefix)}</strong> ${escapeHtml(msg)}<span class="stale-stamp">${escapeHtml(dict.errors.staleStamp)}</span>`;
 }
 
 function renderSourceLinks(refIds) {
@@ -79,7 +85,7 @@ function renderSourceLinks(refIds) {
     .map((id) => {
       const s = PRICING_SCHEMA.sources[id];
       if (!s) return '';
-      return `<li><a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escapeHtml(s.vendor)}: ${escapeHtml(s.section)}</a> (Verified ${escapeHtml(s.checkedAt)})</li>`;
+      return `<li><a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escapeHtml(s.vendor)}: ${escapeHtml(s.section)}</a> (${escapeHtml(dict.ledger.verifiedPrefix)} ${escapeHtml(s.checkedAt)})</li>`;
     })
     .join('');
 }
@@ -138,7 +144,6 @@ function updateTabulatorStates() {
 }
 
 function renderVerdictBox(sim) {
-  // Always compare Sync vs Payload for the current baseline and active/preview spike window
   const cmpWin = sim.inputs.spikeMode === 'baseline' ? '24' : sim.inputs.spikeWindowHours.toFixed(4);
   const cmpFactor = sim.inputs.spikeMode === 'baseline' ? '5' : sim.inputs.spikeFactor.toFixed(4);
 
@@ -175,24 +180,24 @@ function renderVerdictBox(sim) {
   const syncIngNum = Math.max(0, syncDeltaNum - syncOvgNum);
   const payDeltaNum = Number(ddPay.delta.toFixed(2));
 
-  const ratioStr =
-    !ddPay.delta.isZero()
-      ? `${ddSync.delta.div(ddPay.delta).toFixed(1)}×`
-      : '1.0×';
+  const ratioStr = !ddPay.delta.isZero() ? `${ddSync.delta.div(ddPay.delta).toFixed(1)}×` : '1.0×';
 
   if ($('vbox-kicker-text')) {
-    $('vbox-kicker-text').textContent = `Same +${syncCmp.expanded.delta.extraGB.formatNumber(0)} GB Spike · Datadog Delta`;
+    $('vbox-kicker-text').textContent = fmt(dict.verdict.kicker, {
+      extraGB: syncCmp.expanded.delta.extraGB.formatNumber(0)
+    });
   }
   if ($('vbox-ratio')) $('vbox-ratio').textContent = ratioStr;
   if ($('pod-sync-delta')) $('pod-sync-delta').textContent = ddSync.delta.formatUSD({ signed: true });
   if ($('pod-sync-note')) {
-    $('pod-sync-note').textContent = `+${ddSync.indexOverageDelta.formatUSD()} overage`;
+    $('pod-sync-note').textContent = fmt(dict.verdict.overageNote, {
+      amount: ddSync.indexOverageDelta.formatUSD()
+    });
   }
   if ($('pod-payload-delta')) $('pod-payload-delta').textContent = ddPay.delta.formatUSD({ signed: true });
   if ($('vbox-lbl-sync')) $('vbox-lbl-sync').textContent = ddSync.delta.formatUSD({ signed: true });
   if ($('vbox-lbl-pay')) $('vbox-lbl-pay').textContent = ddPay.delta.formatUSD({ signed: true });
 
-  // Update SVG bar widths purely via XML attributes (zero inline style=)
   const maxBar = Math.max(syncDeltaNum, payDeltaNum, 1);
   const sIngW = syncIngNum > 0 ? Math.max(5, Math.round((syncIngNum / maxBar) * 248)) : 0;
   const sOvgW = syncOvgNum > 0 ? Math.min(248 - sIngW, Math.round((syncOvgNum / maxBar) * 248)) : 0;
@@ -211,6 +216,7 @@ function renderMainLedger(sim) {
   renderVerdictBox(sim);
 
   const exp = sim.expanded;
+  const L = dict.ledger;
   const maxRowDelta = Math.max(
     ...sim.rows.map((r) => (r.delta !== null ? Math.abs(Number(r.delta.toFixed(2))) : 0)),
     1
@@ -225,10 +231,10 @@ function renderMainLedger(sim) {
           ? `${exp.baseline.ingestedGB.formatNumber(0)} GB / ${exp.baseline.indexedM.formatNumber(0)}M`
           : row.vendor === 'OpenObserve'
             ? exp.baseline.queryGB === null
-              ? `Ingest ${row.baseline.lines[0].amount.formatUSD()}`
+              ? fmt(L.ingestPrefix, { amount: row.baseline.lines[0].amount.formatUSD() })
               : `Q = ${exp.baseline.queryGB.formatNumber(0)} GB`
             : row.baseline.floorApplied
-              ? '$49 floor active'
+              ? L.floorActive
               : `${exp.baseline.ingestedGB.formatNumber(0)} GB × $0.40`;
 
       const incSub =
@@ -236,28 +242,28 @@ function renderMainLedger(sim) {
           ? `${exp.incident.ingestedGB.formatNumber(0)} GB / ${exp.incident.indexedM.formatNumber(0)}M`
           : row.vendor === 'OpenObserve'
             ? exp.incident.queryGB === null
-              ? `Ingest ${row.incident.lines[0].amount.formatUSD()}`
+              ? fmt(L.ingestPrefix, { amount: row.incident.lines[0].amount.formatUSD() })
               : `Q = ${exp.incident.queryGB.formatNumber(0)} GB`
             : row.incident.floorApplied
-              ? '$49 floor active'
+              ? L.floorActive
               : `${exp.incident.ingestedGB.formatNumber(0)} GB × $0.40`;
 
       const baseCell =
         row.baseline.total !== null
           ? `<div class="amt-ink">${escapeHtml(row.baseline.total.formatUSD())}</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`
-          : `<div class="amt-refused">Total refused</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`;
+          : `<div class="amt-refused">${escapeHtml(L.totalRefused)}</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`;
 
       const incCell =
         row.incident.total !== null
           ? `<div class="amt-ink" id="val-${vendorKey}-inc">${escapeHtml(row.incident.total.formatUSD())}</div><div class="amt-sub">${escapeHtml(incSub)}</div>`
-          : `<div class="amt-refused" id="val-${vendorKey}-inc">Total refused</div><div class="amt-sub">${escapeHtml(incSub)}</div>`;
+          : `<div class="amt-refused" id="val-${vendorKey}-inc">${escapeHtml(L.totalRefused)}</div><div class="amt-sub">${escapeHtml(incSub)}</div>`;
 
       let deltaHtml;
       if (row.delta === null) {
         const ingDelta = row.incident.lines[0].amount.sub(row.baseline.lines[0].amount);
         deltaHtml = `<div class="delta-stack">
-          <div class="delta-line"><span class="amt-refused" id="val-${vendorKey}-delta">Refused (Q unknown)</span></div>
-          <div class="delta-caption">ingest delta ${escapeHtml(ingDelta.formatUSD({ signed: true }))} only</div>
+          <div class="delta-line"><span class="amt-refused" id="val-${vendorKey}-delta">${escapeHtml(L.refusedQUnknown)}</span></div>
+          <div class="delta-caption">${escapeHtml(fmt(L.ingestDeltaOnly, { amount: ingDelta.formatUSD({ signed: true }) }))}</div>
         </div>`;
       } else {
         const deltaVal = Number(row.delta.toFixed(2));
@@ -270,14 +276,14 @@ function renderMainLedger(sim) {
         const barOvg = isPenalty ? Math.max(0, barTotal - barIng) : 0;
 
         const caption = isPenalty
-          ? `+${row.indexOverageDelta.formatUSD()} on-demand index overage`
+          ? fmt(L.captionOverage, { amount: row.indexOverageDelta.formatUSD() })
           : row.vendor === 'Datadog' && deltaVal > 0
-            ? 'ingest only · $0.00 index overage'
+            ? L.captionDdIngestOnly
             : deltaVal > 0
-              ? 'linear ingest only · no overage tier'
+              ? L.captionLinearIngest
               : row.vendor === 'SigNoz' && row.incident.floorApplied
-                ? 'absorbed inside $49 floor'
-                : 'no spike applied';
+                ? L.captionFloorAbsorbed
+                : L.captionNoSpike;
 
         deltaHtml = `<div class="delta-stack">
           <div class="delta-line">
@@ -294,25 +300,30 @@ function renderMainLedger(sim) {
 
       const lineBreakdowns = row.incident.lines
         .map((l) => {
-          const amt = l.missing ? 'UNKNOWN (refused)' : l.amount.formatUSD();
-          return `<div>${escapeHtml(l.label)}: ${escapeHtml(l.formulaText)} = <strong>${escapeHtml(amt)}</strong></div>`;
+          const amt = l.missing ? L.unknownRefused : l.amount.formatUSD();
+          const lineLabel = (L.lineLabels && L.lineLabels[`${row.planId}:${l.id}`]) || l.label;
+          const formulaDisp = l.missing ? L.unknownRefused : l.formulaText;
+          return `<div>${escapeHtml(lineLabel)}: ${escapeHtml(formulaDisp)} = <strong>${escapeHtml(amt)}</strong></div>`;
         })
         .join('');
 
       const allRefs = [...new Set([...row.incident.refs, ...row.incident.lines.flatMap((l) => l.refs)])];
+      const basisText = (L.planContractBasis && L.planContractBasis[row.planId]) || row.contractBasis;
+      const totalFormulaDisp =
+        row.incident.total === null ? L.totalRefused : row.incident.totalFormulaText;
 
       return `<tr data-vendor="${escapeHtml(row.vendor)}">
         <td class="col-vendor">
           <div class="v-name">${escapeHtml(row.displayName)}</div>
           <div class="v-sub">
-            <span class="v-basis-text">${escapeHtml(row.contractBasis)}</span>
+            <span class="v-basis-text">${escapeHtml(basisText)}</span>
             <span class="status-mark" data-status="${escapeHtml(row.status)}">${escapeHtml(statusLabel(row.status))}</span>
           </div>
           <details class="formula-toggle">
-            <summary>▸ Formula &amp; verified sources</summary>
+            <summary>${escapeHtml(L.formulaToggle)}</summary>
             <div class="formula-note">
               ${lineBreakdowns}
-              <div>Total: ${escapeHtml(row.incident.totalFormulaText)}</div>
+              <div>${escapeHtml(L.totalLabel)}: ${escapeHtml(totalFormulaDisp)}</div>
               <ul>${renderSourceLinks(allRefs)}</ul>
             </div>
           </details>
@@ -325,36 +336,47 @@ function renderMainLedger(sim) {
     .join('');
 
   if ($('ledger-scope-readout')) {
-    const staleTag = isStale ? ' · STALE' : '';
-    $('ledger-scope-readout').textContent = `${exp.incident.ingestedGB.formatNumber(0)} GB · ${exp.incident.indexedM.formatNumber(0)}M evts · rev ${PRICING_SCHEMA.revision}${staleTag}`;
+    $('ledger-scope-readout').textContent = fmt(L.scopeReadout, {
+      gb: exp.incident.ingestedGB.formatNumber(0),
+      events: exp.incident.indexedM.formatNumber(0),
+      rev: PRICING_SCHEMA.revision,
+      stale: isStale ? L.staleTag : ''
+    });
   }
 
   if ($('avg-bytes-hint')) {
     const avgTxt = sim.derived.avgBytesBaseline
-      ? `Derived avg: ${sim.derived.avgBytesBaseline.formatNumber(0)} B/event${
-          sim.inputs.spikeMode !== 'baseline' && sim.derived.avgBytesIncident
-            ? ` → ${sim.derived.avgBytesIncident.formatNumber(0)} B/event`
-            : ''
-        }`
-      : 'Derived avg: N/A (0 indexed events)';
-    $('avg-bytes-hint').textContent = `${avgTxt} · In-memory only · 0 outbound requests`;
+      ? fmt(L.avgBytesDerived, {
+          base: sim.derived.avgBytesBaseline.formatNumber(0),
+          inc:
+            sim.inputs.spikeMode !== 'baseline' && sim.derived.avgBytesIncident
+              ? fmt(L.avgBytesArrow, { inc: sim.derived.avgBytesIncident.formatNumber(0) })
+              : ''
+        })
+      : L.avgBytesNA;
+    $('avg-bytes-hint').textContent = `${avgTxt} · ${L.inMemoryNote}`;
   }
 
   const customSum = $('custom-spike-summary');
   if (customSum && customSum.firstElementChild) {
+    const D = dict.drawers;
     const modeLabel =
       sim.inputs.spikeMode === 'sync'
-        ? 'Events Sync'
+        ? D.modeSyncShort
         : sim.inputs.spikeMode === 'payload'
-          ? 'Payload Only'
-          : 'Baseline';
+          ? D.modePayloadShort
+          : D.modeBaselineShort;
     const qText =
-      exp.incident.queryGB === null ? 'Unknown' : `${exp.incident.queryGB.formatNumber(0)} GB`;
+      exp.incident.queryGB === null ? D.unknownText : `${exp.incident.queryGB.formatNumber(0)} GB`;
     const activeDesc =
       sim.inputs.spikeMode === 'baseline'
-        ? '0h (Baseline)'
-        : `${sim.inputs.spikeWindowHours.formatNumber(0)}h × ${sim.inputs.spikeFactor.formatNumber(2)}× (${modeLabel})`;
-    customSum.firstElementChild.textContent = `▸ Custom spike window & incident query scan · Active: ${activeDesc} · Incident Q = ${qText}`;
+        ? D.modeBaselineDesc
+        : fmt(D.modeActiveDesc, {
+            hours: sim.inputs.spikeWindowHours.formatNumber(0),
+            factor: sim.inputs.spikeFactor.formatNumber(2),
+            mode: modeLabel
+          });
+    customSum.firstElementChild.textContent = fmt(D.customSummary, { active: activeDesc, q: qText });
   }
 
   updateTabulatorStates();
@@ -363,6 +385,7 @@ function renderMainLedger(sim) {
 function renderCrossoverDrawer() {
   const out = $('crossover-output');
   if (!out) return;
+  const C = dict.crossover;
   const cross = computeQueryCrossover(PRICING_SCHEMA, {
     ingestedGB: '300',
     indexedM: '60',
@@ -387,11 +410,11 @@ function renderCrossoverDrawer() {
   out.innerHTML = `<table class="ref-table">
     <thead>
       <tr>
-        <th>Query Scan (Q)</th>
-        <th class="num">OpenObserve</th>
-        <th class="num">Datadog (C=0)</th>
-        <th class="num">OO vs DD</th>
-        <th class="num">SigNoz Ref</th>
+        <th>${escapeHtml(C.colQueryScan)}</th>
+        <th class="num">${escapeHtml(C.colOO)}</th>
+        <th class="num">${escapeHtml(C.colDd)}</th>
+        <th class="num">${escapeHtml(C.colDiff)}</th>
+        <th class="num">${escapeHtml(C.colSzRef)}</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
@@ -414,6 +437,7 @@ function renderRecommitDrawer() {
   const out = $('recommit-output');
   const sum = $('recommit-summary');
   if (!out) return;
+  const D = dict.drawers;
 
   const currentGB = isBlank(state.ingestedGB) ? '300' : state.ingestedGB;
   const currentCommit = isBlank(state.committedM) ? '300' : state.committedM;
@@ -433,8 +457,13 @@ function renderRecommitDrawer() {
   }
 
   if (sum && sum.firstElementChild) {
-    const bytesTxt = refFlip.flipAvgBytes ? `${refFlip.flipAvgBytes.formatNumber(0)} B/evt` : 'N/A';
-    sum.firstElementChild.textContent = `▸ Next-Month Re-Commitment Flip Point (does not alter locked contract C) · Parity at ${refFlip.flipEventsM.formatNumber(2)}M events (${bytesTxt})`;
+    const bytesTxt = refFlip.flipAvgBytes
+      ? fmt(D.bPerEvt, { bytes: refFlip.flipAvgBytes.formatNumber(0) })
+      : 'N/A';
+    sum.firstElementChild.textContent = fmt(D.recommitSummary, {
+      events: refFlip.flipEventsM.formatNumber(2),
+      bytes: bytesTxt
+    });
   }
 
   const pts = ['29', '30', '31'].map((m) =>
@@ -449,7 +478,7 @@ function renderRecommitDrawer() {
     .map((r) => {
       const avgB = r.ingestedGB.mul(1000).div(r.indexedM);
       return `<tr>
-        <td class="num mono">${escapeHtml(r.indexedM.formatNumber(0))}M (${escapeHtml(avgB.formatNumber(0))} B/evt)</td>
+        <td class="num mono">${escapeHtml(r.indexedM.formatNumber(0))}M (${escapeHtml(fmt(D.bPerEvt, { bytes: avgB.formatNumber(0) }))})</td>
         <td class="num mono">${escapeHtml(r.datadogRecommit.total.formatUSD())}</td>
         <td class="num mono">${escapeHtml(r.signozStandalone.total.formatUSD())}</td>
         <td class="num mono">${escapeHtml(r.datadogLocked.total.formatUSD())}</td>
@@ -460,26 +489,26 @@ function renderRecommitDrawer() {
   out.innerHTML = `<table class="ref-table">
     <thead>
       <tr>
-        <th class="num">Indexed Events (G=300 GB)</th>
-        <th class="num">Datadog Next-Month Re-Commit (C=I)</th>
-        <th class="num">SigNoz Standalone</th>
-        <th class="num">Datadog w/ Locked C=${escapeHtml(currentCommit)}M</th>
+        <th class="num">${escapeHtml(D.colIndexedEvents)}</th>
+        <th class="num">${escapeHtml(D.colDdRecommit)}</th>
+        <th class="num">${escapeHtml(D.colSzStandalone)}</th>
+        <th class="num">${escapeHtml(fmt(D.colDdLocked, { commit: currentCommit }))}</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-  <p class="readout-note">Flip point at G = 300 GB occurs at 30M events (10,000 B/event, $120.00) only when re-contracting next month. Under a locked ${escapeHtml(currentCommit)}M commitment, Datadog stays locked across spikes. SigNoz existing-account incremental note: max($49, prior + added) − max($49, prior), e.g. $40 prior + $20 added logs = +$11.00.</p>`;
+  <p class="readout-note">${escapeHtml(fmt(D.recommitNoteRuntime, { commit: currentCommit }))}</p>`;
 }
 
 function renderNewRelicDrill() {
   const out = $('nr-output');
   const statusEl = $('nr-status-label');
   if (!out) return;
+  const N = dict.drills.nr;
 
   const fullNum = Number(state.nrFull);
   const coreNum = Number(state.nrCore);
 
-  // Strictly mutually exclusive tabulator active states (fixes v1.0 mismatch!)
   $('btn-nr-5')?.setAttribute('aria-pressed', String(state.nrEdition === 'standard' && fullNum === 5 && coreNum === 0));
   $('btn-nr-6-std')?.setAttribute('aria-pressed', String(state.nrEdition === 'standard' && fullNum === 6 && coreNum === 0));
   $('btn-nr-5-core')?.setAttribute('aria-pressed', String(state.nrEdition === 'standard' && fullNum === 5 && coreNum === 1));
@@ -496,7 +525,7 @@ function renderNewRelicDrill() {
       statusEl.setAttribute('data-status', 'invalid');
       statusEl.textContent = statusLabel('invalid');
     }
-    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">INVALID INPUT</span></div><div class="readout-note">${escapeHtml(res.errors.join('; '))}</div>`;
+    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">${escapeHtml(N.invalidStamp)}</span></div><div class="readout-note">${escapeHtml(formatErrors(res.errors))}</div>`;
     return;
   }
 
@@ -509,10 +538,10 @@ function renderNewRelicDrill() {
 
   if (res.status === 'over_limit') {
     out.innerHTML = `<div class="readout-top">
-      <span class="stamp-refused" id="nr-output-main">OVER LIMIT · STANDARD CAP REFUSED</span>
-      <button type="button" class="ink-link" id="btn-nr-switch-pro">Switch manually to Pro (${res.fullUsers} Full) &rarr;</button>
+      <span class="stamp-refused" id="nr-output-main">${escapeHtml(N.overLimitStamp)}</span>
+      <button type="button" class="ink-link" id="btn-nr-switch-pro">${escapeHtml(fmt(N.switchProBtn, { full: res.fullUsers }))}</button>
     </div>
-    <div class="readout-note">${escapeHtml(res.message)} Alternative: <button type="button" class="ink-link" id="btn-nr-try-core">Compare 5 Full + 1 Core (${escapeHtml(res.comparison5Full1Core.formatUSD())})</button>.</div>`;
+    <div class="readout-note">${escapeHtml(fmt(N.overLimitMsg, { max: res.maxFullUsers }))} ${escapeHtml(N.altPrefix)}<button type="button" class="ink-link" id="btn-nr-try-core">${escapeHtml(fmt(N.tryCoreBtn, { amount: res.comparison5Full1Core.formatUSD() }))}</button>.</div>`;
 
     $('btn-nr-switch-pro')?.addEventListener('click', () => {
       state.nrEdition = 'pro';
@@ -531,21 +560,25 @@ function renderNewRelicDrill() {
 
   if (res.edition === 'standard') {
     out.innerHTML = `<div class="readout-top">
-      <span class="readout-big" id="nr-output-main">${escapeHtml(res.total.formatUSD())} / mo</span>
-      <span class="status-mark">Standard · ${res.fullUsers} Full, ${res.coreUsers} Core</span>
+      <span class="readout-big" id="nr-output-main">${escapeHtml(res.total.formatUSD())} ${escapeHtml(N.perMo)}</span>
+      <span class="status-mark">${escapeHtml(fmt(N.stdTag, { full: res.fullUsers, core: res.coreUsers }))}</span>
     </div>
-    <div class="readout-note">${escapeHtml(res.formulaText)}. Reference (reduced permissions): 5 Standard Full + 1 Core = <strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>. Seats only; excludes data ingest fees.</div>`;
+    <div class="readout-note">${escapeHtml(fmt(N.stdNoteRuntime, { formula: res.formulaText }))}<strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>${escapeHtml(N.seatsOnlySuffix)}</div>`;
     return;
   }
 
-  // Pro Edition: primary monthly totals in deep ink (#1C1917); ONLY Delta vs 5 Std in vermilion (#B92B1E)!
   const p = res.proOptions;
-  const rows = [p.annualMonthlyEquiv, p.monthlyBilling, p.payAsYouGo]
-    .map((opt) => {
+  const rows = [
+    ['annualMonthlyEquiv', p.annualMonthlyEquiv],
+    ['monthlyBilling', p.monthlyBilling],
+    ['payAsYouGo', p.payAsYouGo]
+  ]
+    .map(([key, opt]) => {
       const diff = opt.total.sub(base5Std);
       const isPos = !diff.isZero() && !diff.isNegative();
+      const cadenceLabel = (N.proCadences && N.proCadences[key]) || opt.label;
       return `<tr>
-        <td>${escapeHtml(opt.label)} (${escapeHtml(opt.ratePerFull.formatUSD())}/seat)</td>
+        <td>${escapeHtml(cadenceLabel)} (${escapeHtml(opt.ratePerFull.formatUSD())}${escapeHtml(N.perSeat)})</td>
         <td class="num mono amt-ink">${escapeHtml(opt.total.formatUSD())}</td>
         <td class="num mono${isPos ? ' delta-caption is-red' : ''}">${escapeHtml(diff.formatUSD({ signed: true }))}</td>
       </tr>`;
@@ -554,18 +587,19 @@ function renderNewRelicDrill() {
 
   out.innerHTML = `<div class="readout-top">
     <span class="readout-big" id="nr-output-main">${escapeHtml(p.annualMonthlyEquiv.total.formatUSD())} – ${escapeHtml(p.payAsYouGo.total.formatUSD())}</span>
-    <span class="status-mark">Pro Edition · ${res.fullUsers} Full, ${res.coreUsers} Core</span>
+    <span class="status-mark">${escapeHtml(fmt(N.proTag, { full: res.fullUsers, core: res.coreUsers }))}</span>
   </div>
-  <table class="pro-ledger" aria-label="New Relic Pro billing options">
-    <thead><tr><th>Pro Billing Cadence</th><th class="num">Monthly Total</th><th class="num">Delta vs 5 Std</th></tr></thead>
+  <table class="pro-ledger" aria-label="${escapeHtml(N.proTableAria)}">
+    <thead><tr><th>${escapeHtml(N.colCadence)}</th><th class="num">${escapeHtml(N.colMonthly)}</th><th class="num">${escapeHtml(N.colDeltaVs5)}</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
-  <div class="readout-note">Reference (reduced permissions): 5 Standard Full + 1 Core = <strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>. Seats only; excludes data ingest fees.</div>`;
+  <div class="readout-note">${escapeHtml(N.proNotePrefix)}<strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>${escapeHtml(N.seatsOnlySuffix)}</div>`;
 }
 
 function renderGrafanaDrill() {
   const out = $('gf-output');
   if (!out) return;
+  const G = dict.drills.gf;
 
   const ivNum = Number(state.gfInterval);
   for (const iv of [60, 30, 15, 10]) {
@@ -578,7 +612,7 @@ function renderGrafanaDrill() {
   });
 
   if (!res.ok) {
-    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">INVALID INPUT</span></div><div class="readout-note">${escapeHtml(res.errors.join('; '))}</div>`;
+    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">${escapeHtml(dict.drills.nr.invalidStamp)}</span></div><div class="readout-note">${escapeHtml(formatErrors(res.errors))}</div>`;
     return;
   }
 
@@ -590,85 +624,111 @@ function renderGrafanaDrill() {
   const excW = Math.min(400, Math.round((excessNum / 50000) * 500));
   $('gf-svg-included')?.setAttribute('width', String(incW));
   $('gf-svg-excess')?.setAttribute('width', String(excW));
-  if ($('gf-svg-active-lbl')) $('gf-svg-active-lbl').textContent = `${res.billableSeries.formatNumber(0)} bill.`;
-  if ($('gf-svg-excess-lbl')) {
-    $('gf-svg-excess-lbl').textContent = hasExcess
-      ? `+${res.excessSeries.formatNumber(0)} excess → ${res.illustrativeFirstTierUSD.formatUSD()}/mo`
-      : 'Within 10k free (15s → 32k / $143)';
+  if ($('gf-svg-active-lbl')) {
+    $('gf-svg-active-lbl').textContent = fmt(G.svgBillable, { n: res.billableSeries.formatNumber(0) });
   }
+  const excLbl = $('gf-svg-excess-lbl');
+  if (excLbl) {
+    // P2 Polish (b): secondary warm ink (#575148) when excess === 0; vermilion strictly when excess > 0
+    excLbl.setAttribute('class', hasExcess ? 'svg-lbl-red' : 'svg-lbl-secondary');
+    excLbl.textContent = hasExcess
+      ? fmt(G.svgExcess, {
+          excess: res.excessSeries.formatNumber(0),
+          cost: res.illustrativeFirstTierUSD.formatUSD()
+        })
+      : G.svgWithinFree;
+  }
+
+  const gfMathFormula =
+    dict.meta.code === 'en'
+      ? res.formulaText
+      : `max(${res.activeSeries.formatNumber(0)}, ${res.totalDpm.formatNumber(0)} / ${PRICING_SCHEMA.drills.grafanaDpm.includedDpmPerSeries}) − ${res.includedSeries.formatNumber(0)} = ${res.excessSeries.formatNumber(0)}`;
 
   out.innerHTML = `<div class="dpm-grid">
     <div class="dpm-cell">
-      <span class="dpm-label">Total DPM</span>
+      <span class="dpm-label">${escapeHtml(G.lblDpm)}</span>
       <span class="dpm-value" id="gf-out-dpm">${escapeHtml(res.totalDpm.formatNumber(0))}</span>
     </div>
     <div class="dpm-cell">
-      <span class="dpm-label">Billable Series</span>
+      <span class="dpm-label">${escapeHtml(G.lblBillable)}</span>
       <span class="dpm-value" id="gf-out-billable">${escapeHtml(res.billableSeries.formatNumber(0))}</span>
     </div>
     <div class="dpm-cell">
-      <span class="dpm-label">Excess (&gt;10k)</span>
+      <span class="dpm-label">${escapeHtml(G.lblExcess)}</span>
       <span class="dpm-value${hasExcess ? ' is-red' : ''}" id="gf-out-excess">${escapeHtml(res.excessSeries.formatNumber(0))}</span>
     </div>
     <div class="dpm-cell">
-      <span class="dpm-label">1st-Tier Overage</span>
+      <span class="dpm-label">${escapeHtml(G.lblCost)}</span>
       <span class="dpm-value${hasExcess ? ' is-red' : ''}" id="gf-out-cost">${escapeHtml(res.illustrativeFirstTierUSD.formatUSD())}</span>
     </div>
   </div>
   <div class="readout-note" id="gf-formula-note">
-    Formula: ${escapeHtml(res.formulaText)} × $6.50/1k = ${escapeHtml(res.illustrativeFirstTierUSD.formatUSD())}. Reverting to 60s removes excess immediately. Excludes $${escapeHtml(res.proPlatformFeeUSD.toFixed(2))} Pro platform fee &amp; volume tiers.
+    ${escapeHtml(
+      fmt(G.formulaNoteRuntime, {
+        formula: gfMathFormula,
+        cost: res.illustrativeFirstTierUSD.formatUSD(),
+        fee: res.proPlatformFeeUSD.toFixed(2)
+      })
+    )}
   </div>`;
 }
 
 function renderBetterStackRef() {
   const out = $('bs-output');
   if (!out) return;
+  const B = dict.betterStack;
   const res = evaluateBetterStackRegional(PRICING_SCHEMA, { ingestedGB: state.bsGb });
   if (!res.ok) {
-    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">INVALID INPUT</span></div><div class="readout-note">${escapeHtml(res.errors.join('; '))}</div>`;
+    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">${escapeHtml(dict.drills.nr.invalidStamp)}</span></div><div class="readout-note">${escapeHtml(formatErrors(res.errors))}</div>`;
     return;
   }
 
   if ($('bs-scope-meta')) {
-    $('bs-scope-meta').textContent = `${res.ingestedGB.formatNumber(0)} GB ingest − ${res.freeIngestGB.formatNumber(0)} GB / ${res.freeRetentionDays}d free = ${res.billableIngestGB.formatNumber(2)} GB billable · Retention & 30d total Unverified`;
+    $('bs-scope-meta').textContent = fmt(B.meta, {
+      ingested: res.ingestedGB.formatNumber(0),
+      free: res.freeIngestGB.formatNumber(0),
+      days: res.freeRetentionDays,
+      billable: res.billableIngestGB.formatNumber(2)
+    });
   }
 
   const rowsHtml = res.regions
-    .map(
-      (r) => `<tr>
-      <td>${escapeHtml(r.label)} (${escapeHtml(r.code)})</td>
+    .map((r) => {
+      const regionName = (B.regions && B.regions[r.code]) || r.label;
+      return `<tr>
+      <td>${escapeHtml(regionName)} (${escapeHtml(r.code)})</td>
       <td class="num mono">${escapeHtml(r.ingestRate.formatUSD())} / GB</td>
       <td class="num mono">${escapeHtml(r.billableIngestGB.formatNumber(2))} GB</td>
       <td class="num mono"><strong>${escapeHtml(r.ingestUSD.formatUSD())}</strong></td>
-      <td class="num mono">${escapeHtml(r.retentionRate.formatUSD())} / GB-mo</td>
-      <td class="num mono amt-refused">Unverified (total refused)</td>
-      <td class="num mono amt-refused">Unverified (total refused)</td>
-    </tr>`
-    )
+      <td class="num mono">${escapeHtml(r.retentionRate.formatUSD())} ${escapeHtml(B.gbMoUnit)}</td>
+      <td class="num mono amt-refused">${escapeHtml(B.unverifiedRefused)}</td>
+      <td class="num mono amt-refused">${escapeHtml(B.unverifiedRefused)}</td>
+    </tr>`;
+    })
     .join('');
 
   out.innerHTML = `<table class="ref-table">
     <thead>
       <tr>
-        <th>Region</th>
-        <th class="num">Ingest Rate</th>
-        <th class="num">Billable GB</th>
-        <th class="num">Ingest Fee</th>
-        <th class="num">Retention List</th>
-        <th class="num">30d Retention Fee</th>
-        <th class="num">30d Total</th>
+        <th>${escapeHtml(B.colRegion)}</th>
+        <th class="num">${escapeHtml(B.colIngestRate)}</th>
+        <th class="num">${escapeHtml(B.colBillable)}</th>
+        <th class="num">${escapeHtml(B.colIngestFee)}</th>
+        <th class="num">${escapeHtml(B.colRetentionList)}</th>
+        <th class="num">${escapeHtml(B.colRetentionFee)}</th>
+        <th class="num">${escapeHtml(B.colTotal30d)}</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-  <p class="readout-note">${escapeHtml(res.unverifiedNote)}</p>`;
+  <p class="readout-note">${escapeHtml(B.unverifiedNote)}</p>`;
 }
 
 function recomputeAndRender() {
   const sim = simulateHotLogs(PRICING_SCHEMA, state);
   if (!sim.ok) {
     isStale = true;
-    showGlobalError(sim.errors.join('; '));
+    showGlobalError(formatErrors(sim.errors));
     if (lastValidSim) renderMainLedger(lastValidSim);
     return;
   }
@@ -700,7 +760,7 @@ function updateSharePreview(specificDrill = null) {
 }
 
 function updateMarkdownPreview() {
-  const md = buildMarkdownReconciliation(lastValidSim, PRICING_SCHEMA);
+  const md = buildLocalizedMarkdown(lastValidSim, PRICING_SCHEMA, dict);
   if ($('markdown-preview')) $('markdown-preview').value = md;
   return md;
 }
@@ -730,7 +790,7 @@ async function copyText(text, feedbackId) {
     document.body.removeChild(ta);
   }
   const fb = $(feedbackId);
-  if (fb) fb.textContent = ok ? 'Copied to clipboard.' : 'Ready in preview box (copy manually).';
+  if (fb) fb.textContent = ok ? dict.ledger.copiedFeedback : dict.ledger.manualCopyFeedback;
 }
 
 function applyHashFromLocation() {
@@ -739,7 +799,7 @@ function applyHashFromLocation() {
   const parsed = parseFragment(hash, PRICING_SCHEMA.revision);
   if (!parsed.ok) {
     isStale = true;
-    showGlobalError(parsed.error);
+    showGlobalError(localizeEngineError(parsed.error, dict));
     if (lastValidSim) renderMainLedger(lastValidSim);
     return;
   }
@@ -765,7 +825,7 @@ function applyHashFromLocation() {
   const testSim = simulateHotLogs(PRICING_SCHEMA, next);
   if (!testSim.ok) {
     isStale = true;
-    showGlobalError('Fragment replay failed: ' + testSim.errors.join('; '));
+    showGlobalError(dict.errors.replayFailedPrefix + formatErrors(testSim.errors));
     if (lastValidSim) renderMainLedger(lastValidSim);
     return;
   }
@@ -847,7 +907,6 @@ function bindEvents() {
     recomputeAndRender();
   });
 
-  // Spike presets (never compound!)
   const setSpikePreset = (mode, hours, factor) => {
     state.spikeMode = mode;
     state.spikeWindowHours = hours;
@@ -861,7 +920,6 @@ function bindEvents() {
   $('btn-preset-72-sync')?.addEventListener('click', () => setSpikePreset('sync', '72', '5'));
   $('btn-preset-base')?.addEventListener('click', () => setSpikePreset('baseline', '0', '1'));
 
-  // Right vermilion verdict box dual toggle
   $('pod-sync')?.addEventListener('click', () => {
     const win = state.spikeMode === 'baseline' ? '24' : state.spikeWindowHours;
     const fac = state.spikeMode === 'baseline' ? '5' : state.spikeFactor;
@@ -873,7 +931,6 @@ function bindEvents() {
     setSpikePreset('payload', win, fac);
   });
 
-  // 12 Audited Workload Scenarios (Demo Mode)
   $('sel-demo-workload')?.addEventListener('change', (e) => {
     const sc = WORKLOAD_SCENARIOS[Number(e.target.value)] || WORKLOAD_SCENARIOS[0];
     state.ingestedGB = sc.ingestedGB;
@@ -900,7 +957,6 @@ function bindEvents() {
     renderBetterStackRef();
   });
 
-  // Crossover quick selectors
   for (const qVal of ['3000', '4500', '6000']) {
     $(`btn-cross-${qVal}`)?.addEventListener('click', () => {
       state.crossQ = qVal;
@@ -918,7 +974,6 @@ function bindEvents() {
     });
   }
 
-  // Share (#fragment) panel
   $('btn-open-share')?.addEventListener('click', () => {
     const panel = $('share-panel');
     if (!panel) return;
@@ -936,12 +991,13 @@ function bindEvents() {
   $('btn-apply-hash')?.addEventListener('click', () => {
     const { frag } = updateSharePreview();
     window.history.replaceState(null, '', frag);
+    // Notify language switcher immediately so clicking a language link carries the newly applied hash
+    window.dispatchEvent(new Event('hashchange'));
     if ($('share-feedback')) {
-      $('share-feedback').textContent = 'Applied #fragment to address bar (client-side only).';
+      $('share-feedback').textContent = dict.ledger.appliedHashFeedback;
     }
   });
 
-  // Markdown export panel
   $('btn-copy-md')?.addEventListener('click', () => {
     const panel = $('markdown-panel');
     if (panel) panel.classList.remove('is-hidden');
@@ -949,7 +1005,6 @@ function bindEvents() {
     copyText(md, 'md-feedback');
   });
 
-  // Drill A: New Relic
   $('inp-nr-edition')?.addEventListener('change', (e) => {
     state.nrEdition = e.target.value;
     renderNewRelicDrill();
@@ -1018,7 +1073,6 @@ function bindEvents() {
     copyText(fullUrl, 'nr-share-feedback');
   });
 
-  // Drill B: Grafana
   $('inp-gf-series')?.addEventListener('input', (e) => {
     state.gfSeries = e.target.value;
     renderGrafanaDrill();
@@ -1042,7 +1096,6 @@ function bindEvents() {
     copyText(fullUrl, 'gf-share-feedback');
   });
 
-  // Better Stack Regional
   $('inp-bs-gb')?.addEventListener('input', (e) => {
     state.bsGb = e.target.value;
     renderBetterStackRef();
@@ -1052,6 +1105,7 @@ function bindEvents() {
 }
 
 function init() {
+  initLangSwitcher();
   if (!$('main-ledger-body')) return;
   syncInputsFromState();
   bindEvents();
@@ -1065,8 +1119,11 @@ function init() {
   }
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
+export function bootApp(localeDict) {
+  dict = localeDict;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 }

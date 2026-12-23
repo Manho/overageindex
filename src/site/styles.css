@@ -29,6 +29,55 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
+/* CJK Native Sans-Serif Typography Rule: crisp native sans-serif on :lang(zh), :lang(ja), :lang(ko) */
+:lang(zh) {
+  --font-serif: "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-sans: "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+
+:lang(zh-CN),
+:lang(zh-Hans) {
+  --font-serif: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+:lang(zh-TW),
+:lang(zh-Hant) {
+  --font-serif: "PingFang TC", "Hiragino Sans CNS", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-sans: "PingFang TC", "Hiragino Sans CNS", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+:lang(ja) {
+  --font-serif: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Yu Gothic", system-ui, sans-serif;
+  --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Yu Gothic", system-ui, sans-serif;
+}
+
+:lang(ko) {
+  --font-serif: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-sans: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
+  word-break: keep-all;
+}
+
+:lang(zh) h1,
+:lang(zh) h2,
+:lang(zh) h3,
+:lang(ja) h1,
+:lang(ja) h2,
+:lang(ja) h3,
+:lang(ko) h1,
+:lang(ko) h2,
+:lang(ko) h3 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+  font-style: normal;
+}
+
+:lang(zh) .masthead-brand,
+:lang(ja) .masthead-brand,
+:lang(ko) .masthead-brand {
+  font-family: "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+}
+
 *,
 *::before,
 *::after {
@@ -173,6 +222,99 @@ textarea:focus-visible {
 .nav-item:focus-visible {
   outline: 2px solid var(--accent-prussian);
   outline-offset: -2px;
+}
+
+/* Archival Compact Language Switcher (<details> with real static <a href> links) */
+.lang-switcher {
+  position: relative;
+  display: inline-block;
+  margin-left: 2px;
+}
+
+.lang-trigger {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  background: transparent;
+  border-left: 1px solid var(--rule-hair);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.lang-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.lang-trigger:hover {
+  color: var(--accent-prussian);
+}
+
+.lang-trigger:focus-visible {
+  outline: 2px solid var(--accent-prussian);
+  outline-offset: -2px;
+}
+
+.lang-caret {
+  font-size: 9px;
+  color: var(--ink-muted);
+}
+
+.lang-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 40;
+  min-width: 152px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--paper-press);
+  border: 1px solid var(--rule-heavy);
+  box-shadow: none;
+}
+
+.lang-menu li + li {
+  border-top: 1px solid var(--rule-subtle);
+}
+
+.lang-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lang-link:hover {
+  background: var(--paper-tint);
+  color: var(--accent-prussian);
+}
+
+.lang-link[aria-current="true"] {
+  background: var(--btn-espresso);
+  color: var(--paper-press);
+}
+
+.lang-code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.78;
 }
 
 /* ===== FAIL-CLOSED ERROR BANNER (Strict 1px vermilion single line, zero shadow) ===== */
@@ -674,6 +816,14 @@ textarea:focus-visible {
   font-size: 10px;
   font-weight: 700;
   fill: var(--ink-vermilion);
+}
+
+/* P2 Polish (b): Secondary warm ink for Drill B when excess === 0 */
+.svg-lbl-secondary {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #575148;
 }
 
 /* ===== SCHEDULE A BROADSHEET LEDGER (Zero Cards, Pure Print Rules) ===== */
@@ -1634,38 +1784,46 @@ textarea:focus-visible {
     padding: 0 12px 32px;
   }
 
-  /* Strictly <= 2 rows, <= 68px total height on 390px */
+  /* Strictly <= 2 rows, <= 78px total height on 390px */
   .masthead-inner {
     padding: 0 12px;
     flex-wrap: wrap;
     row-gap: 0;
-    column-gap: 8px;
+    column-gap: 6px;
     min-height: 64px;
   }
 
   .masthead-brand {
     order: 1;
-    font-size: 16.5px;
+    font-size: 15.5px;
     min-height: 44px;
   }
 
   .masthead-nav {
     order: 2;
-    gap: 2px;
+    gap: 0;
   }
 
   .nav-item {
-    padding: 0 8px;
-    font-size: 12px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
+  .lang-trigger {
+    padding: 0 6px;
+    font-size: 11px;
   }
 
   .masthead-edition {
     order: 3;
     flex-basis: 100%;
     font-size: 9.5px;
-    line-height: 20px;
-    padding-bottom: 3px;
+    line-height: 1.35;
+    padding: 3px 0 4px;
     border-top: 1px solid var(--rule-subtle);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   /* Mobile first-screen hierarchy: H1 -> Vermilion 38.5x Box -> 3-Vendor Ledger -> Mad-libs & Tabulator */
@@ -1688,12 +1846,14 @@ textarea:focus-visible {
     line-height: 1.18;
   }
 
+  /* P2 Polish (a): Wrap 1-line subtitle cleanly on 390px instead of clipping with ellipsis ("Off...") */
   .deck-line {
     font-size: 10px;
-    margin-top: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.4;
+    margin-top: 3px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .front-right {
