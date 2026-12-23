@@ -21,7 +21,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "dd-list-2026-12-23-logs-30d",
+      "contentDigest": "sha256:85911296dba5d5d0152e0b955fe4ac3f2e0328e5dd7f002a80d3ec608fbcc14b",
       "diffNotes": "Initial verified capture of public list rate columns (annual, month-to-month, on-demand)."
     },
     "DD_LOG_BILLING": {
@@ -31,7 +31,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "dd-docs-log-billing-2026-12-23",
+      "contentDigest": "sha256:f1ccbc0e32150eabc5e390fb5e1cec713ba61ddb17991bf5205f94dba276371a",
       "diffNotes": "Commitment is billed in full regardless of under-utilization; excess billed at on-demand list column."
     },
     "OO_PRICING": {
@@ -41,7 +41,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "oo-pricing-2026-12-23-ondemand",
+      "contentDigest": "sha256:a65a0576eca1e626a2aac5e47e3a9e03a5b6330128bbdd14d8d3ad753dfb17ce",
       "diffNotes": "Distinguished $0.70/GB on-demand rate from $0.50/GB 12-month commitment rate."
     },
     "OO_MODELS": {
@@ -51,7 +51,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "oo-models-2026-12-23",
+      "contentDigest": "sha256:54d4ef6d6ed0f74cf1072809e60003e6362363ef422c6455e1e12a0991050354",
       "diffNotes": "Corroborates $0.70/GB on-demand, $0.50/GB annual, $0.01/GB scanned query, 30-day default log retention."
     },
     "SZ_PRICING": {
@@ -61,7 +61,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "sz-pricing-2026-12-23-teams-30d",
+      "contentDigest": "sha256:5ca52980cba0e50288782e327a755af352dda8f69a275000c7a530f252b56127",
       "diffNotes": "Verified $49 monthly minimum floor applies across account usage; 30-day logs $0.40/GB."
     },
     "NR_PRICING": {
@@ -71,7 +71,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "nr-pricing-2026-12-23-seats",
+      "contentDigest": "sha256:c625616fa518ccab7b2de526c713ef84084a3ecd334d6485333c282b3b5fa8bf",
       "diffNotes": "Verified 5 Full User ceiling on Standard and Pro edition seat pricing."
     },
     "NR_USAGE_PLAN": {
@@ -81,7 +81,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "nr-usage-plan-2026-12-23",
+      "contentDigest": "sha256:622ec028845c4efbca844e86d6a3ae04e297cd5113718bc46da3c6b7f4cb032e",
       "diffNotes": "Verified no mixed Standard/Pro Full User editions; Pro rates across annual, monthly, pay-as-you-go."
     },
     "NR_USER_BILLING": {
@@ -91,7 +91,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "nr-user-billing-2026-12-23",
+      "contentDigest": "sha256:9b9f5faa9475eba62f0eb31fa5f9c4e6e84bcdb133a2e50fb2b91d0f73c995c4",
       "diffNotes": "Each user is billed once per UTC calendar month at the highest privilege level held during that month."
     },
     "GF_PRICING": {
@@ -101,7 +101,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "gf-pricing-2026-12-23-pro-metrics",
+      "contentDigest": "sha256:9f07f74904eda7d5d2ac4d3f17c26a884fb04767ad813b73750418d976926967",
       "diffNotes": "Verified 10k included series and $6.50/1k illustrative starting tier rate."
     },
     "GF_METRICS_DOCS": {
@@ -111,7 +111,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "gf-metrics-docs-2026-12-23",
+      "contentDigest": "sha256:c7569ec5dd131eaaf7b107eb01ea476c7e0bb3a2a4d4b3c9ece32bc64fd8afd1",
       "diffNotes": "Verified two separate P95 terms with 1 DPM included per series on Pro."
     },
     "BS_PRICING": {
@@ -121,7 +121,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "bs-pricing-2026-12-23-telemetry",
+      "contentDigest": "sha256:f3a5a0f44b08d3a902f5f23d08268469e04bcc6804ab9a1fce163022fe0b65b3",
       "diffNotes": "Regional ingest verified; retention rollover and first-month ramp billing remain unverified."
     },
     "BS_API": {
@@ -131,7 +131,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "bs-api-2026-12-23-http200",
+      "contentDigest": "sha256:94cbc2c8614211f823362b60423d9c0a8fb9599ed62c36c2ba3b65c3825239f9",
       "diffNotes": "Corroborated US/EU/SG ingest and retention list prices via public API."
     },
     "BS_API_DOCS": {
@@ -141,7 +141,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "bs-api-docs-2026-12-23",
+      "contentDigest": "sha256:6c828127498b90a087dd520c91bf9855ad783a85bde3fb4ecff5632947cc3a33",
       "diffNotes": "Documents field semantics for Better Stack pricing responses."
     },
     "HC_PRICING": {
@@ -151,7 +151,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "hc-pricing-2026-12-23",
+      "contentDigest": "sha256:e77ebdb8201aa426a7dcb6118102d74161e2fa8ddf1268b48913e94d4bc389cb",
       "diffNotes": "Intermediate Pro tiers and overage terms are not fully published; linear $3/M extrapolation prohibited."
     },
     "HC_THROTTLE": {
@@ -161,7 +161,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "hc-throttle-2026-12-23",
+      "contentDigest": "sha256:945cf31cb9e2f423a89c5cfb3e1bcc89465a49cf9911a535e98041fed71c531d",
       "diffNotes": "Quota risk notice only; no dollar comparison."
     },
     "AX_PRICING": {
@@ -171,7 +171,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "ax-pricing-2026-12-23",
+      "contentDigest": "sha256:7ae29f88c343e0f0b069315578582e0e3143ec4e25b83b9072760674fbf2d38d",
       "diffNotes": "Query metering is compute GB-hours, not derivable from scanned GB or ingest volume."
     },
     "CH_PRICING": {
@@ -181,7 +181,7 @@
       "checkedAt": "2026-12-23",
       "effectiveAt": null,
       "verifiedBy": "OverageIndex Audit",
-      "contentDigest": "ch-pricing-2026-12-23",
+      "contentDigest": "sha256:2d31c8adf84ce9149832b9aabccdcee5a77a2a5bcb57e71c1a5a6ad2cc0e75db",
       "diffNotes": "Deferred until post-beta GA pricing and search quota definitions are finalized."
     }
   },

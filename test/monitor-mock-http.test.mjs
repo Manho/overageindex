@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkSources } from '../scripts/check-pricing-sources.mjs';
+import { checkSources, extractStructuralSnapshot, MAX_BODY_BYTES } from '../scripts/check-pricing-sources.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const liveSchemaPath = resolve(__dirname, '../data/pricing-schemas.json');
@@ -259,6 +259,237 @@ test('Pricing monitor handles all HTTP mock paths without touching live pricing-
 
     // 11. Live pricing-schemas.json was NEVER mutated
     assert.equal(sha256File(liveSchemaPath), beforeHash);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('Regression [R2-a]: benign reCAPTCHA scripts/attrs are NOT quarantined while real challenge interstitials ARE', () => {
+  const benignRecaptchaHtml = `<!doctype html><html><head>
+    <title>Vendor Pricing</title>
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    <script type="importmap">{"imports":{"recaptcha":"common/recaptchaSubmit"}}</script>
+  </head><body>
+    <main>
+      <p>Cloud logs ingestion: $0.50 / GB</p>
+      <form data-recaptcha-site-key="6LcqMUUaTestKey"><input type="email" name="email" /></form>
+    </main>
+  </body></html>`;
+
+  const okSnap = extractStructuralSnapshot(benignRecaptchaHtml, 'text/html; charset=utf-8');
+  assert.equal(okSnap.ok, true, 'Benign reCAPTCHA script/attribute/importmap must NOT be quarantined');
+  assert.ok(okSnap.rates.some((r) => r.unit === 'gb' && r.value === '0.50'));
+
+  const realCloudflareWall = `<!doctype html><html><head><title>Just a moment...</title></head>
+    <body><main><h1>Checking your browser</h1><p>Please complete the CAPTCHA to continue.</p></main></body></html>`;
+  const cfSnap = extractStructuralSnapshot(realCloudflareWall, 'text/html');
+  assert.equal(cfSnap.ok, false);
+  assert.equal(cfSnap.reason, 'challenge_or_login_wall');
+
+  const shortCaptchaInterstitial = `<!doctype html><html><head><title>Security Check</title></head>
+    <body><main><p>CAPTCHA verification required before viewing this page.</p></main></body></html>`;
+  const capSnap = extractStructuralSnapshot(shortCaptchaInterstitial, 'text/html');
+  assert.equal(capSnap.ok, false);
+  assert.equal(capSnap.reason, 'challenge_or_login_wall');
+});
+
+test('Regression [R2-b]: body size limit accepts 3 MiB HTML and rejects >5 MiB HTML', async () => {
+  assert.equal(MAX_BODY_BYTES, 5 * 1024 * 1024);
+
+  const pad3MiB = 'a'.repeat(3 * 1024 * 1024);
+  const padOver5MiB = 'b'.repeat(5 * 1024 * 1024 + 4096);
+
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.url === '/3mb') {
+      res.end(`<html><body><main><p>$6.50 / 1k series</p><div>${pad3MiB}</div></main></body></html>`);
+    } else {
+      res.end(`<html><body><main><p>$6.50 / 1k series</p><div>${padOver5MiB}</div></main></body></html>`);
+    }
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const out = await checkSources({
+      sources: [
+        { id: 'BIG_3MB', vendor: 'Grafana Cloud', url: `http://127.0.0.1:${port}/3mb` },
+        { id: 'TOO_BIG_5MB', vendor: 'Grafana Cloud', url: `http://127.0.0.1:${port}/over5mb` }
+      ],
+      state: {},
+      allowLocal: true
+    });
+    assert.equal(out.results[0].status, 'baseline_captured');
+    assert.equal(out.results[1].status, 'quarantined');
+    assert.equal(out.results[1].reason, 'response_too_large');
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('Regression [R2-c]: generic HTML <table> row extractor parses Datadog <tr>/<td> price columns', () => {
+  const ddTableHtml = `<!doctype html><html><body><main>
+    <table>
+      <thead><tr>
+        <th>Product</th><th>Billing Unit</th>
+        <th data-col-name="annual">Billed Annually</th>
+        <th data-col-name="month-to-month">Billed Month-to-month</th>
+        <th data-col-name="on-demand">Billed On-demand</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td>Logs - Ingestion <span><br>Per ingested logs (1GB), per month</span></td>
+          <td>Per ingested logs (1GB), per month</td>
+          <td data-col-name="billed annually">$<span>0.10</span></td>
+          <td data-col-name="billed month-to-month">$<span>0.10</span></td>
+          <td data-col-name="billed on-demand">$<span>0.10</span></td>
+        </tr>
+        <tr>
+          <td>Logs - Indexed Log Events <span><br>Per 1M indexed logs (30-day retention), per month</span></td>
+          <td>Per 1M indexed logs (30-day retention), per month</td>
+          <td data-col-name="billed annually">$<span>2.50</span></td>
+          <td data-col-name="billed month-to-month">$<span>3</span></td>
+          <td data-col-name="billed on-demand">$<span>3.75</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </main></body></html>`;
+
+  const snap = extractStructuralSnapshot(ddTableHtml, 'text/html');
+  assert.equal(snap.ok, true);
+  const values = snap.rates.map((r) => r.value);
+  assert.ok(values.includes('0.10'), 'Expected $0.10 log ingestion rate');
+  assert.ok(values.includes('2.50'), 'Expected $2.50 annual 30d indexed rate');
+  assert.ok(values.includes('3'), 'Expected $3 month-to-month 30d indexed rate');
+  assert.ok(values.includes('3.75'), 'Expected $3.75 on-demand 30d indexed rate');
+  assert.ok(
+    snap.rates.some((r) => r.value === '3.75' && r.unit.includes('30-day retention') && r.unit.includes('billed on-demand')),
+    'Expected on-demand column context paired with 30-day retention unit'
+  );
+});
+
+test('Regression [R2-d]: rateUnitRe parses $49/month as month (not m) and captures qualified units', () => {
+  const html = `<html><body><main>
+    <p>Teams plan: $49/month minimum spend and $0.10/mn samples.</p>
+    <p>New Relic: $10/first user and $99/additional user.</p>
+    <p>Honeycomb Pro: $150 / 50M events.</p>
+    <p>ClickHouse GA: $0.20 per uncompressed GB and $0.05 / 1M data points.</p>
+  </main></body></html>`;
+
+  const snap = extractStructuralSnapshot(html, 'text/html');
+  assert.equal(snap.ok, true);
+  assert.ok(!snap.units.includes('m'), `Unexpected truncated unit "m" in ${JSON.stringify(snap.units)}`);
+  assert.ok(snap.rates.some((r) => r.value === '49' && r.unit === 'month'));
+  assert.ok(snap.rates.some((r) => r.value === '0.10' && r.unit === 'mn samples'));
+  assert.ok(snap.rates.some((r) => r.value === '10' && r.unit === 'first user'));
+  assert.ok(snap.rates.some((r) => r.value === '99' && r.unit === 'additional user'));
+  assert.ok(snap.rates.some((r) => r.value === '150' && r.unit === '50m events'));
+  assert.ok(snap.rates.some((r) => r.value === '0.20' && r.unit === 'uncompressed gb'));
+  assert.ok(snap.rates.some((r) => r.value === '0.05' && r.unit === '1m data points'));
+});
+
+test('Regression [R2-d2]: OpenObserve Astro island pricingOptions extracts $0.70/GB PAYG alongside $0.50/GB annual', () => {
+  const propsJson = JSON.stringify({
+    data: [
+      1,
+      [
+        [
+          0,
+          {
+            pricingOptions: [
+              1,
+              [
+                [0, { label: [0, 'Pay as you go'], price: [0, '$0.70'], period: [0, '/GB ingested'] }],
+                [0, { label: [0, 'Annual contract'], price: [0, '$0.50'], period: [0, '/GB ingested'] }]
+              ]
+            ]
+          }
+        ]
+      ]
+    ]
+  }).replace(/"/g, '&quot;');
+
+  const ooHtml = `<!doctype html><html><body>
+    <astro-island component-url="/pricing.js" props="${propsJson}">
+      <main><p>$0.50/GB ingested* + $0.01/GB queried</p></main>
+    </astro-island>
+  </body></html>`;
+
+  const snap = extractStructuralSnapshot(ooHtml, 'text/html');
+  assert.equal(snap.ok, true);
+  assert.ok(
+    snap.rates.some((r) => r.value === '0.70' && r.unit.includes('pay as you go')),
+    `Expected $0.70 PAYG rate from Astro props, got ${JSON.stringify(snap.rates)}`
+  );
+  assert.ok(
+    snap.rates.some((r) => r.value === '0.50' && r.unit.includes('annual contract')),
+    `Expected $0.50 annual rate from Astro props, got ${JSON.stringify(snap.rates)}`
+  );
+});
+
+test('Regression [R2-e]: policy_doc mode captures baseline, ignores chrome changes, and detects policy edits', async () => {
+  let stage = 'v1';
+  const server = createServer((req, res) => {
+    if (stage === 'v1') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ETag: '"doc-v1"' });
+      res.end(`<html><body>
+        <nav>Header v1</nav>
+        <main><h1>Log Management Billing</h1><p>If you are below commitment, your bill stays the same. If you over-consume, on-demand usage is charged with a 50% premium over your committed monthly rate.</p></main>
+        <footer>Footer v1</footer>
+      </body></html>`);
+      return;
+    }
+    if (stage === 'v1_nav_only') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ETag: '"doc-v1b"' });
+      res.end(`<html><body>
+        <nav>Completely New Header Banner</nav>
+        <main><h1>Log Management Billing</h1><p>If you are below commitment, your bill stays the same. If you over-consume, on-demand usage is charged with a 50% premium over your committed monthly rate.</p></main>
+        <footer>Footer v2</footer>
+      </body></html>`);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ETag: '"doc-v2"' });
+    res.end(`<html><body>
+      <main><h1>Log Management Billing</h1><p>If you are below commitment, your bill stays the same. If you over-consume, on-demand usage is charged with a 75% premium over your committed monthly rate.</p></main>
+    </body></html>`);
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const sources = [
+    {
+      id: 'MOCK_POLICY',
+      vendor: 'Datadog',
+      url: `http://127.0.0.1:${port}/docs`,
+      mode: 'policy_doc',
+      anchors: ['commitment', 'on-demand']
+    }
+  ];
+
+  try {
+    let state = {};
+    // 1. Baseline capture with zero dollar signs
+    let out = await checkSources({ sources, state, allowLocal: true });
+    state = out.state;
+    assert.equal(out.results[0].status, 'baseline_captured');
+    assert.equal(state.MOCK_POLICY.etag, '"doc-v1"');
+
+    // 2. Chrome-only change -> silent no_change
+    stage = 'v1_nav_only';
+    out = await checkSources({ sources, state, allowLocal: true });
+    state = out.state;
+    assert.equal(out.results[0].status, 'no_change');
+    assert.equal(out.results[0].alert, false);
+
+    // 3. Policy body changed (50% -> 75%) -> price_changed + freezeComparison + ETag NOT overwritten
+    const etagBefore = state.MOCK_POLICY.etag;
+    stage = 'v2';
+    out = await checkSources({ sources, state, allowLocal: true });
+    state = out.state;
+    assert.equal(out.results[0].status, 'price_changed');
+    assert.equal(out.results[0].alert, true);
+    assert.equal(out.results[0].freezeComparison, true);
+    assert.equal(state.MOCK_POLICY.etag, etagBefore);
   } finally {
     await new Promise((r) => server.close(r));
   }

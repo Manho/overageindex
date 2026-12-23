@@ -7,27 +7,48 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { assertValidPricingSchema } from '../src/schema/validate.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SCHEMA_PATH = resolve(__dirname, '../data/pricing-schemas.json');
-const DEFAULT_STATE_PATH = resolve(__dirname, '../.monitor-state.json');
+const DEFAULT_STATE_PATH = resolve(tmpdir(), 'overageindex-monitor-state.json');
 
 const USER_AGENT = 'OverageIndex-RateCheck/1.0 (+mailto:audit@overageindex.com)';
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+export const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 const STALE_MS = 48 * 60 * 60 * 1000;
 
+export const POLICY_DOC_SOURCE_IDS = new Set([
+  'DD_LOG_BILLING',
+  'NR_USER_BILLING',
+  'GF_METRICS_DOCS',
+  'BS_API_DOCS',
+  'HC_THROTTLE'
+]);
+
 const CHALLENGE_PATTERNS = [
-  /just a moment/i,
-  /verify you are human/i,
-  /cf-browser-verification/i,
-  /captcha/i,
-  /access denied/i,
-  /please sign in/i
+  /\bjust a moment\b/i,
+  /\bverify you are human\b/i,
+  /\bcf-browser-verification\b/i,
+  /\bchecking your browser\b/i,
+  /\battention required\b/i,
+  /\b(?:solve|complete|pass)\s+(?:the\s+|this\s+)?captcha\b/i,
+  /\baccess denied\b/i,
+  /\bplease sign in\b/i
 ];
+
+const SHORT_BODY_CHALLENGE_PATTERNS = [
+  /\bcaptcha\b/i,
+  /\bcloudflare\b[\s\S]{0,120}\b(?:ray id|security check)\b/i
+];
+
+const SHORT_CHALLENGE_TEXT_MAX = 4000;
+
+const TABLE_UNIT_HINT_RE =
+  /\b(gb(?:-?hours?|-?hrs?)?|tb|mb|1m\b|million|events?|logs?|samples?|data\s+points?|series|users?|seats?|hosts?|containers?|spans?|traces?|monitors?|checks?|month|mo|year|yr|day|hour|hr|ingest(?:ed|ion)?|retention|storage|compute|query|queries|per\s+unit|per\s+gb|billed\s+(?:annually|month-to-month|on-demand))\b/i;
 
 function sha256(str) {
   return createHash('sha256').update(str).digest('hex');
@@ -47,30 +68,241 @@ function stripChromeHtml(html) {
     .replace(/<(script|style|noscript|svg|nav|header|footer)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
 }
 
-function htmlToPlainText(fragment) {
-  return fragment
-    .replace(/<[^>]+>/g, ' ')
+function decodeHtmlEntities(str) {
+  return str
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;|&#34;/gi, '"')
+    .replace(/&#39;|&#x27;|&apos;/gi, "'");
+}
+
+function htmlToPlainText(fragment) {
+  return decodeHtmlEntities(fragment.replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export function extractStructuralSnapshot(body, contentType = 'text/html') {
+function extractTitleText(rawHtml) {
+  const m = rawHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  return m ? htmlToPlainText(m[1]) : '';
+}
+
+function isChallengeOrLoginWall(titleText, plainText) {
+  const visible = titleText ? `${titleText} ${plainText}` : plainText;
+  for (const pat of CHALLENGE_PATTERNS) {
+    if (pat.test(visible)) {
+      return true;
+    }
+  }
+  if (plainText.length < SHORT_CHALLENGE_TEXT_MAX) {
+    for (const pat of SHORT_BODY_CHALLENGE_PATTERNS) {
+      if (pat.test(visible)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function unwrapAstroValue(node) {
+  if (Array.isArray(node)) {
+    if (node.length === 2 && node[0] === 0) {
+      return unwrapAstroValue(node[1]);
+    }
+    if (node.length === 2 && node[0] === 1 && Array.isArray(node[1])) {
+      return node[1].map(unwrapAstroValue);
+    }
+    return node.map(unwrapAstroValue);
+  }
+  if (node && typeof node === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      out[k] = unwrapAstroValue(v);
+    }
+    return out;
+  }
+  return node;
+}
+
+function extractAstroPricingOptions(rawHtml) {
+  const matches = [];
+  const seen = new Set();
+  const islandRe = /<astro-island\b[^>]*\bprops=(?:"([^"]+)"|'([^']+)')[^>]*>/gi;
+  let im;
+  while ((im = islandRe.exec(rawHtml)) !== null) {
+    const encoded = im[1] || im[2] || '';
+    if (!encoded || !/pricingOptions/i.test(encoded)) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(decodeHtmlEntities(encoded));
+    } catch {
+      continue;
+    }
+    const unwrapped = unwrapAstroValue(parsed);
+    const stack = [unwrapped];
+    while (stack.length > 0) {
+      const cur = stack.pop();
+      if (!cur || typeof cur !== 'object') continue;
+      if (Array.isArray(cur)) {
+        for (const item of cur) stack.push(item);
+        continue;
+      }
+      if (Array.isArray(cur.pricingOptions)) {
+        for (const opt of cur.pricingOptions) {
+          if (!opt || typeof opt !== 'object') continue;
+          const priceStr = String(opt.price || '');
+          const pm = priceStr.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)/);
+          if (!pm) continue;
+          const val = pm[1].replace(/,/g, '');
+          const periodClean = String(opt.period || '')
+            .replace(/^\s*(?:\/\s*|per\s+)/i, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+          const labelClean = String(opt.label || '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+          const unit = [periodClean || 'unit', labelClean ? `(${labelClean})` : ''].filter(Boolean).join(' ');
+          const dedup = `${unit}:${val}`;
+          if (!seen.has(dedup)) {
+            seen.add(dedup);
+            matches.push({ value: val, unit });
+          }
+        }
+      }
+      for (const v of Object.values(cur)) {
+        if (v && typeof v === 'object') stack.push(v);
+      }
+    }
+  }
+  return matches;
+}
+
+function extractColNameAttr(attrs) {
+  const m = attrs.match(/\bdata-col-name\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+  return m ? decodeHtmlEntities(m[1] || m[2] || m[3] || '').replace(/\s+/g, ' ').trim() : '';
+}
+
+function extractTableCells(trInner) {
+  const cells = [];
+  const cellRe = /<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+  let cm;
+  while ((cm = cellRe.exec(trInner)) !== null) {
+    cells.push({
+      tag: cm[1].toLowerCase(),
+      colName: extractColNameAttr(cm[2]),
+      text: htmlToPlainText(cm[3])
+    });
+  }
+  return cells;
+}
+
+function extractTableRates(htmlFragment) {
+  const results = [];
+  const tableRe = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
+  let tm;
+  while ((tm = tableRe.exec(htmlFragment)) !== null) {
+    const tableInner = tm[1];
+    const headers = [];
+    const theadMatch = tableInner.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i);
+    if (theadMatch) {
+      const firstHeaderRow = theadMatch[1].match(/<tr\b[^>]*>([\s\S]*?)<\/tr>/i);
+      if (firstHeaderRow) {
+        for (const c of extractTableCells(firstHeaderRow[1])) {
+          headers.push(c.text || c.colName || '');
+        }
+      }
+    }
+
+    const tbodyMatch = tableInner.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i);
+    const bodyRegion = tbodyMatch ? tbodyMatch[1] : tableInner.replace(/<thead\b[^>]*>[\s\S]*?<\/thead>/gi, '');
+    const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+    let rm;
+    let rowIndex = 0;
+    while ((rm = trRe.exec(bodyRegion)) !== null) {
+      const cells = extractTableCells(rm[1]);
+      if (cells.length === 0) continue;
+
+      if (headers.length === 0 && rowIndex === 0 && cells.every((c) => c.tag === 'th')) {
+        for (const c of cells) headers.push(c.text || c.colName || '');
+        rowIndex++;
+        continue;
+      }
+      rowIndex++;
+
+      const priceCellIndices = [];
+      const descriptiveTexts = [];
+      for (let idx = 0; idx < cells.length; idx++) {
+        const t = cells[idx].text;
+        if (!t) continue;
+        if (/\$\s*\d/.test(t)) {
+          priceCellIndices.push(idx);
+        } else {
+          // Avoid duplicating mobile-inlined sibling text (e.g. DD_LIST td[0] includes td[1])
+          const lowerT = t.toLowerCase();
+          const isDuplicate = descriptiveTexts.some((prev) => prev.toLowerCase().includes(lowerT));
+          if (!isDuplicate) {
+            descriptiveTexts.push(t);
+          }
+        }
+      }
+
+      if (priceCellIndices.length === 0) continue;
+
+      const rowContext = descriptiveTexts.join(' | ').toLowerCase().replace(/\s+/g, ' ').trim();
+      for (const idx of priceCellIndices) {
+        const cell = cells[idx];
+        const colContext = (cell.colName || headers[idx] || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const combinedHint = `${rowContext} ${colContext}`;
+        if (!TABLE_UNIT_HINT_RE.test(combinedHint)) continue;
+
+        const unitParts = [];
+        if (rowContext) unitParts.push(rowContext);
+        if (colContext && !rowContext.includes(colContext)) {
+          unitParts.push(colContext);
+        }
+        const unit = unitParts.join(' | ') || colContext || 'table_rate';
+
+        const dollarRe = /\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)/g;
+        let dm;
+        while ((dm = dollarRe.exec(cell.text)) !== null) {
+          results.push({ value: dm[1].replace(/,/g, ''), unit });
+        }
+      }
+    }
+  }
+  return results;
+}
+
+function extractPolicyDocText(strippedHtml) {
+  const mainMatch = strippedHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  if (mainMatch) {
+    const mainText = htmlToPlainText(mainMatch[1]);
+    if (mainText.length >= 200) return mainText;
+  }
+  const articleMatch = strippedHtml.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  if (articleMatch) {
+    const articleText = htmlToPlainText(articleMatch[1]);
+    if (articleText.length >= 200) return articleText;
+  }
+  const bodyMatch = strippedHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+  if (bodyMatch) {
+    return htmlToPlainText(bodyMatch[1]);
+  }
+  return htmlToPlainText(strippedHtml);
+}
+
+export function extractStructuralSnapshot(body, contentType = 'text/html', options = {}) {
   const raw = String(body || '');
   if (!raw.trim()) {
     return { ok: false, reason: 'empty_body' };
   }
 
-  for (const pat of CHALLENGE_PATTERNS) {
-    if (pat.test(raw)) {
-      return { ok: false, reason: 'challenge_or_login_wall' };
-    }
-  }
+  const mode = options.mode || 'pricing';
+  const anchors = Array.isArray(options.anchors) ? options.anchors : [];
 
   // Handle JSON API responses (e.g., Better Stack public pricing API)
   if (/application\/json/i.test(contentType) || raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
@@ -95,6 +327,43 @@ export function extractStructuralSnapshot(body, contentType = 'text/html') {
   }
 
   const stripped = stripChromeHtml(raw);
+  const titleText = extractTitleText(raw);
+  const fullPlainText = htmlToPlainText(stripped);
+
+  // Run challenge/login-wall detection ONLY on <title> + stripped plain text (never raw HTML scripts/attrs)
+  if (isChallengeOrLoginWall(titleText, fullPlainText)) {
+    return { ok: false, reason: 'challenge_or_login_wall' };
+  }
+
+  // Policy/billing-mechanics/formula/API docs: normalize primary plain text & optional anchors
+  if (mode === 'policy_doc') {
+    const docText = extractPolicyDocText(stripped);
+    if (docText.length < 80) {
+      return { ok: false, reason: 'empty_policy_doc' };
+    }
+    if (anchors.length > 0) {
+      const lowerDoc = docText.toLowerCase();
+      const missingAnchors = anchors.filter((a) => !lowerDoc.includes(String(a).toLowerCase()));
+      if (missingAnchors.length > 0) {
+        return { ok: false, reason: 'missing_policy_anchors', missingAnchors };
+      }
+    }
+    const docDigest = sha256(docText);
+    return {
+      ok: true,
+      kind: 'policy_doc',
+      mode: 'policy_doc',
+      currency: null,
+      units: [],
+      rates: [{ key: 'policy_doc_text', value: docDigest }],
+      struckRates: [],
+      footnotes: [],
+      textLength: docText.length,
+      ratesDigest: docDigest,
+      footnotesDigest: sha256(''),
+      structuralDigest: docDigest
+    };
+  }
 
   // Extract struck-through (<del>/<s>) prices separately so old vs new prices are never conflated
   const struckRates = [];
@@ -116,21 +385,34 @@ export function extractStructuralSnapshot(body, contentType = 'text/html') {
   );
 
   // Detect currency drift (must be USD / $)
-  const hasUsd = /\$|\bUSD\b/i.test(mainNoFootnotes);
+  const astroRates = extractAstroPricingOptions(raw);
+  const hasUsd = /\$|\bUSD\b/i.test(mainNoFootnotes) || astroRates.length > 0;
   const hasForeignOnly = !hasUsd && /€|£|¥|\bEUR\b|\bGBP\b|\bJPY\b/i.test(mainNoFootnotes);
   if (hasForeignOnly) {
     return { ok: false, reason: 'currency_drift' };
   }
 
-  // Extract pricing rows with explicit rate + unit (e.g. "$0.10 / GB", "$3.75 per million events", "$49 minimum")
+  // Extract inline pricing patterns with explicit rate + unit (longest tokens first + word boundaries)
   const text = htmlToPlainText(mainNoFootnotes);
   const rateUnitMatches = [];
-  const rateUnitRe = /\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:(?:\/\s*|per\s+)(GB|million\s+events|M\s+events|M|1k\s+series|thousand\s+series|user|seat|month|mo)|\s+(monthly\s+minimum|minimum|platform\s+fee))/gi;
+  const rateUnitRe =
+    /\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:(?:\/\s*|per\s+)(million\s+(?:events|data\s+points|samples)|mn\s+samples|\d*\s*M\s+(?:events|data\s+points|samples)|1k\s+series|thousand\s+series|month|mo|(?:uncompressed\s+)?GB(?:-?hours?|-?hrs?)?|(?:first\s+|additional\s+|full\s+platform\s+)?(?:user|seat)s?|M)\b|\s+(monthly\s+minimum|minimum|platform\s+fee)\b)/gi;
   let m;
   while ((m = rateUnitRe.exec(text)) !== null) {
     const val = m[1].replace(/,/g, '');
     const unit = (m[2] || m[3] || '').toLowerCase().replace(/\s+/g, ' ').trim();
     rateUnitMatches.push({ value: val, unit });
+  }
+
+  // Generic HTML <table> row extractor (pairs $<amount> cells with sibling unit/metric cells & headers)
+  const tableRates = extractTableRates(mainNoFootnotes);
+  for (const r of tableRates) {
+    rateUnitMatches.push(r);
+  }
+
+  // Astro island serialized pricingOptions (e.g. OpenObserve $0.70/GB Pay as you go alongside $0.50/GB annual)
+  for (const r of astroRates) {
+    rateUnitMatches.push(r);
   }
 
   if (rateUnitMatches.length === 0) {
@@ -380,7 +662,10 @@ export async function checkSources({
 
     const bodyText = buf.toString('utf8');
     const contentType = res.headers.get('content-type') || 'text/html';
-    const snap = extractStructuralSnapshot(bodyText, contentType);
+    const snap = extractStructuralSnapshot(bodyText, contentType, {
+      mode: src.mode || 'pricing',
+      anchors: src.anchors
+    });
 
     if (!snap.ok) {
       entry.inIncident = true;
@@ -524,17 +809,26 @@ async function runCli() {
   const dryRun = argv.includes('--dry-run');
   const resumeArg = getOpt('--resume', '');
   const resumeIds = resumeArg ? resumeArg.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const idsArg = getOpt('--ids', '');
+  const filterIds = idsArg ? new Set(idsArg.split(',').map((s) => s.trim()).filter(Boolean)) : null;
 
   let sources;
   if (manifestPath) {
-    sources = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    sources = JSON.parse(readFileSync(manifestPath, 'utf8')).map((s) => ({
+      ...s,
+      mode: s.mode || (POLICY_DOC_SOURCE_IDS.has(s.id) ? 'policy_doc' : 'pricing')
+    }));
   } else {
     const schema = assertValidPricingSchema(JSON.parse(readFileSync(schemaPath, 'utf8')));
-    // Default monitor targets the three primary main-table official sources (Astra R1 Section 5)
-    const primaryIds = ['DD_LIST', 'DD_LOG_BILLING', 'SZ_PRICING', 'OO_PRICING'];
-    sources = primaryIds
-      .filter((id) => schema.sources[id])
-      .map((id) => ({ id, vendor: schema.sources[id].vendor, url: schema.sources[id].url }));
+    sources = Object.entries(schema.sources).map(([id, src]) => ({
+      id,
+      vendor: src.vendor,
+      url: src.url,
+      mode: POLICY_DOC_SOURCE_IDS.has(id) ? 'policy_doc' : 'pricing'
+    }));
+  }
+  if (filterIds) {
+    sources = sources.filter((s) => filterIds.has(s.id));
   }
 
   if (dryRun) {

@@ -65,6 +65,33 @@ test('Schema validator accepts valid pricing-schemas.json and rejects tampering'
   assert.equal(validatePricingSchema(httpUrl).valid, false);
 });
 
+test('Regression [R3]: sources[].contentDigest enforces real sha256:<64-hex> and rejects hand-written labels', () => {
+  const shaRe = /^sha256:[0-9a-f]{64}$/;
+  const sourceEntries = Object.entries(schema.sources);
+  assert.equal(sourceEntries.length, 17);
+  for (const [id, src] of sourceEntries) {
+    assert.match(src.contentDigest, shaRe, `${id}.contentDigest must be a real sha256:<64-lowercase-hex> digest`);
+  }
+
+  for (const badDigest of [
+    'dd-list-2026-12-23-logs-30d',
+    'sha256:short',
+    'sha256:' + 'A'.repeat(64),
+    'md5:' + 'a'.repeat(32),
+    'a'.repeat(64),
+    ''
+  ]) {
+    const tampered = structuredClone(schema);
+    tampered.sources.DD_LIST.contentDigest = badDigest;
+    const res = validatePricingSchema(tampered);
+    assert.equal(res.valid, false, `Expected validator to reject contentDigest=${JSON.stringify(badDigest)}`);
+    assert.ok(
+      res.errors.some((e) => e.includes('$.sources.DD_LIST.contentDigest')),
+      `Expected contentDigest error for ${JSON.stringify(badDigest)}`
+    );
+  }
+});
+
 // ============================================================================
 // 2. Main Table Golden Benchmarks (Hand-Calculated Hardcoded Expected Values)
 // ============================================================================

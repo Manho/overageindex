@@ -7,6 +7,7 @@ const ALLOWED_UNITS = new Set(['GB', 'millionEvents']);
 const ALLOWED_STATUSES = new Set(['reproducible', 'conditional', 'partial_only', 'over_limit', 'invalid']);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NON_NEG_DEC_RE = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
+const SHA256_DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
 
 function assertPlainObject(val, path, errors) {
   if (val === null || typeof val !== 'object' || Array.isArray(val)) {
@@ -128,7 +129,9 @@ export function validatePricingSchema(doc) {
       assertNonEmptyString(src.vendor, `${p}.vendor`, errors);
       assertNonEmptyString(src.section, `${p}.section`, errors);
       assertNonEmptyString(src.verifiedBy, `${p}.verifiedBy`, errors);
-      assertNonEmptyString(src.contentDigest, `${p}.contentDigest`, errors);
+      if (typeof src.contentDigest !== 'string' || !SHA256_DIGEST_RE.test(src.contentDigest)) {
+        errors.push(`${p}.contentDigest: must match /^sha256:[0-9a-f]{64}$/ (got ${JSON.stringify(src.contentDigest)})`);
+      }
       assertNonEmptyString(src.diffNotes, `${p}.diffNotes`, errors);
       if (typeof src.url !== 'string') {
         errors.push(`${p}.url: must be a string`);
