@@ -1,6 +1,6 @@
-// Client-side interactive controller for OverageIndex.
-// Runs 100% in memory using the identical deterministic engine as scripts/recompute.mjs.
-// Zero network requests after initial asset load.
+// Client-side interactive controller for OverageIndex v2.0 (Direction B · Archival Print Broadsheet).
+// Runs 100% in memory using the identical deterministic Rat engine as scripts/recompute.mjs.
+// Zero network requests after initial asset load; zero inline style= mutations (strict style-src 'self' CSP).
 
 import { PRICING_SCHEMA } from './schema-data.mjs';
 import {
@@ -15,16 +15,17 @@ import {
 } from './drills.mjs';
 import { serializeFragment, parseFragment } from './fragment.mjs';
 import { buildMarkdownReconciliation } from './markdown.mjs';
+import { WORKLOAD_SCENARIOS, STATUS_LABELS } from './scenarios.mjs';
 
 const DEFAULT_STATE = {
-  ingestedGB: '300',
-  indexedM: '300',
-  committedM: '300',
-  queryGB: '3000',
-  incidentQueryGB: '3000',
-  spikeWindowHours: '0',
-  spikeFactor: '1',
-  spikeMode: 'baseline',
+  ingestedGB: WORKLOAD_SCENARIOS[0].ingestedGB,
+  indexedM: WORKLOAD_SCENARIOS[0].indexedM,
+  committedM: WORKLOAD_SCENARIOS[0].committedM,
+  queryGB: WORKLOAD_SCENARIOS[0].queryGB,
+  incidentQueryGB: WORKLOAD_SCENARIOS[0].incidentQueryGB,
+  spikeWindowHours: WORKLOAD_SCENARIOS[0].spikeWindowHours,
+  spikeFactor: WORKLOAD_SCENARIOS[0].spikeFactor,
+  spikeMode: WORKLOAD_SCENARIOS[0].spikeMode,
   // Drills & regional
   nrEdition: 'standard',
   nrFull: '5',
@@ -32,12 +33,12 @@ const DEFAULT_STATE = {
   gfSeries: '8000',
   gfInterval: '60',
   bsGb: '303',
-  // Crossover & recommit drawers
-  crossQ: '3000',
-  recommitM: '30'
+  // Crossover drawer highlight
+  crossQ: '4500'
 };
 
 let state = { ...DEFAULT_STATE };
+let lastKnownQueryGB = '3000';
 let lastValidSim = simulateHotLogs(PRICING_SCHEMA, state);
 let isStale = false;
 
@@ -53,48 +54,24 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function isBlank(v) {
+  return v === null || v === undefined || String(v).trim() === '';
+}
+
+function statusLabel(code) {
+  return STATUS_LABELS[code] || code;
+}
+
 function showGlobalError(msg) {
   const banner = $('global-error-banner');
   if (!banner) return;
   if (!msg) {
-    banner.classList.add('banner-hidden');
+    banner.classList.add('is-hidden');
     banner.textContent = '';
     return;
   }
-  banner.classList.remove('banner-hidden');
-  banner.innerHTML = `<strong>Validation / Replay Error:</strong> ${escapeHtml(msg)}`;
-}
-
-function syncInputsFromState() {
-  if ($('inp-gb')) $('inp-gb').value = state.ingestedGB ?? '';
-  if ($('inp-events')) $('inp-events').value = state.indexedM ?? '';
-  if ($('inp-commit')) $('inp-commit').value = state.committedM ?? '';
-  if ($('inp-query')) $('inp-query').value = state.queryGB === null ? '' : (state.queryGB ?? '');
-  if ($('inp-inc-query')) $('inp-inc-query').value = state.incidentQueryGB === null ? '' : (state.incidentQueryGB ?? '');
-  if ($('inp-window-h')) $('inp-window-h').value = state.spikeWindowHours ?? '0';
-  if ($('inp-factor')) $('inp-factor').value = state.spikeFactor ?? '1';
-  if ($('inp-mode')) $('inp-mode').value = state.spikeMode ?? 'baseline';
-
-  if ($('inp-nr-edition')) $('inp-nr-edition').value = state.nrEdition;
-  if ($('inp-nr-full')) $('inp-nr-full').value = state.nrFull;
-  if ($('inp-nr-core')) $('inp-nr-core').value = state.nrCore;
-  if ($('inp-gf-series')) $('inp-gf-series').value = state.gfSeries;
-  if ($('inp-gf-interval')) $('inp-gf-interval').value = state.gfInterval;
-  if ($('inp-bs-gb')) $('inp-bs-gb').value = state.bsGb;
-
-  // Active state on preset spike buttons
-  const presets = [
-    ['btn-preset-base', state.spikeMode === 'baseline'],
-    ['btn-preset-24-sync', state.spikeMode === 'sync' && String(state.spikeWindowHours) === '24' && String(state.spikeFactor) === '5'],
-    ['btn-preset-24-payload', state.spikeMode === 'payload' && String(state.spikeWindowHours) === '24' && String(state.spikeFactor) === '5'],
-    ['btn-preset-72-sync', state.spikeMode === 'sync' && String(state.spikeWindowHours) === '72' && String(state.spikeFactor) === '5']
-  ];
-  for (const [id, active] of presets) {
-    const el = $(id);
-    if (!el) continue;
-    el.classList.toggle('btn-active', active);
-    el.setAttribute('aria-pressed', active ? 'true' : 'false');
-  }
+  banner.classList.remove('is-hidden');
+  banner.innerHTML = `<strong>Validation / Replay Error:</strong> ${escapeHtml(msg)}<span class="stale-stamp">Stale · Last Valid Retained</span>`;
 }
 
 function renderSourceLinks(refIds) {
@@ -107,66 +84,212 @@ function renderSourceLinks(refIds) {
     .join('');
 }
 
+function syncInputsFromState() {
+  if ($('inp-gb')) $('inp-gb').value = state.ingestedGB ?? '';
+  if ($('inp-events')) $('inp-events').value = state.indexedM ?? '';
+  if ($('inp-commit')) $('inp-commit').value = state.committedM ?? '';
+
+  const qUnknown = isBlank(state.queryGB);
+  if ($('inp-query')) {
+    $('inp-query').value = qUnknown ? '' : String(state.queryGB);
+    $('inp-query').classList.toggle('is-unknown', qUnknown);
+  }
+  if ($('btn-q-unknown')) {
+    $('btn-q-unknown').setAttribute('aria-pressed', qUnknown ? 'true' : 'false');
+  }
+
+  const iqUnknown = isBlank(state.incidentQueryGB);
+  if ($('inp-inc-query')) {
+    $('inp-inc-query').value = iqUnknown ? '' : String(state.incidentQueryGB);
+    $('inp-inc-query').classList.toggle('is-unknown', iqUnknown);
+  }
+
+  if ($('inp-window-h')) $('inp-window-h').value = state.spikeWindowHours ?? '24';
+  if ($('inp-factor')) $('inp-factor').value = state.spikeFactor ?? '5';
+  if ($('inp-mode')) $('inp-mode').value = state.spikeMode ?? 'sync';
+
+  if ($('inp-nr-edition')) $('inp-nr-edition').value = state.nrEdition;
+  if ($('inp-nr-full')) $('inp-nr-full').value = String(state.nrFull);
+  if ($('inp-nr-core')) $('inp-nr-core').value = String(state.nrCore);
+  if ($('inp-gf-series')) $('inp-gf-series').value = String(state.gfSeries);
+  if ($('inp-gf-interval')) $('inp-gf-interval').value = String(state.gfInterval);
+  if ($('inp-bs-gb')) $('inp-bs-gb').value = String(state.bsGb);
+
+  updateTabulatorStates();
+}
+
+function updateTabulatorStates() {
+  const win = String(state.spikeWindowHours).trim();
+  const fac = String(state.spikeFactor).trim();
+  const mode = state.spikeMode;
+
+  const setPressed = (id, active) => {
+    const el = $(id);
+    if (el) el.setAttribute('aria-pressed', active ? 'true' : 'false');
+  };
+
+  setPressed('btn-preset-24-sync', mode === 'sync' && Number(win) === 24 && Number(fac) === 5);
+  setPressed('btn-preset-24-payload', mode === 'payload' && Number(win) === 24 && Number(fac) === 5);
+  setPressed('btn-preset-72-sync', mode === 'sync' && Number(win) === 72 && Number(fac) === 5);
+  setPressed('btn-preset-base', mode === 'baseline');
+
+  setPressed('pod-sync', mode === 'sync');
+  setPressed('pod-payload', mode === 'payload');
+}
+
+function renderVerdictBox(sim) {
+  // Always compare Sync vs Payload for the current baseline and active/preview spike window
+  const cmpWin = sim.inputs.spikeMode === 'baseline' ? '24' : sim.inputs.spikeWindowHours.toFixed(4);
+  const cmpFactor = sim.inputs.spikeMode === 'baseline' ? '5' : sim.inputs.spikeFactor.toFixed(4);
+
+  const syncCmp = simulateHotLogs(PRICING_SCHEMA, {
+    ingestedGB: state.ingestedGB,
+    indexedM: state.indexedM,
+    committedM: state.committedM,
+    queryGB: state.queryGB,
+    incidentQueryGB: state.incidentQueryGB,
+    spikeWindowHours: cmpWin,
+    spikeFactor: cmpFactor,
+    spikeMode: 'sync'
+  });
+
+  const payCmp = simulateHotLogs(PRICING_SCHEMA, {
+    ingestedGB: state.ingestedGB,
+    indexedM: state.indexedM,
+    committedM: state.committedM,
+    queryGB: state.queryGB,
+    incidentQueryGB: state.incidentQueryGB,
+    spikeWindowHours: cmpWin,
+    spikeFactor: cmpFactor,
+    spikeMode: 'payload'
+  });
+
+  if (!syncCmp.ok || !payCmp.ok) return;
+
+  const ddSync = syncCmp.rows.find((r) => r.vendor === 'Datadog');
+  const ddPay = payCmp.rows.find((r) => r.vendor === 'Datadog');
+  if (!ddSync || !ddPay || ddSync.delta === null || ddPay.delta === null) return;
+
+  const syncDeltaNum = Number(ddSync.delta.toFixed(2));
+  const syncOvgNum = ddSync.indexOverageDelta ? Number(ddSync.indexOverageDelta.toFixed(2)) : 0;
+  const syncIngNum = Math.max(0, syncDeltaNum - syncOvgNum);
+  const payDeltaNum = Number(ddPay.delta.toFixed(2));
+
+  const ratioStr =
+    !ddPay.delta.isZero()
+      ? `${ddSync.delta.div(ddPay.delta).toFixed(1)}×`
+      : '1.0×';
+
+  if ($('vbox-kicker-text')) {
+    $('vbox-kicker-text').textContent = `Same +${syncCmp.expanded.delta.extraGB.formatNumber(0)} GB Spike · Datadog Delta`;
+  }
+  if ($('vbox-ratio')) $('vbox-ratio').textContent = ratioStr;
+  if ($('pod-sync-delta')) $('pod-sync-delta').textContent = ddSync.delta.formatUSD({ signed: true });
+  if ($('pod-sync-note')) {
+    $('pod-sync-note').textContent = `+${ddSync.indexOverageDelta.formatUSD()} overage`;
+  }
+  if ($('pod-payload-delta')) $('pod-payload-delta').textContent = ddPay.delta.formatUSD({ signed: true });
+  if ($('vbox-lbl-sync')) $('vbox-lbl-sync').textContent = ddSync.delta.formatUSD({ signed: true });
+  if ($('vbox-lbl-pay')) $('vbox-lbl-pay').textContent = ddPay.delta.formatUSD({ signed: true });
+
+  // Update SVG bar widths purely via XML attributes (zero inline style=)
+  const maxBar = Math.max(syncDeltaNum, payDeltaNum, 1);
+  const sIngW = syncIngNum > 0 ? Math.max(5, Math.round((syncIngNum / maxBar) * 248)) : 0;
+  const sOvgW = syncOvgNum > 0 ? Math.min(248 - sIngW, Math.round((syncOvgNum / maxBar) * 248)) : 0;
+  const pIngW = payDeltaNum > 0 ? Math.max(5, Math.round((payDeltaNum / maxBar) * 248)) : 0;
+
+  $('vbox-bar-sync-ing')?.setAttribute('width', String(sIngW));
+  $('vbox-bar-sync-ovg')?.setAttribute('x', String(sIngW));
+  $('vbox-bar-sync-ovg')?.setAttribute('width', String(sOvgW));
+  $('vbox-bar-pay-ing')?.setAttribute('width', String(pIngW));
+}
+
 function renderMainLedger(sim) {
   const tbody = $('main-ledger-body');
-  const deltaStrip = $('delta-strip');
-  const avgHint = $('avg-bytes-hint');
-  if (!tbody || !deltaStrip) return;
+  if (!tbody) return;
 
-  if (avgHint && sim.derived.avgBytesBaseline) {
-    avgHint.textContent = `Derived avg: ${sim.derived.avgBytesBaseline.formatNumber(0)} B/event (baseline)${
-      sim.inputs.spikeMode !== 'baseline' && sim.derived.avgBytesIncident
-        ? ` -> ${sim.derived.avgBytesIncident.formatNumber(0)} B/event (incident)`
-        : ''
-    }`;
-  } else if (avgHint) {
-    avgHint.textContent = 'Derived avg: N/A (0 indexed events)';
-  }
+  renderVerdictBox(sim);
 
   const exp = sim.expanded;
-  const ddRow = sim.rows.find((r) => r.vendor === 'Datadog');
-  const isSpike = sim.inputs.spikeMode !== 'baseline' && !exp.delta.extraGB.isZero();
-  deltaStrip.classList.toggle('is-spike', isSpike);
-
-  const staleTag = isStale ? '<span class="stale-badge">STALE — RETAINING LAST VALID RESULT</span>' : '';
-
-  if (!isSpike) {
-    deltaStrip.innerHTML = `<p class="delta-headline"><strong>Baseline 30-Day Ledger</strong> — ${escapeHtml(exp.baseline.ingestedGB.formatNumber(2))} GB ingested, ${escapeHtml(exp.baseline.indexedM.formatNumber(2))}M indexed, Datadog commitment locked at ${escapeHtml(exp.baseline.committedM.formatNumber(2))}M.${staleTag}</p><span class="sheet-meta">Fixed alphabetical order · Never sorted by price</span>`;
-  } else {
-    const modeDesc =
-      sim.inputs.spikeMode === 'sync'
-        ? `${sim.inputs.spikeWindowHours.formatNumber(0)}h ${sim.inputs.spikeFactor.formatNumber(2)}x spike (events scale synchronously)`
-        : `${sim.inputs.spikeWindowHours.formatNumber(0)}h ${sim.inputs.spikeFactor.formatNumber(2)}x spike (larger payload bytes only, event count fixed)`;
-    const ddDeltaStr = ddRow && ddRow.delta ? ddRow.delta.formatUSD({ signed: true }) : 'N/A';
-    const ovgStr =
-      ddRow && ddRow.indexOverageDelta && !ddRow.indexOverageDelta.isZero()
-        ? ` (including <span class="delta-figure">${escapeHtml(ddRow.indexOverageDelta.formatUSD({ signed: true }))}</span> on-demand index overage at $3.75/M)`
-        : ' (zero index overage — event count remained within locked commitment)';
-    deltaStrip.innerHTML = `<p class="delta-headline"><strong>${escapeHtml(modeDesc)}</strong>: +${escapeHtml(exp.delta.extraGB.formatNumber(2))} GB / +${escapeHtml(exp.delta.extraIndexedM.formatNumber(2))}M events &rarr; Datadog delta <span class="delta-figure">${escapeHtml(ddDeltaStr)}</span>${ovgStr}.${staleTag}</p><span class="sheet-meta">Commitment locked at ${escapeHtml(exp.incident.committedM.formatNumber(2))}M</span>`;
-  }
+  const maxRowDelta = Math.max(
+    ...sim.rows.map((r) => (r.delta !== null ? Math.abs(Number(r.delta.toFixed(2))) : 0)),
+    1
+  );
 
   tbody.innerHTML = sim.rows
     .map((row) => {
+      const vendorKey = row.vendor === 'Datadog' ? 'dd' : row.vendor === 'OpenObserve' ? 'oo' : 'sz';
+
+      const baseSub =
+        row.vendor === 'Datadog'
+          ? `${exp.baseline.ingestedGB.formatNumber(0)} GB / ${exp.baseline.indexedM.formatNumber(0)}M`
+          : row.vendor === 'OpenObserve'
+            ? exp.baseline.queryGB === null
+              ? `Ingest ${row.baseline.lines[0].amount.formatUSD()}`
+              : `Q = ${exp.baseline.queryGB.formatNumber(0)} GB`
+            : row.baseline.floorApplied
+              ? '$49 floor active'
+              : `${exp.baseline.ingestedGB.formatNumber(0)} GB × $0.40`;
+
+      const incSub =
+        row.vendor === 'Datadog'
+          ? `${exp.incident.ingestedGB.formatNumber(0)} GB / ${exp.incident.indexedM.formatNumber(0)}M`
+          : row.vendor === 'OpenObserve'
+            ? exp.incident.queryGB === null
+              ? `Ingest ${row.incident.lines[0].amount.formatUSD()}`
+              : `Q = ${exp.incident.queryGB.formatNumber(0)} GB`
+            : row.incident.floorApplied
+              ? '$49 floor active'
+              : `${exp.incident.ingestedGB.formatNumber(0)} GB × $0.40`;
+
       const baseCell =
         row.baseline.total !== null
-          ? `<span class="amount-main">${escapeHtml(row.baseline.total.formatUSD())}</span>`
-          : `<span class="amount-main">Refused</span><span class="amount-sub">Ingest only: ${escapeHtml(row.baseline.lines[0].amount.formatUSD())}</span>`;
+          ? `<div class="amt-ink">${escapeHtml(row.baseline.total.formatUSD())}</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`
+          : `<div class="amt-refused">Total refused</div><div class="amt-sub">${escapeHtml(baseSub)}</div>`;
 
       const incCell =
         row.incident.total !== null
-          ? `<span class="amount-main">${escapeHtml(row.incident.total.formatUSD())}</span>`
-          : `<span class="amount-main">Refused</span><span class="amount-sub">Ingest only: ${escapeHtml(row.incident.lines[0].amount.formatUSD())}</span>`;
+          ? `<div class="amt-ink" id="val-${vendorKey}-inc">${escapeHtml(row.incident.total.formatUSD())}</div><div class="amt-sub">${escapeHtml(incSub)}</div>`
+          : `<div class="amt-refused" id="val-${vendorKey}-inc">Total refused</div><div class="amt-sub">${escapeHtml(incSub)}</div>`;
 
-      let deltaCell = '<span class="delta-zero">Refused</span>';
-      if (row.delta !== null) {
-        const isPos = !row.delta.isZero();
-        const overageNote =
-          row.indexOverageDelta && !row.indexOverageDelta.isZero()
-            ? `<span class="amount-sub">Index overage: ${escapeHtml(row.indexOverageDelta.formatUSD({ signed: true }))}</span>`
-            : '';
-        deltaCell = `<span class="${isPos ? 'delta-pos' : 'delta-zero'}">${escapeHtml(row.delta.formatUSD({ signed: true }))}</span>${overageNote}`;
+      let deltaHtml;
+      if (row.delta === null) {
+        const ingDelta = row.incident.lines[0].amount.sub(row.baseline.lines[0].amount);
+        deltaHtml = `<div class="delta-stack">
+          <div class="delta-line"><span class="amt-refused" id="val-${vendorKey}-delta">Refused (Q unknown)</span></div>
+          <div class="delta-caption">ingest delta ${escapeHtml(ingDelta.formatUSD({ signed: true }))} only</div>
+        </div>`;
       } else {
-        deltaCell = `<span class="delta-zero">Refused</span><span class="amount-sub">Query GB unknown</span>`;
+        const deltaVal = Number(row.delta.toFixed(2));
+        const ovgVal = row.indexOverageDelta ? Number(row.indexOverageDelta.toFixed(2)) : 0;
+        const isPenalty = ovgVal > 0.001;
+        const barTotal = Math.round((Math.abs(deltaVal) / maxRowDelta) * 180);
+        const ingDeltaVal = Math.max(0, deltaVal - ovgVal);
+        const barIng =
+          deltaVal > 0 ? Math.max(ingDeltaVal > 0 ? 4 : 0, Math.round((ingDeltaVal / maxRowDelta) * 180)) : 0;
+        const barOvg = isPenalty ? Math.max(0, barTotal - barIng) : 0;
+
+        const caption = isPenalty
+          ? `+${row.indexOverageDelta.formatUSD()} on-demand index overage`
+          : row.vendor === 'Datadog' && deltaVal > 0
+            ? 'ingest only · $0.00 index overage'
+            : deltaVal > 0
+              ? 'linear ingest only · no overage tier'
+              : row.vendor === 'SigNoz' && row.incident.floorApplied
+                ? 'absorbed inside $49 floor'
+                : 'no spike applied';
+
+        deltaHtml = `<div class="delta-stack">
+          <div class="delta-line">
+            <span class="delta-num${isPenalty ? ' is-vermilion' : ''}" id="val-${vendorKey}-delta">${escapeHtml(row.delta.formatUSD({ signed: true }))}</span>
+            <svg class="delta-svg" viewBox="0 0 180 12" aria-hidden="true">
+              <rect x="0" y="2" width="180" height="8" fill="#EFECE4"></rect>
+              <rect x="0" y="2" width="${isPenalty ? barIng : barTotal}" height="8" fill="#1C1917"></rect>
+              ${barOvg > 0 ? `<rect x="${barIng}" y="2" width="${barOvg}" height="8" fill="url(#hatch-vermilion)" stroke="#B92B1E" stroke-width="0.75"></rect>` : ''}
+            </svg>
+          </div>
+          <div class="delta-caption${isPenalty ? ' is-red' : ''}">${escapeHtml(caption)}</div>
+        </div>`;
       }
 
       const lineBreakdowns = row.incident.lines
@@ -179,25 +302,62 @@ function renderMainLedger(sim) {
       const allRefs = [...new Set([...row.incident.refs, ...row.incident.lines.flatMap((l) => l.refs)])];
 
       return `<tr data-vendor="${escapeHtml(row.vendor)}">
-        <td class="cell-vendor">
-          <div class="vendor-name">${escapeHtml(row.displayName)}</div>
-          <div class="vendor-basis">${escapeHtml(row.contractBasis)}</div>
-          <details class="formula-details">
-            <summary>Formula &amp; verified sources</summary>
-            <div class="formula-box">
+        <td class="col-vendor">
+          <div class="v-name">${escapeHtml(row.displayName)}</div>
+          <div class="v-sub">
+            <span class="v-basis-text">${escapeHtml(row.contractBasis)}</span>
+            <span class="status-mark" data-status="${escapeHtml(row.status)}">${escapeHtml(statusLabel(row.status))}</span>
+          </div>
+          <details class="formula-toggle">
+            <summary>▸ Formula &amp; verified sources</summary>
+            <div class="formula-note">
               ${lineBreakdowns}
               <div>Total: ${escapeHtml(row.incident.totalFormulaText)}</div>
               <ul>${renderSourceLinks(allRefs)}</ul>
             </div>
           </details>
         </td>
-        <td class="num" data-label="Baseline (30d)"><div>${baseCell}</div></td>
-        <td class="num" data-label="Incident Month (30d)"><div>${incCell}</div></td>
-        <td class="num" data-label="Incident Delta"><div>${deltaCell}</div></td>
-        <td data-label="Status"><span class="status-code status-${escapeHtml(row.status)}">${escapeHtml(row.status)}</span></td>
+        <td class="col-base num">${baseCell}</td>
+        <td class="col-inc num">${incCell}</td>
+        <td class="col-delta">${deltaHtml}</td>
       </tr>`;
     })
     .join('');
+
+  if ($('ledger-scope-readout')) {
+    const staleTag = isStale ? ' · STALE' : '';
+    $('ledger-scope-readout').textContent = `${exp.incident.ingestedGB.formatNumber(0)} GB · ${exp.incident.indexedM.formatNumber(0)}M evts · rev ${PRICING_SCHEMA.revision}${staleTag}`;
+  }
+
+  if ($('avg-bytes-hint')) {
+    const avgTxt = sim.derived.avgBytesBaseline
+      ? `Derived avg: ${sim.derived.avgBytesBaseline.formatNumber(0)} B/event${
+          sim.inputs.spikeMode !== 'baseline' && sim.derived.avgBytesIncident
+            ? ` → ${sim.derived.avgBytesIncident.formatNumber(0)} B/event`
+            : ''
+        }`
+      : 'Derived avg: N/A (0 indexed events)';
+    $('avg-bytes-hint').textContent = `${avgTxt} · In-memory only · 0 outbound requests`;
+  }
+
+  const customSum = $('custom-spike-summary');
+  if (customSum && customSum.firstElementChild) {
+    const modeLabel =
+      sim.inputs.spikeMode === 'sync'
+        ? 'Events Sync'
+        : sim.inputs.spikeMode === 'payload'
+          ? 'Payload Only'
+          : 'Baseline';
+    const qText =
+      exp.incident.queryGB === null ? 'Unknown' : `${exp.incident.queryGB.formatNumber(0)} GB`;
+    const activeDesc =
+      sim.inputs.spikeMode === 'baseline'
+        ? '0h (Baseline)'
+        : `${sim.inputs.spikeWindowHours.formatNumber(0)}h × ${sim.inputs.spikeFactor.formatNumber(2)}× (${modeLabel})`;
+    customSum.firstElementChild.textContent = `▸ Custom spike window & incident query scan · Active: ${activeDesc} · Incident Q = ${qText}`;
+  }
+
+  updateTabulatorStates();
 }
 
 function renderCrossoverDrawer() {
@@ -211,73 +371,120 @@ function renderCrossoverDrawer() {
 
   const rowsHtml = cross.points
     .map((p) => {
-      const isSelected = String(state.crossQ) === p.queryGB.toFixed(0);
-      const diffClass = !p.diffVsDatadog.isZero() && !p.diffVsDatadog.isNegative() ? 'delta-pos' : 'mono';
-      return `<tr${isSelected ? ' class="row-selected"' : ''}>
-        <td class="num">${escapeHtml(p.queryGB.formatNumber(0))} GB</td>
-        <td class="num">${escapeHtml(p.openObserve.total.formatUSD())}</td>
-        <td class="num">${escapeHtml(p.datadogOnDemand.total.formatUSD())}</td>
-        <td class="num"><span class="${diffClass}">${escapeHtml(p.diffVsDatadog.formatUSD({ signed: true }))}</span></td>
-        <td class="num">${escapeHtml(p.signozStandalone.total.formatUSD())}</td>
+      const qStr = p.queryGB.toFixed(0);
+      const isSelected = String(state.crossQ) === qStr;
+      const isHigher = !p.diffVsDatadog.isZero() && !p.diffVsDatadog.isNegative();
+      return `<tr${isSelected ? ' class="is-cross"' : ''}>
+        <td class="mono">${escapeHtml(p.queryGB.formatNumber(0))} GB</td>
+        <td class="num mono">${escapeHtml(p.openObserve.total.formatUSD())}</td>
+        <td class="num mono">${escapeHtml(p.datadogOnDemand.total.formatUSD())}</td>
+        <td class="num mono${isHigher ? ' delta-caption is-red' : ''}">${escapeHtml(p.diffVsDatadog.formatUSD({ signed: true }))}</td>
+        <td class="num mono">${escapeHtml(p.signozStandalone.total.formatUSD())}</td>
       </tr>`;
     })
     .join('');
 
-  out.innerHTML = `<table class="kv-table">
+  out.innerHTML = `<table class="ref-table">
     <thead>
       <tr>
-        <th class="num">Query Scan (Q)</th>
-        <th class="num">OpenObserve On-Demand</th>
-        <th class="num">Datadog On-Demand (C=0)</th>
-        <th class="num">OpenObserve − Datadog</th>
-        <th class="num">SigNoz Teams (ref)</th>
+        <th>Query Scan (Q)</th>
+        <th class="num">OpenObserve</th>
+        <th class="num">Datadog (C=0)</th>
+        <th class="num">OO vs DD</th>
+        <th class="num">SigNoz Ref</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
-  </table>
-  <p class="muted-note">Sample: G = 300 GB, I = 60M events, C = 0 (pure on-demand). Every +1,500 GB queried shifts OpenObserve by +$15.00. Only the Datadog and OpenObserve subtotals cross at Q = 4,500 GB ($255.00); SigNoz remains $120.00.</p>`;
+  </table>`;
+
+  for (const qVal of ['3000', '4500', '6000']) {
+    const btn = $(`btn-cross-${qVal}`);
+    if (btn) {
+      const isActive =
+        String(state.ingestedGB).trim() === '300' &&
+        String(state.indexedM).trim() === '60' &&
+        String(state.committedM).trim() === '0' &&
+        String(state.queryGB).trim() === qVal;
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+  }
 }
 
 function renderRecommitDrawer() {
   const out = $('recommit-output');
+  const sum = $('recommit-summary');
   if (!out) return;
+
+  const currentGB = isBlank(state.ingestedGB) ? '300' : state.ingestedGB;
+  const currentCommit = isBlank(state.committedM) ? '300' : state.committedM;
+  let refFlip;
+  try {
+    refFlip = computeNextMonthRecommit(PRICING_SCHEMA, {
+      ingestedGB: currentGB,
+      indexedM: '30',
+      lockedCommittedM: currentCommit
+    });
+  } catch {
+    refFlip = computeNextMonthRecommit(PRICING_SCHEMA, {
+      ingestedGB: '300',
+      indexedM: '30',
+      lockedCommittedM: '300'
+    });
+  }
+
+  if (sum && sum.firstElementChild) {
+    const bytesTxt = refFlip.flipAvgBytes ? `${refFlip.flipAvgBytes.formatNumber(0)} B/evt` : 'N/A';
+    sum.firstElementChild.textContent = `▸ Next-Month Re-Commitment Flip Point (does not alter locked contract C) · Parity at ${refFlip.flipEventsM.formatNumber(2)}M events (${bytesTxt})`;
+  }
+
   const pts = ['29', '30', '31'].map((m) =>
     computeNextMonthRecommit(PRICING_SCHEMA, {
       ingestedGB: '300',
       indexedM: m,
-      lockedCommittedM: state.committedM || '300'
+      lockedCommittedM: currentCommit
     })
   );
 
   const rowsHtml = pts
     .map((r) => {
-      const avgB = r.ingestedGB.mul(r.indexedM.isZero() ? 1 : 1000).div(r.indexedM);
+      const avgB = r.ingestedGB.mul(1000).div(r.indexedM);
       return `<tr>
-        <td class="num">${escapeHtml(r.indexedM.formatNumber(0))}M (${escapeHtml(avgB.formatNumber(0))} B/evt)</td>
-        <td class="num">${escapeHtml(r.datadogRecommit.total.formatUSD())}</td>
-        <td class="num">${escapeHtml(r.signozStandalone.total.formatUSD())}</td>
-        <td class="num">${escapeHtml(r.datadogLocked.total.formatUSD())}</td>
+        <td class="num mono">${escapeHtml(r.indexedM.formatNumber(0))}M (${escapeHtml(avgB.formatNumber(0))} B/evt)</td>
+        <td class="num mono">${escapeHtml(r.datadogRecommit.total.formatUSD())}</td>
+        <td class="num mono">${escapeHtml(r.signozStandalone.total.formatUSD())}</td>
+        <td class="num mono">${escapeHtml(r.datadogLocked.total.formatUSD())}</td>
       </tr>`;
     })
     .join('');
 
-  out.innerHTML = `<table class="kv-table">
+  out.innerHTML = `<table class="ref-table">
     <thead>
       <tr>
         <th class="num">Indexed Events (G=300 GB)</th>
         <th class="num">Datadog Next-Month Re-Commit (C=I)</th>
         <th class="num">SigNoz Standalone</th>
-        <th class="num">Datadog w/ Locked C=${escapeHtml(state.committedM || '300')}M</th>
+        <th class="num">Datadog w/ Locked C=${escapeHtml(currentCommit)}M</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-  <p class="muted-note">Flip point at G = 300 GB occurs at 30M events (10,000 B/event) where both equal $120.00 — only when re-contracting next month. Under a locked 300M commitment, Datadog stays at $930.00 and the flip point does not exist. SigNoz existing-account incremental note: max($49, prior + added) − max($49, prior), e.g. $40 prior + $20 added logs = +$11.00 incremental spend.</p>`;
+  <p class="readout-note">Flip point at G = 300 GB occurs at 30M events (10,000 B/event, $120.00) only when re-contracting next month. Under a locked ${escapeHtml(currentCommit)}M commitment, Datadog stays locked across spikes. SigNoz existing-account incremental note: max($49, prior + added) − max($49, prior), e.g. $40 prior + $20 added logs = +$11.00.</p>`;
 }
 
 function renderNewRelicDrill() {
   const out = $('nr-output');
+  const statusEl = $('nr-status-label');
   if (!out) return;
+
+  const fullNum = Number(state.nrFull);
+  const coreNum = Number(state.nrCore);
+
+  // Strictly mutually exclusive tabulator active states (fixes v1.0 mismatch!)
+  $('btn-nr-5')?.setAttribute('aria-pressed', String(state.nrEdition === 'standard' && fullNum === 5 && coreNum === 0));
+  $('btn-nr-6-std')?.setAttribute('aria-pressed', String(state.nrEdition === 'standard' && fullNum === 6 && coreNum === 0));
+  $('btn-nr-5-core')?.setAttribute('aria-pressed', String(state.nrEdition === 'standard' && fullNum === 5 && coreNum === 1));
+  $('btn-nr-6-pro')?.setAttribute('aria-pressed', String(state.nrEdition === 'pro' && fullNum === 6 && coreNum === 0));
+
   const res = evaluateNewRelicSeats(PRICING_SCHEMA, {
     edition: state.nrEdition,
     fullUsers: state.nrFull,
@@ -285,93 +492,131 @@ function renderNewRelicDrill() {
   });
 
   if (!res.ok) {
-    out.innerHTML = `<div class="drill-callout is-over-limit"><span class="status-code status-invalid">invalid</span> ${escapeHtml(res.errors.join('; '))}</div>`;
+    if (statusEl) {
+      statusEl.setAttribute('data-status', 'invalid');
+      statusEl.textContent = statusLabel('invalid');
+    }
+    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">INVALID INPUT</span></div><div class="readout-note">${escapeHtml(res.errors.join('; '))}</div>`;
     return;
   }
 
+  if (statusEl) {
+    statusEl.setAttribute('data-status', res.status);
+    statusEl.textContent = statusLabel(res.status);
+  }
+
+  const base5Std = evaluateNewRelicSeats(PRICING_SCHEMA, { edition: 'standard', fullUsers: 5, coreUsers: 0 }).total;
+
   if (res.status === 'over_limit') {
-    out.innerHTML = `<div class="drill-callout is-over-limit">
-      <div><span class="status-code status-over_limit">over_limit</span> <strong>Standard Edition Not Applicable (${res.fullUsers} Full Users)</strong></div>
-      <p class="my-8">${escapeHtml(res.message)}</p>
-      <div class="btn-bar">
-        <button type="button" class="btn btn-primary btn-small" id="btn-nr-switch-pro">Switch Edition to Pro (${res.fullUsers} Full Users)</button>
-        <button type="button" class="btn btn-small" id="btn-nr-try-core">Compare: 5 Full + 1 Core ($455.00)</button>
-      </div>
-    </div>`;
-    const sw = $('btn-nr-switch-pro');
-    if (sw) {
-      sw.addEventListener('click', () => {
-        state.nrEdition = 'pro';
-        syncInputsFromState();
-        renderNewRelicDrill();
-      });
-    }
-    const tc = $('btn-nr-try-core');
-    if (tc) {
-      tc.addEventListener('click', () => {
-        state.nrEdition = 'standard';
-        state.nrFull = '5';
-        state.nrCore = '1';
-        syncInputsFromState();
-        renderNewRelicDrill();
-      });
-    }
+    out.innerHTML = `<div class="readout-top">
+      <span class="stamp-refused" id="nr-output-main">OVER LIMIT · STANDARD CAP REFUSED</span>
+      <button type="button" class="ink-link" id="btn-nr-switch-pro">Switch manually to Pro (${res.fullUsers} Full) &rarr;</button>
+    </div>
+    <div class="readout-note">${escapeHtml(res.message)} Alternative: <button type="button" class="ink-link" id="btn-nr-try-core">Compare 5 Full + 1 Core (${escapeHtml(res.comparison5Full1Core.formatUSD())})</button>.</div>`;
+
+    $('btn-nr-switch-pro')?.addEventListener('click', () => {
+      state.nrEdition = 'pro';
+      syncInputsFromState();
+      renderNewRelicDrill();
+    });
+    $('btn-nr-try-core')?.addEventListener('click', () => {
+      state.nrEdition = 'standard';
+      state.nrFull = '5';
+      state.nrCore = '1';
+      syncInputsFromState();
+      renderNewRelicDrill();
+    });
     return;
   }
 
   if (res.edition === 'standard') {
-    out.innerHTML = `<div class="drill-callout">
-      <div class="drill-summary-row">
-        <span>Standard Edition (${res.fullUsers} Full, ${res.coreUsers} Core)</span>
-        <span class="amount-main">${escapeHtml(res.total.formatUSD())}</span>
-      </div>
-      <div class="muted-note mono">${escapeHtml(res.formulaText)} · Status: <span class="status-code status-reproducible">reproducible</span></div>
-      <div class="muted-note">Reference (different permissions): 5 Standard Full + 1 Core = <strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>. Monthly UTC peak privilege rule applies (mid-month downgrades do not refund).</div>
-    </div>`;
+    out.innerHTML = `<div class="readout-top">
+      <span class="readout-big" id="nr-output-main">${escapeHtml(res.total.formatUSD())} / mo</span>
+      <span class="status-mark">Standard · ${res.fullUsers} Full, ${res.coreUsers} Core</span>
+    </div>
+    <div class="readout-note">${escapeHtml(res.formulaText)}. Reference (reduced permissions): 5 Standard Full + 1 Core = <strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>. Seats only; excludes data ingest fees.</div>`;
     return;
   }
 
+  // Pro Edition: primary monthly totals in deep ink (#1C1917); ONLY Delta vs 5 Std in vermilion (#B92B1E)!
   const p = res.proOptions;
-  out.innerHTML = `<div class="drill-callout">
-    <div class="mb-6"><strong>Pro Edition (${res.fullUsers} Full, ${res.coreUsers} Core)</strong> — <span class="status-code status-reproducible">reproducible</span></div>
-    <table class="kv-table">
-      <thead><tr><th>Billing Cadence</th><th class="num">Rate / Full Seat</th><th class="num">Monthly Seats Total</th></tr></thead>
-      <tbody>
-        <tr><td>${escapeHtml(p.annualMonthlyEquiv.label)}</td><td class="num">${escapeHtml(p.annualMonthlyEquiv.ratePerFull.formatUSD())}</td><td class="num delta-pos">${escapeHtml(p.annualMonthlyEquiv.total.formatUSD())}</td></tr>
-        <tr><td>${escapeHtml(p.monthlyBilling.label)}</td><td class="num">${escapeHtml(p.monthlyBilling.ratePerFull.formatUSD())}</td><td class="num delta-pos">${escapeHtml(p.monthlyBilling.total.formatUSD())}</td></tr>
-        <tr><td>${escapeHtml(p.payAsYouGo.label)}</td><td class="num">${escapeHtml(p.payAsYouGo.ratePerFull.formatUSD())}</td><td class="num delta-pos">${escapeHtml(p.payAsYouGo.total.formatUSD())}</td></tr>
-      </tbody>
-    </table>
-    <div class="muted-note">Reference (different permissions): 5 Standard Full + 1 Core = <strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>. Seats only; excludes data ingest fees.</div>
-  </div>`;
+  const rows = [p.annualMonthlyEquiv, p.monthlyBilling, p.payAsYouGo]
+    .map((opt) => {
+      const diff = opt.total.sub(base5Std);
+      const isPos = !diff.isZero() && !diff.isNegative();
+      return `<tr>
+        <td>${escapeHtml(opt.label)} (${escapeHtml(opt.ratePerFull.formatUSD())}/seat)</td>
+        <td class="num mono amt-ink">${escapeHtml(opt.total.formatUSD())}</td>
+        <td class="num mono${isPos ? ' delta-caption is-red' : ''}">${escapeHtml(diff.formatUSD({ signed: true }))}</td>
+      </tr>`;
+    })
+    .join('');
+
+  out.innerHTML = `<div class="readout-top">
+    <span class="readout-big" id="nr-output-main">${escapeHtml(p.annualMonthlyEquiv.total.formatUSD())} – ${escapeHtml(p.payAsYouGo.total.formatUSD())}</span>
+    <span class="status-mark">Pro Edition · ${res.fullUsers} Full, ${res.coreUsers} Core</span>
+  </div>
+  <table class="pro-ledger" aria-label="New Relic Pro billing options">
+    <thead><tr><th>Pro Billing Cadence</th><th class="num">Monthly Total</th><th class="num">Delta vs 5 Std</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="readout-note">Reference (reduced permissions): 5 Standard Full + 1 Core = <strong class="mono">${escapeHtml(res.comparison5Full1Core.formatUSD())}</strong>. Seats only; excludes data ingest fees.</div>`;
 }
 
 function renderGrafanaDrill() {
   const out = $('gf-output');
   if (!out) return;
+
+  const ivNum = Number(state.gfInterval);
+  for (const iv of [60, 30, 15, 10]) {
+    $(`btn-gf-${iv}`)?.setAttribute('aria-pressed', String(ivNum === iv));
+  }
+
   const res = evaluateGrafanaDpm(PRICING_SCHEMA, {
     activeSeries: state.gfSeries,
     scrapeIntervalSec: state.gfInterval
   });
 
   if (!res.ok) {
-    out.innerHTML = `<div class="drill-callout is-over-limit"><span class="status-code status-invalid">invalid</span> ${escapeHtml(res.errors.join('; '))}</div>`;
+    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">INVALID INPUT</span></div><div class="readout-note">${escapeHtml(res.errors.join('; '))}</div>`;
     return;
   }
 
+  const billableNum = Number(res.billableSeries.toFixed(0));
+  const excessNum = Number(res.excessSeries.toFixed(0));
   const hasExcess = !res.excessSeries.isZero();
-  out.innerHTML = `<div class="drill-callout${hasExcess ? ' is-over-limit' : ''}">
-    <table class="kv-table">
-      <tbody>
-        <tr><th>Steady Active Series (P95)</th><td class="num">${escapeHtml(res.activeSeries.formatNumber(0))}</td></tr>
-        <tr><th>Total DPM at ${escapeHtml(res.scrapeIntervalSec.formatNumber(0))}s (${escapeHtml(res.dpmPerSeries.formatNumber(2))} DPM/series)</th><td class="num">${escapeHtml(res.totalDpm.formatNumber(0))} DPM</td></tr>
-        <tr><th>Billable Series = max(P95 Active, P95 DPM / 1)</th><td class="num"><strong>${escapeHtml(res.billableSeries.formatNumber(0))}</strong></td></tr>
-        <tr><th>Excess Series Above 10,000 Included</th><td class="num"><span class="${hasExcess ? 'delta-pos' : 'delta-zero'}">${escapeHtml(res.excessSeries.formatNumber(0))}</span></td></tr>
-        <tr><th>Illustrative First-Tier Cost ($6.50 / 1k)</th><td class="num"><span class="${hasExcess ? 'delta-pos' : 'amount-main'}">${escapeHtml(res.illustrativeFirstTierUSD.formatUSD())}</span></td></tr>
-      </tbody>
-    </table>
-    <div class="muted-note mono">${escapeHtml(res.formulaText)} · Status: <span class="status-code status-conditional">conditional</span></div>
-    <div class="muted-note">Reverting to 60s removes the excess immediately. Excludes volume tier discounts, $19.00 Pro platform fee, and query limits.</div>
+
+  const incW = Math.min(100, Math.round((Math.min(billableNum, 10000) / 50000) * 500));
+  const excW = Math.min(400, Math.round((excessNum / 50000) * 500));
+  $('gf-svg-included')?.setAttribute('width', String(incW));
+  $('gf-svg-excess')?.setAttribute('width', String(excW));
+  if ($('gf-svg-active-lbl')) $('gf-svg-active-lbl').textContent = `${res.billableSeries.formatNumber(0)} bill.`;
+  if ($('gf-svg-excess-lbl')) {
+    $('gf-svg-excess-lbl').textContent = hasExcess
+      ? `+${res.excessSeries.formatNumber(0)} excess → ${res.illustrativeFirstTierUSD.formatUSD()}/mo`
+      : 'Within 10k free (15s → 32k / $143)';
+  }
+
+  out.innerHTML = `<div class="dpm-grid">
+    <div class="dpm-cell">
+      <span class="dpm-label">Total DPM</span>
+      <span class="dpm-value" id="gf-out-dpm">${escapeHtml(res.totalDpm.formatNumber(0))}</span>
+    </div>
+    <div class="dpm-cell">
+      <span class="dpm-label">Billable Series</span>
+      <span class="dpm-value" id="gf-out-billable">${escapeHtml(res.billableSeries.formatNumber(0))}</span>
+    </div>
+    <div class="dpm-cell">
+      <span class="dpm-label">Excess (&gt;10k)</span>
+      <span class="dpm-value${hasExcess ? ' is-red' : ''}" id="gf-out-excess">${escapeHtml(res.excessSeries.formatNumber(0))}</span>
+    </div>
+    <div class="dpm-cell">
+      <span class="dpm-label">1st-Tier Overage</span>
+      <span class="dpm-value${hasExcess ? ' is-red' : ''}" id="gf-out-cost">${escapeHtml(res.illustrativeFirstTierUSD.formatUSD())}</span>
+    </div>
+  </div>
+  <div class="readout-note" id="gf-formula-note">
+    Formula: ${escapeHtml(res.formulaText)} × $6.50/1k = ${escapeHtml(res.illustrativeFirstTierUSD.formatUSD())}. Reverting to 60s removes excess immediately. Excludes $${escapeHtml(res.proPlatformFeeUSD.toFixed(2))} Pro platform fee &amp; volume tiers.
   </div>`;
 }
 
@@ -380,46 +625,50 @@ function renderBetterStackRef() {
   if (!out) return;
   const res = evaluateBetterStackRegional(PRICING_SCHEMA, { ingestedGB: state.bsGb });
   if (!res.ok) {
-    out.innerHTML = `<div class="drill-callout is-over-limit"><span class="status-code status-invalid">invalid</span> ${escapeHtml(res.errors.join('; '))}</div>`;
+    out.innerHTML = `<div class="readout-top"><span class="stamp-refused">INVALID INPUT</span></div><div class="readout-note">${escapeHtml(res.errors.join('; '))}</div>`;
     return;
+  }
+
+  if ($('bs-scope-meta')) {
+    $('bs-scope-meta').textContent = `${res.ingestedGB.formatNumber(0)} GB ingest − ${res.freeIngestGB.formatNumber(0)} GB / ${res.freeRetentionDays}d free = ${res.billableIngestGB.formatNumber(2)} GB billable · Retention & 30d total Unverified`;
   }
 
   const rowsHtml = res.regions
     .map(
       (r) => `<tr>
       <td>${escapeHtml(r.label)} (${escapeHtml(r.code)})</td>
-      <td class="num" data-label="Ingest Rate">${escapeHtml(r.ingestRate.formatUSD())}/GB</td>
-      <td class="num" data-label="Billable Ingest">${escapeHtml(r.billableIngestGB.formatNumber(2))} GB</td>
-      <td class="num" data-label="Ingest Subtotal"><strong>${escapeHtml(r.ingestUSD.formatUSD())}</strong></td>
-      <td class="num" data-label="Retention List">${escapeHtml(r.retentionRate.formatUSD())}/GB-mo</td>
-      <td data-label="Retention Fee"><span class="status-code status-partial_only">Unverified</span></td>
-      <td data-label="30-Day Total"><span class="status-code status-partial_only">Unverified</span></td>
+      <td class="num mono">${escapeHtml(r.ingestRate.formatUSD())} / GB</td>
+      <td class="num mono">${escapeHtml(r.billableIngestGB.formatNumber(2))} GB</td>
+      <td class="num mono"><strong>${escapeHtml(r.ingestUSD.formatUSD())}</strong></td>
+      <td class="num mono">${escapeHtml(r.retentionRate.formatUSD())} / GB-mo</td>
+      <td class="num mono amt-refused">Unverified (total refused)</td>
+      <td class="num mono amt-refused">Unverified (total refused)</td>
     </tr>`
     )
     .join('');
 
-  out.innerHTML = `<table class="ledger-table">
+  out.innerHTML = `<table class="ref-table">
     <thead>
       <tr>
         <th>Region</th>
         <th class="num">Ingest Rate</th>
-        <th class="num">Billable GB (after 3 GB free)</th>
-        <th class="num">Ingest Subtotal</th>
-        <th class="num">Retention Rate</th>
-        <th>Retention Fee</th>
-        <th>30-Day Total</th>
+        <th class="num">Billable GB</th>
+        <th class="num">Ingest Fee</th>
+        <th class="num">Retention List</th>
+        <th class="num">30d Retention Fee</th>
+        <th class="num">30d Total</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-  <p class="muted-note">${escapeHtml(res.unverifiedNote)} Free tier allowance: ${escapeHtml(res.freeIngestGB.formatNumber(0))} GB ingest and ${res.freeRetentionDays} days retention (single region, unconsumed allowance).</p>`;
+  <p class="readout-note">${escapeHtml(res.unverifiedNote)}</p>`;
 }
 
 function recomputeAndRender() {
   const sim = simulateHotLogs(PRICING_SCHEMA, state);
   if (!sim.ok) {
     isStale = true;
-    showGlobalError(sim.errors.join('; ') + ' — Retaining last valid ledger marked Stale.');
+    showGlobalError(sim.errors.join('; '));
     if (lastValidSim) renderMainLedger(lastValidSim);
     return;
   }
@@ -430,11 +679,10 @@ function recomputeAndRender() {
   renderCrossoverDrawer();
   renderRecommitDrawer();
 
-  // Refresh open share/markdown previews if visible
-  if ($('share-panel') && !$('share-panel').classList.contains('banner-hidden')) {
+  if ($('share-panel') && !$('share-panel').classList.contains('is-hidden')) {
     updateSharePreview();
   }
-  if ($('markdown-panel') && !$('markdown-panel').classList.contains('banner-hidden')) {
+  if ($('markdown-panel') && !$('markdown-panel').classList.contains('is-hidden')) {
     updateMarkdownPreview();
   }
 }
@@ -482,7 +730,7 @@ async function copyText(text, feedbackId) {
     document.body.removeChild(ta);
   }
   const fb = $(feedbackId);
-  if (fb) fb.textContent = ok ? 'Copied to clipboard.' : 'Selected in preview box (copy manually).';
+  if (fb) fb.textContent = ok ? 'Copied to clipboard.' : 'Ready in preview box (copy manually).';
 }
 
 function applyHashFromLocation() {
@@ -523,6 +771,7 @@ function applyHashFromLocation() {
   }
 
   state = next;
+  if (!isBlank(state.queryGB)) lastKnownQueryGB = String(state.queryGB);
   syncInputsFromState();
   recomputeAndRender();
   renderNewRelicDrill();
@@ -538,15 +787,24 @@ function bindEvents() {
     const el = $(id);
     if (!el) return;
     el.addEventListener('input', () => {
-      state[key] = el.value;
       if (key === 'queryGB') {
-        const normalized = el.value.trim() === '' ? null : el.value.trim();
-        state.incidentQueryGB = normalized;
+        const raw = el.value;
+        const normalized = isBlank(raw) ? null : raw.trim();
         state.queryGB = normalized;
-        if ($('inp-inc-query')) $('inp-inc-query').value = el.value;
-      }
-      if (key === 'incidentQueryGB') {
-        state.incidentQueryGB = el.value.trim() === '' ? null : el.value.trim();
+        state.incidentQueryGB = normalized;
+        if (normalized !== null) lastKnownQueryGB = normalized;
+        if ($('inp-inc-query')) {
+          $('inp-inc-query').value = raw;
+          $('inp-inc-query').classList.toggle('is-unknown', normalized === null);
+        }
+        el.classList.toggle('is-unknown', normalized === null);
+        $('btn-q-unknown')?.setAttribute('aria-pressed', normalized === null ? 'true' : 'false');
+      } else if (key === 'incidentQueryGB') {
+        const normalized = isBlank(el.value) ? null : el.value.trim();
+        state.incidentQueryGB = normalized;
+        el.classList.toggle('is-unknown', normalized === null);
+      } else {
+        state[key] = el.value;
       }
       onAfter();
     });
@@ -562,32 +820,34 @@ function bindEvents() {
       state.spikeMode = 'sync';
       if ($('inp-mode')) $('inp-mode').value = 'sync';
     }
-    syncInputsFromState();
+    updateTabulatorStates();
     recomputeAndRender();
   });
   bindInput('inp-factor', 'spikeFactor', () => {
+    updateTabulatorStates();
+    recomputeAndRender();
+  });
+
+  $('inp-mode')?.addEventListener('change', (e) => {
+    state.spikeMode = e.target.value;
+    updateTabulatorStates();
+    recomputeAndRender();
+  });
+
+  $('btn-q-unknown')?.addEventListener('click', () => {
+    if (isBlank(state.queryGB)) {
+      state.queryGB = lastKnownQueryGB || '3000';
+      state.incidentQueryGB = state.queryGB;
+    } else {
+      lastKnownQueryGB = String(state.queryGB);
+      state.queryGB = null;
+      state.incidentQueryGB = null;
+    }
     syncInputsFromState();
     recomputeAndRender();
   });
 
-  if ($('inp-mode')) {
-    $('inp-mode').addEventListener('change', (e) => {
-      state.spikeMode = e.target.value;
-      syncInputsFromState();
-      recomputeAndRender();
-    });
-  }
-
-  if ($('btn-q-unknown')) {
-    $('btn-q-unknown').addEventListener('click', () => {
-      state.queryGB = null;
-      state.incidentQueryGB = null;
-      syncInputsFromState();
-      recomputeAndRender();
-    });
-  }
-
-  // Spike presets — ALWAYS derive from current baseline inputs (never compound!)
+  // Spike presets (never compound!)
   const setSpikePreset = (mode, hours, factor) => {
     state.spikeMode = mode;
     state.spikeWindowHours = hours;
@@ -596,12 +856,43 @@ function bindEvents() {
     recomputeAndRender();
   };
 
-  $('btn-preset-base')?.addEventListener('click', () => setSpikePreset('baseline', '0', '1'));
   $('btn-preset-24-sync')?.addEventListener('click', () => setSpikePreset('sync', '24', '5'));
   $('btn-preset-24-payload')?.addEventListener('click', () => setSpikePreset('payload', '24', '5'));
   $('btn-preset-72-sync')?.addEventListener('click', () => setSpikePreset('sync', '72', '5'));
+  $('btn-preset-base')?.addEventListener('click', () => setSpikePreset('baseline', '0', '1'));
+
+  // Right vermilion verdict box dual toggle
+  $('pod-sync')?.addEventListener('click', () => {
+    const win = state.spikeMode === 'baseline' ? '24' : state.spikeWindowHours;
+    const fac = state.spikeMode === 'baseline' ? '5' : state.spikeFactor;
+    setSpikePreset('sync', win, fac);
+  });
+  $('pod-payload')?.addEventListener('click', () => {
+    const win = state.spikeMode === 'baseline' ? '24' : state.spikeWindowHours;
+    const fac = state.spikeMode === 'baseline' ? '5' : state.spikeFactor;
+    setSpikePreset('payload', win, fac);
+  });
+
+  // 12 Audited Workload Scenarios (Demo Mode)
+  $('sel-demo-workload')?.addEventListener('change', (e) => {
+    const sc = WORKLOAD_SCENARIOS[Number(e.target.value)] || WORKLOAD_SCENARIOS[0];
+    state.ingestedGB = sc.ingestedGB;
+    state.indexedM = sc.indexedM;
+    state.committedM = sc.committedM;
+    state.queryGB = sc.queryGB;
+    state.incidentQueryGB = sc.incidentQueryGB;
+    state.spikeWindowHours = sc.spikeWindowHours;
+    state.spikeFactor = sc.spikeFactor;
+    state.spikeMode = sc.spikeMode;
+    if (!isBlank(sc.queryGB)) lastKnownQueryGB = String(sc.queryGB);
+    syncInputsFromState();
+    recomputeAndRender();
+  });
+
   $('btn-reset-all')?.addEventListener('click', () => {
     state = { ...DEFAULT_STATE };
+    lastKnownQueryGB = '3000';
+    if ($('sel-demo-workload')) $('sel-demo-workload').value = '0';
     syncInputsFromState();
     recomputeAndRender();
     renderNewRelicDrill();
@@ -621,17 +912,18 @@ function bindEvents() {
       state.spikeMode = 'baseline';
       state.spikeWindowHours = '0';
       state.spikeFactor = '1';
+      lastKnownQueryGB = qVal;
       syncInputsFromState();
       recomputeAndRender();
     });
   }
 
-  // Share panel
+  // Share (#fragment) panel
   $('btn-open-share')?.addEventListener('click', () => {
     const panel = $('share-panel');
     if (!panel) return;
-    panel.classList.toggle('banner-hidden');
-    if (!panel.classList.contains('banner-hidden')) {
+    panel.classList.toggle('is-hidden');
+    if (!panel.classList.contains('is-hidden')) {
       updateSharePreview();
     }
   });
@@ -644,13 +936,15 @@ function bindEvents() {
   $('btn-apply-hash')?.addEventListener('click', () => {
     const { frag } = updateSharePreview();
     window.history.replaceState(null, '', frag);
-    if ($('share-feedback')) $('share-feedback').textContent = 'Applied #fragment to address bar (client-side only).';
+    if ($('share-feedback')) {
+      $('share-feedback').textContent = 'Applied #fragment to address bar (client-side only).';
+    }
   });
 
   // Markdown export panel
   $('btn-copy-md')?.addEventListener('click', () => {
     const panel = $('markdown-panel');
-    if (panel) panel.classList.remove('banner-hidden');
+    if (panel) panel.classList.remove('is-hidden');
     const md = updateMarkdownPreview();
     copyText(md, 'md-feedback');
   });
@@ -682,6 +976,13 @@ function bindEvents() {
     syncInputsFromState();
     renderNewRelicDrill();
   });
+  $('btn-nr-5-core')?.addEventListener('click', () => {
+    state.nrEdition = 'standard';
+    state.nrFull = '5';
+    state.nrCore = '1';
+    syncInputsFromState();
+    renderNewRelicDrill();
+  });
   $('btn-nr-6-pro')?.addEventListener('click', () => {
     state.nrEdition = 'pro';
     state.nrFull = '6';
@@ -689,9 +990,29 @@ function bindEvents() {
     syncInputsFromState();
     renderNewRelicDrill();
   });
+  $('nr-full-dec')?.addEventListener('click', () => {
+    state.nrFull = String(Math.max(0, (parseInt(state.nrFull, 10) || 0) - 1));
+    syncInputsFromState();
+    renderNewRelicDrill();
+  });
+  $('nr-full-inc')?.addEventListener('click', () => {
+    state.nrFull = String((parseInt(state.nrFull, 10) || 0) + 1);
+    syncInputsFromState();
+    renderNewRelicDrill();
+  });
+  $('nr-core-dec')?.addEventListener('click', () => {
+    state.nrCore = String(Math.max(0, (parseInt(state.nrCore, 10) || 0) - 1));
+    syncInputsFromState();
+    renderNewRelicDrill();
+  });
+  $('nr-core-inc')?.addEventListener('click', () => {
+    state.nrCore = String((parseInt(state.nrCore, 10) || 0) + 1);
+    syncInputsFromState();
+    renderNewRelicDrill();
+  });
   $('btn-share-nr')?.addEventListener('click', () => {
     const panel = $('share-panel');
-    if (panel) panel.classList.remove('banner-hidden');
+    if (panel) panel.classList.remove('is-hidden');
     if ($('chk-share-drills')) $('chk-share-drills').checked = true;
     const { fullUrl } = updateSharePreview('newrelic');
     copyText(fullUrl, 'nr-share-feedback');
@@ -706,19 +1027,16 @@ function bindEvents() {
     state.gfInterval = e.target.value;
     renderGrafanaDrill();
   });
-  $('btn-gf-60')?.addEventListener('click', () => {
-    state.gfInterval = '60';
-    syncInputsFromState();
-    renderGrafanaDrill();
-  });
-  $('btn-gf-15')?.addEventListener('click', () => {
-    state.gfInterval = '15';
-    syncInputsFromState();
-    renderGrafanaDrill();
-  });
+  for (const iv of [60, 30, 15, 10]) {
+    $(`btn-gf-${iv}`)?.addEventListener('click', () => {
+      state.gfInterval = String(iv);
+      syncInputsFromState();
+      renderGrafanaDrill();
+    });
+  }
   $('btn-share-gf')?.addEventListener('click', () => {
     const panel = $('share-panel');
-    if (panel) panel.classList.remove('banner-hidden');
+    if (panel) panel.classList.remove('is-hidden');
     if ($('chk-share-drills')) $('chk-share-drills').checked = true;
     const { fullUrl } = updateSharePreview('grafana');
     copyText(fullUrl, 'gf-share-feedback');
@@ -733,7 +1051,6 @@ function bindEvents() {
   window.addEventListener('hashchange', applyHashFromLocation);
 }
 
-// Initialize on DOM ready
 function init() {
   if (!$('main-ledger-body')) return;
   syncInputsFromState();
