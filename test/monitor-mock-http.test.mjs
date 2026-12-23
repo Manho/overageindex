@@ -101,6 +101,12 @@ test('Pricing monitor handles all HTTP mock paths without touching live pricing-
       return;
     }
 
+    if (mode === 'force_304') {
+      res.writeHead(304);
+      res.end();
+      return;
+    }
+
     if (mode === 'rate_limit_429') {
       res.writeHead(429, { 'Retry-After': '120' });
       res.end('Too Many Requests');
@@ -178,19 +184,35 @@ test('Pricing monitor handles all HTTP mock paths without touching live pricing-
     assert.equal(out.results[0].alert, true);
 
     // 7. Price hike -> price_changed (first time alert: true, freezeComparison: true)
+    //    ETag MUST NOT advance to unapproved "v2-hike"
+    const etagBeforeHike = state.MOCK_DD.etag;
     mode = 'price_hike';
     out = await checkSources({ sources, state, nowMs: t0 + 420_000, allowLocal: true });
     state = out.state;
     assert.equal(out.results[0].status, 'price_changed');
     assert.equal(out.results[0].alert, true);
     assert.equal(out.results[0].freezeComparison, true);
+    assert.equal(out.results[0].pendingApproval, true);
     assert.equal(out.results[0].liveRatesPreserved, true);
+    assert.equal(state.MOCK_DD.etag, etagBeforeHike, 'Unapproved price_changed must NOT overwrite cached ETag');
 
-    // 8. Same price hike repeated -> duplicate_suppressed (alert: false)
+    // 8. Same price hike repeated -> duplicate_suppressed (alert: false, freezeComparison stays true)
     out = await checkSources({ sources, state, nowMs: t0 + 480_000, allowLocal: true });
     state = out.state;
     assert.equal(out.results[0].status, 'duplicate_suppressed');
     assert.equal(out.results[0].alert, false);
+    assert.equal(out.results[0].freezeComparison, true);
+
+    // 8b. Regression [P1]: Day 2 receives HTTP 304 Not Modified while price hike is still unapproved ->
+    //     MUST preserve freezeComparison: true and pendingApproval: true!
+    mode = 'force_304';
+    out = await checkSources({ sources, state, nowMs: t0 + 510_000, allowLocal: true });
+    state = out.state;
+    assert.equal(out.results[0].httpStatus, 304);
+    assert.equal(out.results[0].status, 'not_modified');
+    assert.equal(out.results[0].freezeComparison, true, '304 must NEVER clear freezeComparison before human approval');
+    assert.equal(out.results[0].pendingApproval, true);
+    assert.equal(state.MOCK_DD.freezeComparison, true);
 
     // 9. 429 Too Many Requests -> backoff, skipped during window, recovered after window
     mode = 'rate_limit_429';

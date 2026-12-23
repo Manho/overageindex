@@ -7,6 +7,7 @@ const ALLOWED_KEYS = new Set([
   'eventsM',
   'commitM',
   'q',
+  'iq',
   'incQ',
   'windowH',
   'factor',
@@ -20,30 +21,40 @@ const ALLOWED_KEYS = new Set([
   'bsGb'
 ]);
 
+function isBlank(val) {
+  return val === null || val === undefined || String(val).trim() === '';
+}
+
 export function serializeFragment(state, { revision, includeDrills = false, roundNumbers = false } = {}) {
   const params = [];
   params.push(['v', ENGINE_VERSION]);
   params.push(['rev', revision]);
 
   const fmt = (val) => {
-    if (val === null || val === undefined || val === '') return null;
-    if (!roundNumbers) return String(val).trim();
-    const num = Number(val);
-    return Number.isFinite(num) ? String(Math.round(num)) : String(val).trim();
+    if (isBlank(val)) return null;
+    const trimmed = String(val).trim();
+    if (!roundNumbers) return trimmed;
+    const num = Number(trimmed);
+    return Number.isFinite(num) ? String(Math.round(num)) : trimmed;
   };
+
+  const qSerialized = isBlank(state.queryGB) ? 'unknown' : fmt(state.queryGB);
 
   const fields = [
     ['gb', fmt(state.ingestedGB)],
     ['eventsM', fmt(state.indexedM)],
     ['commitM', fmt(state.committedM)],
-    ['q', state.queryGB === null || state.queryGB === '' ? 'unknown' : fmt(state.queryGB)],
+    ['q', qSerialized],
     ['windowH', fmt(state.spikeWindowHours)],
     ['factor', fmt(state.spikeFactor)],
     ['mode', state.spikeMode || 'baseline']
   ];
 
-  if (state.incidentQueryGB !== undefined && state.incidentQueryGB !== null && state.incidentQueryGB !== '' && String(state.incidentQueryGB) !== String(state.queryGB)) {
-    fields.push(['incQ', fmt(state.incidentQueryGB)]);
+  if (state.incidentQueryGB !== undefined) {
+    const iqSerialized = isBlank(state.incidentQueryGB) ? 'unknown' : fmt(state.incidentQueryGB);
+    if (iqSerialized !== qSerialized) {
+      fields.push(['iq', iqSerialized]);
+    }
   }
 
   if (includeDrills) {
@@ -120,12 +131,26 @@ export function parseFragment(hashString, expectedRevision) {
     };
   }
 
+  if (seen.has('iq') && seen.has('incQ')) {
+    return { ok: false, status: 'invalid', error: 'Duplicate incident query parameter: both "iq" and "incQ" present' };
+  }
+
+  const rawQ = map.q;
+  const rawIQ = map.iq !== undefined ? map.iq : map.incQ;
+
+  const parseOptionalQuery = (val) => {
+    if (val === undefined) return undefined;
+    const trimmed = String(val).trim();
+    if (trimmed === '' || trimmed === 'unknown') return null;
+    return trimmed;
+  };
+
   const state = {
     ingestedGB: map.gb,
     indexedM: map.eventsM,
     committedM: map.commitM,
-    queryGB: map.q === 'unknown' ? null : map.q,
-    incidentQueryGB: map.incQ !== undefined ? (map.incQ === 'unknown' ? null : map.incQ) : undefined,
+    queryGB: parseOptionalQuery(rawQ),
+    incidentQueryGB: parseOptionalQuery(rawIQ),
     spikeWindowHours: map.windowH !== undefined ? map.windowH : '0',
     spikeFactor: map.factor !== undefined ? map.factor : '1',
     spikeMode: map.mode || 'baseline',

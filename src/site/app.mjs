@@ -540,12 +540,13 @@ function bindEvents() {
     el.addEventListener('input', () => {
       state[key] = el.value;
       if (key === 'queryGB') {
-        state.incidentQueryGB = el.value === '' ? null : el.value;
-        state.queryGB = el.value === '' ? null : el.value;
+        const normalized = el.value.trim() === '' ? null : el.value.trim();
+        state.incidentQueryGB = normalized;
+        state.queryGB = normalized;
         if ($('inp-inc-query')) $('inp-inc-query').value = el.value;
       }
       if (key === 'incidentQueryGB') {
-        state.incidentQueryGB = el.value === '' ? null : el.value;
+        state.incidentQueryGB = el.value.trim() === '' ? null : el.value.trim();
       }
       onAfter();
     });

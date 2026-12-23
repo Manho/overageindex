@@ -417,6 +417,75 @@ test('G12: Invalid, unknown, duplicate, zero-usage, and fail-closed fragment edg
   assert.equal(parseFragment(`#v=1&rev=${schema.revision}&company=Acme`, schema.revision).ok, false);
 });
 
+test('Regression [P1]: whitespace queryGB / incidentQueryGB serialize as q=unknown / iq=unknown (roundNumbers on & off) and refuse totals on replay', () => {
+  for (const roundNumbers of [false, true]) {
+    // Case A: Both queryGB and incidentQueryGB are whitespace-only
+    const fragBothBlank = serializeFragment(
+      {
+        ingestedGB: '300',
+        indexedM: '300',
+        committedM: '300',
+        queryGB: '   ',
+        incidentQueryGB: '  \t ',
+        spikeWindowHours: '24',
+        spikeFactor: '5',
+        spikeMode: 'sync'
+      },
+      { revision: schema.revision, roundNumbers }
+    );
+    assert.ok(fragBothBlank.includes('q=unknown'), `Expected q=unknown (round=${roundNumbers}), got: ${fragBothBlank}`);
+    assert.equal(fragBothBlank.includes('q=0'), false, `Whitespace Q must NEVER serialize as q=0: ${fragBothBlank}`);
+
+    const parsedBoth = parseFragment(fragBothBlank, schema.revision);
+    assert.equal(parsedBoth.ok, true);
+    assert.equal(parsedBoth.state.queryGB, null);
+    const simBoth = vendorMap(simulateHotLogs(schema, parsedBoth.state));
+    assert.equal(simBoth.OpenObserve.status, 'partial_only');
+    assert.equal(simBoth.OpenObserve.baseline.total, null);
+    assert.equal(simBoth.OpenObserve.incident.total, null);
+    assert.equal(simBoth.OpenObserve.delta, null);
+
+    // Case B: Baseline queryGB known ('3000'), incidentQueryGB whitespace-only -> iq=unknown
+    const fragIncBlank = serializeFragment(
+      {
+        ingestedGB: '300',
+        indexedM: '300',
+        committedM: '300',
+        queryGB: '3000',
+        incidentQueryGB: '   ',
+        spikeWindowHours: '24',
+        spikeFactor: '5',
+        spikeMode: 'sync'
+      },
+      { revision: schema.revision, roundNumbers }
+    );
+    assert.ok(fragIncBlank.includes('q=3000'), `Expected q=3000, got: ${fragIncBlank}`);
+    assert.ok(fragIncBlank.includes('iq=unknown'), `Expected iq=unknown (round=${roundNumbers}), got: ${fragIncBlank}`);
+    assert.equal(fragIncBlank.includes('iq=0'), false, `Whitespace incidentQ must NEVER serialize as iq=0: ${fragIncBlank}`);
+
+    const parsedInc = parseFragment(fragIncBlank, schema.revision);
+    assert.equal(parsedInc.ok, true);
+    assert.equal(parsedInc.state.queryGB, '3000');
+    assert.equal(parsedInc.state.incidentQueryGB, null);
+    const simInc = vendorMap(simulateHotLogs(schema, parsedInc.state));
+    assert.equal(simInc.OpenObserve.baseline.total.toFixed(2), '240.00');
+    assert.equal(simInc.OpenObserve.incident.total, null);
+    assert.equal(simInc.OpenObserve.delta, null);
+    assert.equal(simInc.OpenObserve.status, 'partial_only');
+  }
+
+  // Case C: Percent-encoded whitespace directly in fragment parses as unknown (null), never 0
+  const parsedEncodedBlank = parseFragment(
+    `#v=1&rev=${schema.revision}&gb=300&eventsM=300&commitM=300&q=%20%20%20`,
+    schema.revision
+  );
+  assert.equal(parsedEncodedBlank.ok, true);
+  assert.equal(parsedEncodedBlank.state.queryGB, null);
+  const simEncoded = vendorMap(simulateHotLogs(schema, parsedEncodedBlank.state));
+  assert.equal(simEncoded.OpenObserve.status, 'partial_only');
+  assert.equal(simEncoded.OpenObserve.baseline.total, null);
+});
+
 // ============================================================================
 // 3. Mutation Tests (Deliberate bugs MUST break golden assertions!)
 // ============================================================================

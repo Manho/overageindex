@@ -245,7 +245,7 @@ summary:focus-visible {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 10px 12px;
   margin-bottom: 12px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .field {
@@ -256,10 +256,16 @@ summary:focus-visible {
 
 .field-label-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 6px;
   min-height: 30px;
+}
+
+@media (min-width: 768px) {
+  .field-label-row {
+    min-height: 46px;
+  }
 }
 
 .field label {

@@ -282,16 +282,20 @@ export async function checkSources({
 
     if (res.status === 304) {
       const wasIncident = Boolean(entry.inIncident || entry.backoffUntilMs);
+      const stillFrozen = Boolean(entry.pendingPriceApproval || entry.freezeComparison);
       entry.lastCheckedAtMs = nowMs;
       entry.lastCheckedAt = new Date(nowMs).toISOString();
       entry.backoffUntilMs = null;
       entry.inIncident = false;
       entry.stale = false;
+      entry.freezeComparison = stillFrozen;
       nextState[src.id] = entry;
       results.push({
         id: src.id,
         httpStatus: 304,
-        status: wasIncident ? 'recovered' : 'not_modified',
+        status: wasIncident && !stillFrozen ? 'recovered' : 'not_modified',
+        freezeComparison: stillFrozen,
+        pendingApproval: Boolean(entry.pendingPriceApproval),
         liveRatesPreserved: true,
         alert: false
       });
@@ -395,8 +399,6 @@ export async function checkSources({
 
     const etag = res.headers.get('etag');
     const lastMod = res.headers.get('last-modified');
-    if (etag) entry.etag = etag;
-    if (lastMod) entry.lastModified = lastMod;
 
     const wasIncident = Boolean(entry.inIncident || entry.backoffUntilMs);
     entry.lastCheckedAtMs = nowMs;
@@ -405,41 +407,52 @@ export async function checkSources({
     entry.inIncident = false;
     entry.stale = false;
 
-    // First baseline capture
+    // First baseline capture — safe to store ETag/Last-Modified
     if (!entry.structuralDigest) {
+      if (etag) entry.etag = etag;
+      if (lastMod) entry.lastModified = lastMod;
       entry.structuralDigest = snap.structuralDigest;
       entry.ratesDigest = snap.ratesDigest;
       entry.footnotesDigest = snap.footnotesDigest;
       entry.rates = snap.rates;
       entry.footnotes = snap.footnotes;
       entry.dedupKeys = entry.dedupKeys || [];
+      entry.pendingPriceApproval = false;
+      entry.freezeComparison = false;
       nextState[src.id] = entry;
       results.push({
         id: src.id,
         httpStatus: 200,
         status: wasIncident ? 'recovered' : 'baseline_captured',
         structuralDigest: snap.structuralDigest,
+        freezeComparison: false,
         liveRatesPreserved: true,
         alert: false
       });
       continue;
     }
 
-    // Structural digest unchanged (e.g. nav/chrome-only change) -> silent!
+    // Structural digest unchanged (e.g. nav/chrome-only change or vendor reverted to verified baseline) -> silent!
     if (entry.structuralDigest === snap.structuralDigest) {
+      if (etag) entry.etag = etag;
+      if (lastMod) entry.lastModified = lastMod;
+      const wasFrozen = Boolean(entry.pendingPriceApproval || entry.freezeComparison);
+      entry.pendingPriceApproval = false;
+      entry.freezeComparison = false;
       nextState[src.id] = entry;
       results.push({
         id: src.id,
         httpStatus: 200,
-        status: wasIncident ? 'recovered' : 'no_change',
+        status: wasIncident || wasFrozen ? 'recovered' : 'no_change',
         structuralDigest: snap.structuralDigest,
+        freezeComparison: false,
         liveRatesPreserved: true,
         alert: false
       });
       continue;
     }
 
-    // Rates unchanged, footnotes changed -> pending_review
+    // Rates unchanged, footnotes changed -> pending_review (do NOT advance ETag past unreviewed change)
     if (entry.ratesDigest === snap.ratesDigest && entry.footnotesDigest !== snap.footnotesDigest) {
       entry.pendingFootnotesDigest = snap.footnotesDigest;
       nextState[src.id] = entry;
@@ -450,13 +463,17 @@ export async function checkSources({
         reason: 'footnote_text_changed',
         oldFootnotes: entry.footnotes,
         newFootnotes: snap.footnotes,
+        freezeComparison: Boolean(entry.freezeComparison),
         liveRatesPreserved: true,
         alert: true
       });
       continue;
     }
 
-    // Numeric rate changed -> deduplicate by (sourceId, oldRatesDigest, newRatesDigest)
+    // Numeric rate changed -> NEVER overwrite ETag/Last-Modified with unapproved response;
+    // persist freezeComparison & pendingPriceApproval until human review approves a new rate card!
+    entry.pendingPriceApproval = true;
+    entry.freezeComparison = true;
     const dedupKey = `${src.id}|${entry.ratesDigest}|${snap.ratesDigest}`;
     const seenKeys = new Set(entry.dedupKeys || []);
     if (seenKeys.has(dedupKey)) {
@@ -467,6 +484,7 @@ export async function checkSources({
         status: 'duplicate_suppressed',
         dedupKey,
         freezeComparison: true,
+        pendingApproval: true,
         liveRatesPreserved: true,
         alert: false
       });
@@ -484,6 +502,7 @@ export async function checkSources({
       oldRates: entry.rates,
       newRates: snap.rates,
       freezeComparison: true,
+      pendingApproval: true,
       liveRatesPreserved: true,
       alert: true
     });
