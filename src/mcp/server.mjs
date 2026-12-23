@@ -238,46 +238,51 @@ export function createMcpHandler() {
     }
     const args = keyCheck.clean;
 
-    if (name === 'audit_log_overage') {
-      if (args.roundShare !== undefined && typeof args.roundShare !== 'boolean') {
-        return { result: toolError(schema, ['roundShare: must be a boolean']) };
+    try {
+      if (name === 'audit_log_overage') {
+        if (args.roundShare !== undefined && typeof args.roundShare !== 'boolean') {
+          return { result: toolError(schema, ['roundShare: must be a boolean']) };
+        }
+        const res = runAudit(schema, args, { defaultQueryUnknown: true });
+        if (!res.ok) return { result: toolError(schema, res.errors) };
+        return { result: toolOk(res.data) };
       }
-      const res = runAudit(schema, args, { defaultQueryUnknown: true });
-      if (!res.ok) return { result: toolError(schema, res.errors) };
-      return { result: toolOk(res.data) };
-    }
 
-    if (name === 'drill_new_relic_seat_cliff') {
-      if (args.fullUsers !== undefined && (typeof args.fullUsers !== 'number' || !Number.isInteger(args.fullUsers))) {
-        return { result: toolError(schema, ['fullUsers: must be a non-negative integer']) };
+      if (name === 'drill_new_relic_seat_cliff') {
+        if (args.fullUsers !== undefined && (typeof args.fullUsers !== 'number' || !Number.isInteger(args.fullUsers))) {
+          return { result: toolError(schema, ['fullUsers: must be a non-negative integer']) };
+        }
+        if (args.coreUsers !== undefined && (typeof args.coreUsers !== 'number' || !Number.isInteger(args.coreUsers))) {
+          return { result: toolError(schema, ['coreUsers: must be a non-negative integer']) };
+        }
+        const res = runDrillNewRelic(schema, args);
+        if (!res.ok) return { result: toolError(schema, res.errors) };
+        return { result: toolOk(res.data) };
       }
-      if (args.coreUsers !== undefined && (typeof args.coreUsers !== 'number' || !Number.isInteger(args.coreUsers))) {
-        return { result: toolError(schema, ['coreUsers: must be a non-negative integer']) };
+
+      if (name === 'drill_grafana_metrics_dpm') {
+        const res = runDrillGrafana(schema, args);
+        if (!res.ok) return { result: toolError(schema, res.errors) };
+        return { result: toolOk(res.data) };
       }
-      const res = runDrillNewRelic(schema, args);
-      if (!res.ok) return { result: toolError(schema, res.errors) };
-      return { result: toolOk(res.data) };
-    }
 
-    if (name === 'drill_grafana_metrics_dpm') {
-      const res = runDrillGrafana(schema, args);
-      if (!res.ok) return { result: toolError(schema, res.errors) };
-      return { result: toolOk(res.data) };
-    }
-
-    if (name === 'get_pricing_schemas') {
-      const res = buildSchemasReport(schema, {
-        monthlyGbForBetterStack:
-          args.monthlyGbForBetterStack !== undefined ? args.monthlyGbForBetterStack : '303'
-      });
-      if (!res.ok) return { result: toolError(schema, res.errors) };
-      return { result: toolOk(res.data) };
+      if (name === 'get_pricing_schemas') {
+        const res = buildSchemasReport(schema, {
+          monthlyGbForBetterStack:
+            args.monthlyGbForBetterStack !== undefined ? args.monthlyGbForBetterStack : '303'
+        });
+        if (!res.ok) return { result: toolError(schema, res.errors) };
+        return { result: toolOk(res.data) };
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unexpected tool execution error';
+      return { result: toolError(schema, [msg]) };
     }
 
     return { rpcError: { code: -32602, message: `Unknown tool: ${name}` } };
   }
 
-  return function handleMessage(msg) {
+  function handleSingleMessage(msg) {
     if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
       return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
     }
@@ -299,75 +304,94 @@ export function createMcpHandler() {
       return null;
     }
 
-    if (method === 'initialize') {
-      const requested = params && typeof params.protocolVersion === 'string' ? params.protocolVersion : DEFAULT_PROTOCOL;
-      const protocolVersion = SUPPORTED_PROTOCOLS.has(requested) ? requested : DEFAULT_PROTOCOL;
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion,
-          capabilities: {
-            tools: { listChanged: false },
-            resources: { subscribe: false, listChanged: false }
-          },
-          serverInfo: {
-            name: 'overageindex',
-            version: pkg.version
-          },
-          instructions:
-            '100% offline deterministic cloud log bill & observability overage calculator powered by BigInt rational arithmetic and verified public list prices (zero network calls, zero telemetry).'
+    try {
+      if (method === 'initialize') {
+        const requested = params && typeof params.protocolVersion === 'string' ? params.protocolVersion : DEFAULT_PROTOCOL;
+        const protocolVersion = SUPPORTED_PROTOCOLS.has(requested) ? requested : DEFAULT_PROTOCOL;
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            protocolVersion,
+            capabilities: {
+              tools: { listChanged: false },
+              resources: { subscribe: false, listChanged: false }
+            },
+            serverInfo: {
+              name: 'overageindex',
+              version: pkg.version
+            },
+            instructions:
+              '100% offline deterministic cloud log bill & observability overage calculator powered by BigInt rational arithmetic and verified public list prices (zero network calls, zero telemetry).'
+          }
+        };
+      }
+
+      if (method === 'ping') {
+        return { jsonrpc: '2.0', id, result: {} };
+      }
+
+      if (method === 'tools/list') {
+        return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+      }
+
+      if (method === 'tools/call') {
+        const outcome = handleToolCall(params);
+        if (outcome.rpcError) {
+          return { jsonrpc: '2.0', id, error: outcome.rpcError };
         }
-      };
-    }
-
-    if (method === 'ping') {
-      return { jsonrpc: '2.0', id, result: {} };
-    }
-
-    if (method === 'tools/list') {
-      return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
-    }
-
-    if (method === 'tools/call') {
-      const outcome = handleToolCall(params);
-      if (outcome.rpcError) {
-        return { jsonrpc: '2.0', id, error: outcome.rpcError };
+        return { jsonrpc: '2.0', id, result: outcome.result };
       }
-      return { jsonrpc: '2.0', id, result: outcome.result };
-    }
 
-    if (method === 'resources/list') {
-      return { jsonrpc: '2.0', id, result: { resources: RESOURCES } };
-    }
+      if (method === 'resources/list') {
+        return { jsonrpc: '2.0', id, result: { resources: RESOURCES } };
+      }
 
-    if (method === 'resources/read') {
-      if (!params || typeof params !== 'object' || typeof params.uri !== 'string') {
-        return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Invalid params: resource "uri" string is required' } };
-      }
-      if (params.uri !== SCHEMA_RESOURCE_URI) {
-        return { jsonrpc: '2.0', id, error: { code: -32002, message: `Resource not found: ${params.uri}` } };
-      }
-      const payload = {
-        ...freshnessMeta(schema),
-        ...schema
-      };
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          contents: [
-            {
-              uri: SCHEMA_RESOURCE_URI,
-              mimeType: 'application/json',
-              text: JSON.stringify(payload, null, 2)
-            }
-          ]
+      if (method === 'resources/read') {
+        if (!params || typeof params !== 'object' || typeof params.uri !== 'string') {
+          return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Invalid params: resource "uri" string is required' } };
         }
-      };
-    }
+        if (params.uri !== SCHEMA_RESOURCE_URI) {
+          return { jsonrpc: '2.0', id, error: { code: -32002, message: `Resource not found: ${params.uri}` } };
+        }
+        const payload = {
+          ...freshnessMeta(schema),
+          ...schema
+        };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            contents: [
+              {
+                uri: SCHEMA_RESOURCE_URI,
+                mimeType: 'application/json',
+                text: JSON.stringify(payload, null, 2)
+              }
+            ]
+          }
+        };
+      }
 
-    return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
+      return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
+    } catch {
+      return { jsonrpc: '2.0', id, error: { code: -32603, message: 'Internal error' } };
+    }
+  }
+
+  return function handleMessage(parsed) {
+    if (Array.isArray(parsed)) {
+      if (parsed.length === 0) {
+        return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
+      }
+      const responses = [];
+      for (const item of parsed) {
+        const res = handleSingleMessage(item);
+        if (res !== null) responses.push(res);
+      }
+      return responses.length > 0 ? responses : null;
+    }
+    return handleSingleMessage(parsed);
   };
 }
 
@@ -390,8 +414,12 @@ export function startMcpServer({ input = process.stdin, output = process.stdout 
       send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
       return;
     }
-    const response = handleMessage(parsed);
-    send(response);
+    try {
+      const response = handleMessage(parsed);
+      send(response);
+    } catch {
+      send({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error' } });
+    }
   };
 
   return new Promise((resolve) => {

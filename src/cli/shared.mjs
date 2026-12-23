@@ -49,10 +49,13 @@ export function freshnessMeta(schema) {
 }
 
 export function resolveScenario(spec) {
-  if (spec === undefined || spec === null || spec === '') {
+  if (typeof spec !== 'string') {
+    return { ok: false, error: 'scenario: must be a string ("01".."12" or scenario id)' };
+  }
+  const str = spec.trim();
+  if (str === '') {
     return { ok: false, error: 'scenario: expected a number 01..12 or scenario id' };
   }
-  const str = String(spec).trim();
   if (/^(?:0?[1-9]|1[0-2])$/.test(str)) {
     const idx = Number(str) - 1;
     return { ok: true, index: idx, number: String(idx + 1).padStart(2, '0'), scenario: WORKLOAD_SCENARIOS[idx] };
@@ -67,6 +70,11 @@ export function resolveScenario(spec) {
   };
 }
 
+function formatRationalTrimmed(rat, maxDecimals = 12) {
+  const raw = rat.toFixed(maxDecimals);
+  return raw.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+}
+
 function normalizeScalar(val, fieldName, { allowNull = false } = {}) {
   if (val === undefined) return { ok: true, provided: false, value: undefined };
   if (val === null) {
@@ -79,7 +87,11 @@ function normalizeScalar(val, fieldName, { allowNull = false } = {}) {
   }
   if (typeof val === 'string') {
     const trimmed = val.trim();
-    if (allowNull && (trimmed === '' || trimmed.toLowerCase() === 'unknown')) {
+    if (trimmed === '') {
+      if (allowNull) return { ok: true, provided: true, value: null };
+      return { ok: false, error: `${fieldName}: must not be empty` };
+    }
+    if (allowNull && trimmed.toLowerCase() === 'unknown') {
       return { ok: true, provided: true, value: null };
     }
     return { ok: true, provided: true, value: trimmed };
@@ -140,7 +152,7 @@ export function runAudit(schema, rawOpts = {}, { defaultQueryUnknown = false } =
   let baseScenario = WORKLOAD_SCENARIOS[0];
   let selectedScenarioId = null;
 
-  if (rawOpts.scenario !== undefined && rawOpts.scenario !== null) {
+  if (rawOpts.scenario !== undefined) {
     const resolved = resolveScenario(rawOpts.scenario);
     if (!resolved.ok) {
       return { ok: false, errors: [resolved.error] };
@@ -161,8 +173,18 @@ export function runAudit(schema, rawOpts = {}, { defaultQueryUnknown = false } =
     if (!r.ok) errors.push(r.error);
   }
 
-  if (rawOpts.spikeMode !== undefined && typeof rawOpts.spikeMode !== 'string') {
-    errors.push('spikeMode: must be one of sync, payload, baseline');
+  let resolvedSpikeMode = baseScenario.spikeMode;
+  if (rawOpts.spikeMode !== undefined) {
+    if (typeof rawOpts.spikeMode !== 'string') {
+      errors.push('spikeMode: must be one of sync, payload, baseline');
+    } else {
+      const trimmedMode = rawOpts.spikeMode.trim();
+      if (!['sync', 'payload', 'baseline'].includes(trimmedMode)) {
+        errors.push(`spikeMode: must be one of sync, payload, baseline (got "${trimmedMode}")`);
+      } else {
+        resolvedSpikeMode = trimmedMode;
+      }
+    }
   }
 
   if (errors.length > 0) {
@@ -186,9 +208,6 @@ export function runAudit(schema, rawOpts = {}, { defaultQueryUnknown = false } =
         ? null
         : baseScenario.incidentQueryGB;
 
-  const resolvedSpikeMode =
-    rawOpts.spikeMode !== undefined ? rawOpts.spikeMode.trim() : baseScenario.spikeMode;
-
   const scenarioInput = {
     ingestedGB: gb.provided ? gb.value : baseScenario.ingestedGB,
     indexedM: eventsM.provided ? eventsM.value : baseScenario.indexedM,
@@ -205,11 +224,11 @@ export function runAudit(schema, rawOpts = {}, { defaultQueryUnknown = false } =
     return { ok: false, errors: sim.errors };
   }
 
-  // Compute sync vs payload divergence on the active spike window/factor (or 24h 5x reference for baseline)
+  // Compute sync vs payload divergence on exact unrounded spike window/factor (or 24h 5x reference for baseline)
   const cmpWin =
-    sim.inputs.spikeMode === 'baseline' ? '24' : sim.inputs.spikeWindowHours.toFixed(4).replace(/\.?0+$/, '');
+    sim.inputs.spikeMode === 'baseline' ? '24' : scenarioInput.spikeWindowHours;
   const cmpFactor =
-    sim.inputs.spikeMode === 'baseline' ? '5' : sim.inputs.spikeFactor.toFixed(4).replace(/\.?0+$/, '');
+    sim.inputs.spikeMode === 'baseline' ? '5' : scenarioInput.spikeFactor;
 
   const syncCmp = simulateHotLogs(schema, {
     ...scenarioInput,
@@ -343,16 +362,57 @@ const BILLING_MAP = {
 };
 
 export function runDrillNewRelic(schema, rawOpts = {}) {
-  const edition = rawOpts.edition !== undefined ? String(rawOpts.edition).trim() : 'standard';
-  const fullUsers = rawOpts.fullUsers !== undefined ? rawOpts.fullUsers : 5;
-  const coreUsers = rawOpts.coreUsers !== undefined ? rawOpts.coreUsers : 0;
-  const billing = rawOpts.billing !== undefined ? String(rawOpts.billing).trim() : null;
+  const errors = [];
 
-  if (billing !== null && !Object.prototype.hasOwnProperty.call(BILLING_MAP, billing)) {
-    return {
-      ok: false,
-      errors: [`billing: must be one of annual, monthly, payg (got "${billing}")`]
-    };
+  let edition = 'standard';
+  if (rawOpts.edition !== undefined) {
+    if (typeof rawOpts.edition !== 'string') {
+      errors.push('edition: must be a string ("standard" or "pro")');
+    } else {
+      edition = rawOpts.edition.trim();
+    }
+  }
+
+  let billing = null;
+  if (rawOpts.billing !== undefined) {
+    if (typeof rawOpts.billing !== 'string') {
+      errors.push('billing: must be a string ("annual", "monthly", or "payg")');
+    } else {
+      const trimmedBilling = rawOpts.billing.trim();
+      if (!Object.prototype.hasOwnProperty.call(BILLING_MAP, trimmedBilling)) {
+        errors.push(`billing: must be one of annual, monthly, payg (got "${trimmedBilling}")`);
+      } else {
+        billing = trimmedBilling;
+      }
+    }
+  }
+
+  const checkIntArg = (val, name, fallback) => {
+    if (val === undefined) return fallback;
+    if (typeof val === 'number') {
+      if (!Number.isSafeInteger(val) || val < 0) {
+        errors.push(`${name}: must be a non-negative integer`);
+        return fallback;
+      }
+      return val;
+    }
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed === '') {
+        errors.push(`${name}: must not be empty`);
+        return fallback;
+      }
+      return trimmed;
+    }
+    errors.push(`${name}: must be a non-negative integer`);
+    return fallback;
+  };
+
+  const fullUsers = checkIntArg(rawOpts.fullUsers, 'fullUsers', 5);
+  const coreUsers = checkIntArg(rawOpts.coreUsers, 'coreUsers', 0);
+
+  if (errors.length > 0) {
+    return { ok: false, errors };
   }
 
   const res = evaluateNewRelicSeats(schema, { edition, fullUsers, coreUsers });
@@ -466,8 +526,8 @@ export function runDrillGrafana(schema, rawOpts = {}) {
       drill: 'grafana',
       status: res.status,
       activeSeries: res.activeSeries.toFixed(0),
-      scrapeIntervalSec: res.scrapeIntervalSec.toFixed(2).replace(/\.?0+$/, ''),
-      dpmPerSeries: res.dpmPerSeries.toFixed(2).replace(/\.?0+$/, ''),
+      scrapeIntervalSec: formatRationalTrimmed(res.scrapeIntervalSec, 12),
+      dpmPerSeries: formatRationalTrimmed(res.dpmPerSeries, 6),
       totalDpm: res.totalDpm.toFixed(0),
       includedSeries: res.includedSeries.toFixed(0),
       billableSeries: res.billableSeries.toFixed(0),

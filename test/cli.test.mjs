@@ -295,3 +295,54 @@ test('CLI/MCP/README hygiene: zero banned words and zero outbound network APIs i
     assert.equal(/node:(?:http|https|net|tls|dns|dgram)/.test(src), false, `Forbidden network module in ${rel}`);
   }
 });
+
+test('CLI regressions (P1-3, P2-5, P2-7): blank/whitespace spike args exit 2, >4-decimal divergence parity, and fractional scrapeIntervalSec', () => {
+  // P1-3: blank and whitespace-only spike arguments must be rejected with exit code 2 (never coerced to 0h / 1x / baseline)
+  const blankCases = [
+    ['audit', '--spike-hours', '', '--json'],
+    ['audit', '--spike-hours', '   ', '--json'],
+    ['audit', '--spike-multiplier', '', '--json'],
+    ['audit', '--spike-multiplier', '   ', '--json'],
+    ['audit', '--spike-mode', '', '--json'],
+    ['audit', '--spike-mode', '   ', '--json']
+  ];
+  for (const args of blankCases) {
+    const res = runBin(args);
+    assert.equal(res.status, 2, `Expected exit 2 for ${JSON.stringify(args)}, got ${res.status} (stdout=${res.stdout})`);
+    assert.equal(res.stdout, '', `Expected empty stdout for ${JSON.stringify(args)}`);
+    const errObj = JSON.parse(res.stderr);
+    assertFreshness(errObj);
+    assert.equal(errObj.code, 'INVALID_ARGUMENT');
+  }
+
+  // P2-5: >4-decimal spikeHours and spikeMultiplier keep exact cent-for-cent parity between vendors and datadogDivergence
+  const hiPrecRes = runBin([
+    'audit',
+    '--baseline-gb', '100000',
+    '--baseline-events-m', '100000',
+    '--commit-m', '100000',
+    '--query-gb', '3000',
+    '--spike-hours', '24.00004',
+    '--spike-multiplier', '5.00004',
+    '--spike-mode', 'sync',
+    '--json'
+  ]);
+  assert.equal(hiPrecRes.status, 0, hiPrecRes.stderr);
+  const hiPrec = JSON.parse(hiPrecRes.stdout);
+  const dd = hiPrec.vendors.find((v) => v.vendor === 'Datadog');
+  assert.equal(hiPrec.datadogDivergence.spikeHours, '24.00004');
+  assert.equal(hiPrec.datadogDivergence.spikeMultiplier, '5.00004');
+  assert.equal(hiPrec.datadogDivergence.syncIncidentCents, dd.incidentCents);
+  assert.equal(hiPrec.datadogDivergence.syncIncidentUSD, dd.incidentUSD);
+  assert.equal(hiPrec.datadogDivergence.syncDeltaCents, dd.deltaCents);
+  assert.equal(hiPrec.datadogDivergence.syncDeltaUSD, dd.deltaUSD);
+
+  // P2-7: positive sub-0.01 scrapeIntervalSec (e.g. 0.001) is preserved verbatim, never formatted as "0"
+  const gfSub = runBin(['drill', 'grafana', '--active-series', '8000', '--scrape-interval', '0.001', '--json']);
+  assert.equal(gfSub.status, 0, gfSub.stderr);
+  const gfData = JSON.parse(gfSub.stdout);
+  assertFreshness(gfData);
+  assert.equal(gfData.scrapeIntervalSec, '0.001');
+  assert.equal(gfData.dpmPerSeries, '60000');
+  assert.equal(gfData.billableSeries, '480000000');
+});

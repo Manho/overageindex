@@ -286,3 +286,226 @@ test('MCP stdio E2E: full lifecycle across initialize (2024-11-05 & 2025-03-26),
   assert.equal(resDoc.revision, schema.revision);
   assert.equal(resDoc.plans.length, 3);
 });
+
+test('MCP stdio E2E regressions (P1-1, P1-2, P1-3, P2-4, P2-5, P2-7): hostile objects, batch arrays, blank spike args, scenario:null, and precision', async () => {
+  const requests = [
+    // P1-1: hostile object with non-function toString on scenario, edition, billing -> isError: true, server stays alive!
+    {
+      jsonrpc: '2.0',
+      id: 101,
+      method: 'tools/call',
+      params: { name: 'audit_log_overage', arguments: { scenario: { toString: 1 } } }
+    },
+    {
+      jsonrpc: '2.0',
+      id: 102,
+      method: 'tools/call',
+      params: { name: 'drill_new_relic_seat_cliff', arguments: { edition: { toString: 1 }, billing: { toString: 1 } } }
+    },
+    // Verify server survived hostile objects cleanly
+    { jsonrpc: '2.0', id: 103, method: 'ping' },
+
+    // P1-2: JSON-RPC 2.0 batch arrays
+    // (a) [ping1, ping2] -> 2-element array
+    [
+      { jsonrpc: '2.0', id: 201, method: 'ping' },
+      { jsonrpc: '2.0', id: 202, method: 'ping' }
+    ],
+    // (b) mixed request + notification batch -> omits notification response
+    [
+      { jsonrpc: '2.0', method: 'notifications/initialized' },
+      { jsonrpc: '2.0', id: 203, method: 'ping' }
+    ],
+    // (c) notification-only batch -> emits NO line at all
+    [{ jsonrpc: '2.0', method: 'notifications/initialized' }],
+    // (d) empty batch [] -> single -32600 error object
+    [],
+
+    // P1-3: blank / whitespace-only spikeHours, spikeMultiplier, spikeMode -> isError: true
+    {
+      jsonrpc: '2.0',
+      id: 301,
+      method: 'tools/call',
+      params: { name: 'audit_log_overage', arguments: { spikeHours: '' } }
+    },
+    {
+      jsonrpc: '2.0',
+      id: 302,
+      method: 'tools/call',
+      params: { name: 'audit_log_overage', arguments: { spikeHours: '   ' } }
+    },
+    {
+      jsonrpc: '2.0',
+      id: 303,
+      method: 'tools/call',
+      params: { name: 'audit_log_overage', arguments: { spikeMultiplier: ' ' } }
+    },
+    {
+      jsonrpc: '2.0',
+      id: 304,
+      method: 'tools/call',
+      params: { name: 'audit_log_overage', arguments: { spikeMode: '   ' } }
+    },
+
+    // P2-4: scenario: null rejected cleanly (must NOT silently populate OpenObserve $240/$268)
+    {
+      jsonrpc: '2.0',
+      id: 401,
+      method: 'tools/call',
+      params: { name: 'audit_log_overage', arguments: { scenario: null } }
+    },
+
+    // P2-5: >4-decimal spikeHours & spikeMultiplier exact divergence parity
+    {
+      jsonrpc: '2.0',
+      id: 501,
+      method: 'tools/call',
+      params: {
+        name: 'audit_log_overage',
+        arguments: {
+          baselineGb: 100000,
+          baselineEventsM: 100000,
+          commitM: 100000,
+          queryGb: 3000,
+          spikeHours: '24.00004',
+          spikeMultiplier: '5.00004',
+          spikeMode: 'sync'
+        }
+      }
+    },
+
+    // P2-7: Grafana scrapeIntervalSec 0.001 preserved without truncating to "0"
+    {
+      jsonrpc: '2.0',
+      id: 601,
+      method: 'tools/call',
+      params: {
+        name: 'drill_grafana_metrics_dpm',
+        arguments: { activeSeries: 8000, scrapeIntervalSec: 0.001 }
+      }
+    }
+  ];
+
+  const { code, stdout, stderr } = await runMcpSession(requests);
+  assert.equal(code, 0, `MCP exited with ${code}; stderr=${stderr}`);
+  assert.equal(stderr, '');
+
+  // 14 input frames minus 1 notification-only batch = 13 output lines
+  const lines = stdout.trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(lines.length, 13, `Expected 13 output frames, got ${lines.length}`);
+
+  // Hostile object checks (id 101, 102) + survival ping (id 103)
+  assert.equal(lines[0].id, 101);
+  assert.equal(lines[0].result.isError, true);
+  assert.equal(lines[1].id, 102);
+  assert.equal(lines[1].result.isError, true);
+  assert.equal(lines[2].id, 103);
+  assert.deepEqual(lines[2].result, {});
+
+  // Batch [ping1, ping2]
+  assert.ok(Array.isArray(lines[3]));
+  assert.equal(lines[3].length, 2);
+  assert.deepEqual(
+    lines[3].map((r) => [r.id, r.result]),
+    [
+      [201, {}],
+      [202, {}]
+    ]
+  );
+
+  // Mixed batch [notification, ping] -> 1-element array
+  assert.ok(Array.isArray(lines[4]));
+  assert.equal(lines[4].length, 1);
+  assert.equal(lines[4][0].id, 203);
+  assert.deepEqual(lines[4][0].result, {});
+
+  // Empty batch [] -> -32600 error object
+  assert.equal(Array.isArray(lines[5]), false);
+  assert.equal(lines[5].id, null);
+  assert.equal(lines[5].error.code, -32600);
+
+  // Blank/whitespace spike args (301..304) and scenario:null (401) -> all isError: true
+  for (const [idx, expectedId] of [
+    [6, 301],
+    [7, 302],
+    [8, 303],
+    [9, 304],
+    [10, 401]
+  ]) {
+    assert.equal(lines[idx].id, expectedId);
+    assert.equal(lines[idx].result.isError, true, `Expected isError: true for id=${expectedId}`);
+    const payload = JSON.parse(lines[idx].result.content[0].text);
+    assertFreshness(payload);
+  }
+
+  // >4-decimal divergence parity (id 501)
+  assert.equal(lines[11].id, 501);
+  assert.equal(lines[11].result.isError, undefined);
+  const p501 = JSON.parse(lines[11].result.content[0].text);
+  const dd501 = p501.vendors.find((v) => v.vendor === 'Datadog');
+  assert.equal(p501.datadogDivergence.syncIncidentCents, dd501.incidentCents);
+  assert.equal(p501.datadogDivergence.syncDeltaCents, dd501.deltaCents);
+
+  // Grafana scrapeIntervalSec 0.001 (id 601)
+  assert.equal(lines[12].id, 601);
+  assert.equal(lines[12].result.isError, undefined);
+  const p601 = JSON.parse(lines[12].result.content[0].text);
+  assert.equal(p601.scrapeIntervalSec, '0.001');
+  assert.equal(p601.dpmPerSeries, '60000');
+});
+
+test('MCP stdio E2E regressions (P2-8): split-chunk multi-byte UTF-8 delivery and unterminated final line on EOF', async () => {
+  const { code, stdout, stderr } = await new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(process.execPath, [binPath, 'mcp'], {
+      cwd: root,
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    let out = '';
+    let err = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (d) => {
+      out += d;
+    });
+    child.stderr.on('data', (d) => {
+      err += d;
+    });
+    child.on('error', rejectPromise);
+    child.on('close', (c) => resolvePromise({ code: c, stdout: out, stderr: err }));
+
+    // Frame 1 contains multi-byte UTF-8 (Chinese + em-dash) split mid-character across Buffer chunks
+    const frame1 = Buffer.from(
+      `${JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'utf8-测试—1',
+        method: 'initialize',
+        params: { protocolVersion: '2025-03-26', clientInfo: { name: '测试客户端—utf8', version: '1.0' } }
+      })}\n`,
+      'utf8'
+    );
+    // Frame 2 is intentionally NOT terminated by '\n' before EOF
+    const frame2 = Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 'eof-final', method: 'ping' }), 'utf8');
+
+    // Split frame1 inside multi-byte UTF-8 bytes
+    const cut1 = frame1.indexOf(Buffer.from('测试', 'utf8')) + 1;
+    const cut2 = cut1 + 3;
+    child.stdin.write(frame1.subarray(0, cut1));
+    setTimeout(() => {
+      child.stdin.write(frame1.subarray(cut1, cut2));
+      setTimeout(() => {
+        child.stdin.write(frame1.subarray(cut2));
+        child.stdin.end(frame2);
+      }, 10);
+    }, 10);
+  });
+
+  assert.equal(code, 0, `MCP exited with ${code}; stderr=${stderr}`);
+  assert.equal(stderr, '');
+  const frames = stdout.trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(frames.length, 2);
+  assert.equal(frames[0].id, 'utf8-测试—1');
+  assert.equal(frames[0].result.protocolVersion, '2025-03-26');
+  assert.equal(frames[1].id, 'eof-final');
+  assert.deepEqual(frames[1].result, {});
+});
