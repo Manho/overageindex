@@ -67,7 +67,7 @@ Example MCP client configuration:
 
 ## Development & Verification Commands
 
-- `npm run build` — Validate `data/pricing-schemas.json` and deterministically build the 8-locale static site (16 canonical pages + `404.html`) into `dist/`.
+- `npm run build` — Validate `data/pricing-schemas.json` and deterministically build the 8-locale static site (16 localized pages, 4 English topic pages and `404.html`) into `dist/`.
 - `npm test` — Run all golden, mutation, i18n, GEO/compliance, table-parity, CLI, MCP, and mock monitor tests.
 - `node scripts/recompute.mjs` — Offline deterministic golden verification ledger.
 - `npm run preview` — Start local static preview server on `http://127.0.0.1:4173`.

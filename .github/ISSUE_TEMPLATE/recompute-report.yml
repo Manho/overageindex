@@ -1,0 +1,82 @@
+name: Recompute report
+description: Tell us how a recomputed bill compared with a real one, or how your team used the result.
+title: "[Recompute] "
+labels: ["recompute-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Did you run your own numbers through the simulator, the CLI or the MCP server? Reports that the result was wrong are as useful as reports that it was right. We count these issues as public evidence of whether the tool works on real bills.
+
+        This issue is public. Round your numbers and leave out invoices, company names, contract terms and account identifiers.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: What did you use?
+      options:
+        - Website
+        - CLI
+        - MCP server
+        - More than one
+    validations:
+      required: true
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Which bill did you recompute?
+      options:
+        - Datadog logs
+        - OpenObserve logs
+        - SigNoz logs
+        - New Relic seats
+        - Grafana Cloud metrics
+        - Better Stack ingest
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How close was the result?
+      options:
+        - Matched the bill
+        - Close, and the difference is explained by items outside the tool's scope
+        - Did not match, and I do not know why
+        - I had no bill to compare with
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Rounded inputs
+      description: A share link, a CLI command or a short list is fine.
+      placeholder: 300 GB, 300M events, 300M committed, 24 hours at 5x
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: What was different?
+      description: The line item and a rough percentage are enough.
+    validations:
+      required: false
+  - type: textarea
+    id: team-use
+    attributes:
+      label: What did your team do with it?
+      description: For example, changed a commitment, added an alert, or nothing.
+    validations:
+      required: false
+  - type: input
+    id: revision
+    attributes:
+      label: Rate card revision
+      description: Shown on https://overageindex.com/pricing-changes/ and in every CLI and MCP result.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you post
+      options:
+        - label: This report contains no invoices, company names, contract terms or account identifiers.
+          required: true

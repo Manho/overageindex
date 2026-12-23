@@ -37,6 +37,19 @@ const ALLOWED_EXTERNAL_URLS = new Set([
   'https://clickhouse.com/pricing/observability'
 ]);
 
+const TOPIC_FILES = [
+  'datadog-log-indexing-cost/index.html',
+  'new-relic-full-user-pricing/index.html',
+  'observability-cost-mcp-server/index.html',
+  'pricing-changes/index.html'
+];
+
+// The project's own repository and package page may be linked from the MCP page and nowhere else.
+const MCP_PAGE_ONLY_URLS = new Set([
+  'https://github.com/Manho/overageindex',
+  'https://www.npmjs.com/package/overageindex'
+]);
+
 const BANNED_SUBSTRINGS = [
   'panelize.dev',
   'cuelock',
@@ -104,6 +117,7 @@ test('Zero banned words, zero panelize.dev or sibling leaks across all built fil
     'index.html',
     'methodology/index.html',
     '404.html',
+    ...TOPIC_FILES,
     'llms.txt',
     'robots.txt',
     'sitemap.xml',
@@ -123,7 +137,7 @@ test('Zero banned words, zero panelize.dev or sibling leaks across all built fil
 });
 
 test('Strict same-origin and hardcoded external URL allowlist across index, methodology, and 404.html', () => {
-  for (const rel of ['index.html', 'methodology/index.html', '404.html']) {
+  for (const rel of ['index.html', 'methodology/index.html', '404.html', ...TOPIC_FILES]) {
     const html = readFileSync(resolve(dist, rel), 'utf8');
     assert.equal(/\sstyle\s*=/i.test(html), false, `Inline style attribute forbidden under strict CSP in ${rel}`);
     const hrefs = extractAllHrefs(html);
@@ -141,7 +155,8 @@ test('Strict same-origin and hardcoded external URL allowlist across index, meth
         continue;
       }
       assert.ok(
-        ALLOWED_EXTERNAL_URLS.has(resolved.href),
+        ALLOWED_EXTERNAL_URLS.has(resolved.href) ||
+          (rel === 'observability-cost-mcp-server/index.html' && MCP_PAGE_ONLY_URLS.has(resolved.href)),
         `Unauthorized external URL in ${rel}: ${resolved.href}`
       );
     }
@@ -149,7 +164,7 @@ test('Strict same-origin and hardcoded external URL allowlist across index, meth
 });
 
 test('Cloudflare <!--email_off--> wraps every mailto link without double nesting', () => {
-  for (const rel of ['index.html', 'methodology/index.html', '404.html']) {
+  for (const rel of ['index.html', 'methodology/index.html', '404.html', ...TOPIC_FILES]) {
     const html = readFileSync(resolve(dist, rel), 'utf8');
     const mailtos = [...html.matchAll(/<a[^>]+href="mailto:[^"]+"[^>]*>[\s\S]*?<\/a>/gi)];
     assert.equal(html.includes('<!--email_off--><!--email_off-->'), false, `Double email_off in ${rel}`);

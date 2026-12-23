@@ -524,11 +524,11 @@ test('i18n(c): Reciprocal hreflang on all 16 pages, 16-URL sitemap.xml with xhtm
     }
   }
 
-  // sitemap.xml 16-URL parity + xhtml:link alternates
+  // sitemap.xml: 16 localized URLs with xhtml:link alternates, plus 4 English-only topic pages without them
   const sitemap = readFileSync(resolve(dist, 'sitemap.xml'), 'utf8');
   assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 16, `Expected 16 URLs in sitemap.xml, got ${locs.length}`);
+  assert.equal(locs.length, 20, `Expected 20 URLs in sitemap.xml, got ${locs.length}`);
   assert.equal(sitemap.includes('404'), false);
   assert.equal(sitemap.includes('.html'), false);
 
