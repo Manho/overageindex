@@ -1,5 +1,5 @@
 // Simplified Chinese (zh-CN) single-source dictionary for OverageIndex v2.0.
-// Authentic Mainland Cloud / SRE / FinOps terminology; zero marketing fluff.
+// Human-first Chinese engineer plain speech: zero translationese, zero bureaucratic audit jargon, 100% rate-card precision.
 
 const zhCN = {
   meta: {
@@ -11,510 +11,549 @@ const zhCN = {
     shortLabel: '简中',
     homePath: '/zh-cn/',
     methodologyPath: '/zh-cn/methodology/',
-    title: 'OverageIndex — 30天热日志与突发账单模拟器',
-    methodologyTitle: '方法论、覆盖边界与修订日志 — OverageIndex',
+    title: 'OverageIndex — 云日志月账单与故障流量暴增试算器',
+    methodologyTitle: '计费说明、厂商范围与价格更新记录 — OverageIndex',
     methodologyDescription:
-      'OverageIndex 的确定性定点十进制算费规则、8 家云观测厂商覆盖边界表、公开标价修订日志与赞助独立性声明。',
+      'OverageIndex 的精确小数算费规则、9 家云观测厂商纳入与排除说明、官网公开价更新记录及独立性声明。',
     notFoundTitle: '404 — 页面未找到 — OverageIndex',
-    h1: '30天热日志与突发账单模拟器',
+    h1: '云日志月账单与故障流量暴增试算器',
     tagline:
-      '基于已核验的公开标价、定点十进制精确算法与零遥测架构，对比 30 天全量索引热日志账单与突发故障流量成本。'
+      '算清一次接口重试风暴或误打大段 JSON，会让月底的 30 天云日志账单多花多少钱——基于 Datadog、OpenObserve、SigNoz 官网公开价，纯浏览器本地计算，零数据上传。'
   },
   nav: {
     primaryAria: '主导航',
-    simulator: '模拟计算',
-    methodology: '方法论',
+    simulator: '账单试算',
+    methodology: '计费说明与出处',
     langAria: '选择语言',
-    edition: '合成示例 · 公开标价 · 核验于 {verifiedAt}',
-    deckPrefix: '固定 30 天（720h）· 美国区公开标价 · 100% 索引 · $0 · 支持本地离线 CLI 复算（',
-    deckSuffix: '）'
+    edition: '示例测算 · 基于厂商官网公开价 · {verifiedAt} 核对',
+    deck: '算清一次线上故障或重试风暴，会让 30 天可查云日志月账单在 Datadog、OpenObserve 和 SigNoz 上多花多少钱。'
   },
   hero: {
-    clause: {
-      p1: '模拟每月基线摄取 ',
-      p2: ' GB 与 ',
-      p3: ' M 索引事件，Datadog 月度承诺量 ',
-      locked: '已锁定',
-      p4: ' 为 ',
-      p5: ' M，OpenObserve 查询扫描量 ',
-      p6: ' GB ',
-      p7: '，在以下场景下：'
+    inputs: {
+      gbLabel: '平时每月日志量',
+      gbUnit: 'GB/月',
+      gbHint: '风平浪静的正常月份里，所有服务写入的日志总大小',
+      eventsLabel: '平时每月可检索条数',
+      eventsUnit: '百万条 (M)',
+      eventsHint: '保留 30 天随时可搜的日志总行数（按每条约 1 KB 算，300 GB ≈ 300M 条）',
+      commitLabel: 'Datadog 提前包月额度',
+      commitUnit: 'M · 故障期锁定',
+      commitHint: '你在 Datadog 预购的月度条数包；月中突发故障来不及改合同，超出部分按超额价算',
+      queryLabel: '每月查日志扫描量（OpenObserve）',
+      queryUnit: 'GB/月',
+      queryHint: '刷监控面板与排障搜日志扫过的数据量；不确定可点右侧“不清楚”'
     },
-    gbAria: '基线日志摄取量（GB）',
-    eventsAria: '索引事件数（百万条）',
-    commitAria: '锁定的 Datadog 月度承诺量（百万条）',
-    queryAria: 'OpenObserve 查询扫描量（GB）',
-    unknownPlaceholder: '未知',
-    unknownBtn: '未知',
-    presetsAria: '突发流量预设',
-    preset24Sync: '24h 5× · 事件同步 5×',
-    preset24Payload: '24h 5× · 仅负载膨胀',
-    preset72Sync: '72h 5× · 事件同步 5×',
-    presetBase: '基线（无突发）',
-    scenariosAria: '12 组已审计工作负载场景',
-    resetBtn: '重置',
+    gbAria: '平时每月日志写入量（GB）',
+    eventsAria: '平时每月可检索日志条数（百万条）',
+    commitAria: '锁定的 Datadog 提前包月条数额度（百万条）',
+    queryAria: 'OpenObserve 每月查日志扫描量（GB）',
+    unknownPlaceholder: '不清楚',
+    unknownBtn: '不清楚',
+    presetsAria: '常见故障暴增场景',
+    preset24Sync: '故障 24h · 条数暴增 5×',
+    preset24Payload: '故障 24h · 单条变大 5×',
+    preset72Sync: '故障 72h · 周末连爆 5×',
+    presetBase: '正常月份（无故障）',
+    scenariosAria: '12 组常见真实场景预设',
+    resetBtn: '恢复默认',
     scenarios: {
-      'retry-storm-24h-sync': '01 · 24h 5× 重试风暴（事件同步）',
-      'json-bloat-24h-payload': '02 · 24h 5× JSON 膨胀（仅负载）',
-      'weekend-loop-72h-sync': '03 · 72h 5× 周末死循环（事件同步）',
-      'steady-baseline-300': '04 · 稳态基线（300 GB / 300M）',
-      'early-team-80gb-floor': '05 · 早期团队 80 GB（$49 最低消费）',
-      'signoz-floor-edge-122-5': '06 · SigNoz 保底临界点（122.5 GB）',
-      'ondemand-low-scan-3k': '07 · 纯按需低扫描（Q=3k）',
-      'exact-crossover-4-5k': '08 · 精确交叉点（Q=4.5k，$255）',
-      'heavy-dashboard-scan-6k': '09 · 高频看板扫描（Q=6k）',
-      'oo-query-unknown-refused': '10 · OO 查询量未知（拒绝汇总）',
-      'recommit-flip-30m-10kb': '11 · 次月重签翻转点（30M / 10KB）',
-      'high-volume-fleet-2400': '12 · 高吞吐集群（2,400 GB）'
+      'retry-storm-24h-sync': '01 · 接口重试风暴：24 小时日志条数暴增 5 倍',
+      'json-bloat-24h-payload': '02 · 误打大段 JSON：24 小时单条日志变大 5 倍',
+      'weekend-loop-72h-sync': '03 · 周末死循环没人管：连爆 72 小时（条数 5 倍）',
+      'steady-baseline-300': '04 · 平时正常月份：300 GB / 3 亿条（无故障）',
+      'early-team-80gb-floor': '05 · 小团队低用量：80 GB（触发 SigNoz $49 保底）',
+      'signoz-floor-edge-122-5': '06 · SigNoz 刚好用满 $49 保底线（122.5 GB）',
+      'ondemand-low-scan-3k': '07 · 不包月纯按量 · 查日志较少（月扫 3,000 GB）',
+      'exact-crossover-4-5k': '08 · 查询费追平点：OO = DD（扫 4,500 GB，$255）',
+      'heavy-dashboard-scan-6k': '09 · 监控大盘高频轮询（月扫 6,000 GB）',
+      'oo-query-unknown-refused': '10 · 不清楚每月查多少日志（OO 暂不算总价）',
+      'recommit-flip-30m-10kb': '11 · 单条 10 KB 大日志（3,000 万条 · 次月打平）',
+      'high-volume-fleet-2400': '12 · 大流量生产集群（2,400 GB / 包月 20 亿条）'
     }
   },
   verdict: {
-    kicker: '同样 +{extraGB} GB 突发 · Datadog 账单差额',
-    syncLabel: '事件数同步 5×',
-    payloadLabel: '仅负载字节增长',
-    overageNote: '+{amount} 超额索引费',
-    zeroOverageNote: '$0.00 超额索引费',
-    svgAria: 'Datadog 事件同步 5 倍与仅负载增长的账单增量比例对比图'
+    kicker: '同样多写 +{extraGB} GB 日志 · Datadog 多掏的钱差了',
+    syncLabel: '条数暴增 5×（如重试风暴）',
+    payloadLabel: '单条变大 5×（如打大 JSON）',
+    overageNote: '含 +{amount} 条数超额费',
+    zeroOverageNote: '$0.00 条数超额费',
+    plainExplain:
+      'SigNoz（$0.40/GB）和 OpenObserve（$0.70/GB）按日志体积收钱，多写 40 GB 固定多花 +$16 或 +$28。Datadog 除了收 $0.10/GB 写入费，超出包月额度的每百万条还要按 $3.75 计费（比包月价 $3.00 贵 25%）——所以重试风暴多打 4,000 万条日志，会直接多扣 $150 条数超额费。',
+    svgAria: 'Datadog 条数暴增 5 倍与单条体积变大 5 倍的多出费用对比图'
+  },
+  glossary: {
+    summary: '▸ 不熟云日志计费？30 秒看懂这 4 个词',
+    toggleLabel: '展开说明',
+    items: [
+      {
+        term: '1. 日志体积（GB）vs 可检索条数（M）',
+        body: '云日志常见两种收钱方式：一种按总体积（GB）算，像寄快递称重；另一种按可检索条数（M = 百万条，即官网说的 Indexed Events）按行收费。短日志条数极多但体积不大，按条收费时账单会涨得非常快。'
+      },
+      {
+        term: '2. 提前包月额度（Commit）与超额价',
+        body: '用 Datadog 保留 30 天可查日志时，团队通常会月初预购固定条数包（月付公开价 $3.00/百万条），没用完也照扣。一旦某天线上故障把额度打穿，超出的条数按 $3.75/百万条（贵 25%）收超额费。'
+      },
+      {
+        term: '3. 条数暴增 vs 单条变大',
+        body: '接口超时引发疯狂重试，会让日志行数翻几倍（条数暴增），直接打穿条数额度；而不小心把大段 JSON 打进一条日志里，总体积虽然也涨了，但行数没变（单条变大），不会触发按条超额费。'
+      },
+      {
+        term: '4. 查日志扫描量（Query GB）与月最低消费',
+        body: 'OpenObserve 写入费较低（按量 $0.70/GB），但每次搜日志、刷看板会按扫过的数据量收 $0.01/GB 查询费；SigNoz 团队版不收按条费和查询费（一口价 $0.40/GB），但整个账号每月有 $49 最低消费保底。'
+      }
+    ]
   },
   ledger: {
-    sectionAria: '30 天热日志对账明细表',
-    heading: '附表 A · 30 天全量索引热日志对比（固定字母顺序）',
-    tableAria: '附表 A 30 天热日志对账表',
-    colVendor: '厂商与公开标价口径',
-    colBase: '基线（30天）',
-    colInc: '突发月（30天）',
-    colDelta: '增量（30天）与超额拆分',
-    scopeReadout: '{gb} GB · {events}M 事件 · 修订 {rev}{stale}',
-    staleTag: ' · 数据已过期',
-    formulaToggle: '▸ 计算公式与已核验出处',
+    sectionAria: '30 天云日志月账单对比表',
+    heading: '30 天可检索日志月账单对比（Datadog · OpenObserve · SigNoz）',
+    tableAria: '30 天云日志月账单对比明细表',
+    colVendor: '厂商与计费方式',
+    colBase: '平时月账单',
+    colInc: '故障月账单',
+    colDelta: '因故障多花的钱',
+    scopeReadout: '故障月：{gb} GB · {events}M 条 · 价格表 {rev}{stale} · 按字母排',
+    staleTag: ' · 输入有误，暂显旧值',
+    formulaToggle: '▸ 查看算式与官网价格链接',
     totalLabel: '合计',
-    verifiedPrefix: '核验于',
-    totalRefused: '拒绝汇总',
-    refusedQUnknown: '拒绝（Q 未知）',
-    ingestPrefix: '仅摄取 {amount}',
-    ingestDeltaOnly: '仅摄取增量 {amount}',
-    floorActive: '已触发 $49 最低消费',
-    unknownRefused: '未知（拒绝汇总）',
-    captionOverage: '+{amount} 按需索引超额费',
-    captionDdIngestOnly: '仅摄取增量 · $0.00 索引超额',
-    captionLinearIngest: '线性摄取计费 · 无超额惩罚档',
-    captionFloorAbsorbed: '已包含在 $49 最低消费内',
-    captionNoSpike: '未叠加突发流量',
+    verifiedPrefix: '核对日期',
+    totalRefused: '暂不算总价',
+    refusedQUnknown: '需填查询扫描量',
+    ingestPrefix: '仅写入费：{amount}',
+    ingestDeltaOnly: '仅写入费增加 {amount}',
+    floorActive: '按 $49 月最低消费计',
+    unknownRefused: '未填写（暂不算总价）',
+    captionOverage: '含 +{amount} 条数超额费（$3.75/M）',
+    captionDdIngestOnly: '仅多出写入费 · 条数未超额度',
+    captionLinearIngest: '按 GB 实算 · 无超额加价',
+    captionFloorAbsorbed: '仍在 $49 月最低消费额度内',
+    captionNoSpike: '正常月份（无故障）',
     planContractBasis: {
       'dd.logs.standard.monthly':
-        '按月承诺量 + 按需超额费（显式假设组合；承诺量在突发切换期间保持锁定）',
+        '写入 $0.10/GB + 包月 $3.00/百万条 + 超额 $3.75/百万条（月中突发故障期间包月额度保持不变）',
       'oo.cloud.ondemand':
-        '按需月度公开标价（摄取 $0.70/GB + 查询扫描 $0.01/GB；12 个月 $0.50/GB 合约另行标注）',
+        '按量付费：写入 $0.70/GB + 查日志扫描 $0.01/GB（若签 1 年合约写入价为 $0.50/GB）',
       'signoz.teams.monthly.logsOnly':
-        '独立纯日志账号口径（账户级 $49/月最低消费；已有其他信号消耗的账号仅计增量）'
+        '一口价 $0.40/GB 含 30 天保留（账号月最低消费 $49；若已用它跑指标或链路，共同抵扣这 $49 保底）'
     },
     lineLabels: {
-      'dd.logs.standard.monthly:ingest': '日志摄取（Ingest）',
-      'dd.logs.standard.monthly:index': '索引日志事件（30天）',
-      'oo.cloud.ondemand:ingest': '日志摄取（默认 30 天保留）',
-      'oo.cloud.ondemand:query': '查询扫描数据量',
-      'signoz.teams.monthly.logsOnly:ingest': '日志摄取与 30 天保留'
+      'dd.logs.standard.monthly:ingest': '日志写入费（$0.10/GB）',
+      'dd.logs.standard.monthly:index': '可检索日志条数（30天）',
+      'oo.cloud.ondemand:ingest': '日志写入费（含 30 天保留）',
+      'oo.cloud.ondemand:query': '查日志扫描数据量',
+      'signoz.teams.monthly.logsOnly:ingest': '日志写入与 30 天保留'
     },
-    avgBytesDerived: '推算均值：{base} B/事件{inc}',
-    avgBytesArrow: ' → {inc} B/事件',
-    avgBytesNA: '推算均值：不适用（0 索引事件）',
-    inMemoryNote: '纯浏览器内存计算 · 0 出站网络请求',
-    shareBtn: '分享链接（#fragment）',
-    copyMdBtn: '复制 Markdown 对账单',
+    avgBytesDerived: '折算单条大小：{base} B/条{inc}',
+    avgBytesArrow: ' → {inc} B/条',
+    avgBytesNA: '折算单条大小：不适用（0 条）',
+    inMemoryNote: '纯浏览器本地计算 · 0 网络请求',
+    shareBtn: '生成分享链接',
+    copyMdBtn: '复制 Markdown 测算表',
     copiedFeedback: '已复制到剪贴板。',
-    manualCopyFeedback: '已生成至预览框（请手动复制）。',
-    appliedHashFeedback: '已将 #fragment 写入地址栏（仅限本地客户端）。',
-    sharePanelTitle: '客户端 URL 片段（#fragment）预览：',
-    sharePanelNoteBefore: '依据 RFC 3986，浏览器不会将 ',
+    manualCopyFeedback: '已在下方生成（请手动复制）。',
+    appliedHashFeedback: '已更新浏览器地址栏（仅本地 # 参数）。',
+    sharePanelTitle: '本地分享链接（#fragment）预览：',
+    sharePanelNoteBefore: '根据浏览器规范（RFC 3986），网址 ',
     sharePanelNoteAfter:
-      ' 参数发送至任何 Web 服务器，但该片段可能留在本地浏览历史、跨设备同步或接收方设备中。请勿填入密钥、客户名称或私密商务折扣。',
-    shareRoundLabel: '数值取整为整数',
-    shareDrillsLabel: '包含演练 A/B 与 Better Stack 参数',
+      ' 后面的参数不会发给任何服务器，但会留在本地浏览记录及你发给别人的链接里。请勿填入公司内部名称或私密折扣价。',
+    shareRoundLabel: '把参数四舍五入为整数',
+    shareDrillsLabel: '同时带上 New Relic、Grafana 与 Better Stack 参数',
     sharePreviewAria: '分享链接预览',
-    copyShareBtn: '复制分享链接',
-    applyHashBtn: '写入当前地址栏 #fragment',
-    mdPreviewLabel: 'Markdown 对账单导出（含官方出处、排除项与强制法律免责声明）：'
+    copyShareBtn: '复制链接',
+    applyHashBtn: '写入当前地址栏',
+    mdPreviewLabel: 'Markdown 费用明细导出（含计算公式、官网链接与免责声明）：'
   },
   drawers: {
-    customSummary: '▸ 自定义突发窗口与突发期查询扫描量 · 当前：{active} · 突发期 Q = {q}',
-    editLabel: '编辑',
-    windowLabel: '突发时长（0–720h）',
-    factorLabel: '峰值倍率（>=1×）',
-    modeLabel: '突发模式',
-    modeAria: '突发流量模式',
-    modeSync: '事件数与体积同步放大',
-    modePayload: '仅单条负载字节增大（事件数不变）',
-    modeBaseline: '基线（无突发）',
-    modeSyncShort: '事件同步',
-    modePayloadShort: '仅负载',
-    modeBaselineShort: '基线',
-    modeBaselineDesc: '0h（基线）',
+    customSummary: '▸ 自定义故障持续几小时、翻几倍及故障期查日志量 · 当前：{active} · 故障期扫描 = {q}',
+    editLabel: '修改参数',
+    windowLabel: '故障持续时长（0–720 小时）',
+    factorLabel: '流量放大倍数（>=1×）',
+    modeLabel: '故障放大方式',
+    modeAria: '故障期间什么在增长',
+    modeSync: '日志条数与体积一起翻倍',
+    modePayload: '只有单条日志变大（总条数不变）',
+    modeBaseline: '无故障（平时正常月）',
+    modeSyncShort: '条数暴增',
+    modePayloadShort: '单条变大',
+    modeBaselineShort: '无故障',
+    modeBaselineDesc: '0h（无故障）',
     modeActiveDesc: '{hours}h × {factor}×（{mode}）',
-    incQueryLabel: '突发期 OO 查询量（GB）',
-    unknownText: '未知',
-    recommitSummary: '▸ 次月重新签约翻转点（不改变当月锁定承诺量 C）· 盈亏平衡点：{events}M 事件（{bytes}）',
-    inspectLabel: '展开',
-    recommitTableAria: '次月重签翻转点对照表',
-    colIndexedEvents: '索引事件数（G=300 GB）',
-    colDdRecommit: 'Datadog 次月重签（C=I）',
-    colSzStandalone: 'SigNoz 独立账号',
-    colDdLocked: 'Datadog 锁定 C={commit}M',
-    bPerEvt: '{bytes} B/事件',
+    incQueryLabel: '故障月 OO 查日志扫描量（GB）',
+    unknownText: '不清楚',
+    recommitSummary:
+      '▸ 如果下个月重新调整 Datadog 包月额度呢？ · 单条日志达 10 KB 以上（300 GB 仅 {events}M 条 / {bytes}）时 Datadog 才会追平 SigNoz',
+    inspectLabel: '展开对比',
+    recommitTableAria: '下月重调 Datadog 包月额度的费用打平对比表',
+    colIndexedEvents: '可检索条数（固定 300 GB）',
+    colDdRecommit: 'Datadog 下月按实重签',
+    colSzStandalone: 'SigNoz 纯日志账号',
+    colDdLocked: 'Datadog 保持 {commit}M 包月',
+    bPerEvt: '{bytes} B/条',
     recommitNoteSSR:
-      '在 G = 300 GB 条件下，仅当次月重新签约时，翻转点出现在 30M 事件（10,000 B/事件，$120.00）。若当月承诺量锁定在 300M，Datadog 仍维持 $930.00。SigNoz 已有账号增量公式：max($49, 原消费 + 新增) − max($49, 原消费)（如原 $40 + 新增日志 $20 = +$11.00）。',
+      '同样每月 300 GB 日志，只有当单条日志平均长达 10,000 B（总共仅 3,000 万条）且下个月把包月额度刚好调到 3,000 万条时，Datadog（$120.00）才会追平 SigNoz。若当前合同锁在 3 亿条，Datadog 仍需付 $930.00。另外，若你的 SigNoz 账号原本已有 $40 指标/链路消费，新增 $20 日志只需补差价 +$11.00（凑满 $49 保底后的超出部分）。',
     recommitNoteRuntime:
-      '在 G = 300 GB 条件下，仅当次月重新签约时，翻转点出现在 30M 事件（10,000 B/事件，$120.00）。在锁定 {commit}M 承诺量下，Datadog 承诺基线不会因突发自动改写。SigNoz 已有账号增量公式：max($49, 原消费 + 新增) − max($49, 原消费)，例如原 $40 + 新增日志 $20 = +$11.00。'
+      '同样每月 300 GB 日志，只有当单条日志平均长达 10,000 B（仅 3,000 万条）且下个月重新调低包月额度时，Datadog 才会与 SigNoz 在 $120.00 打平。在当前已锁定的 {commit}M 包月额度下，当月账单不会自动缩水。SigNoz 已有账号新增日志的实际增量公式：max($49, 原消费 + 新增) − max($49, 原消费)，如原消费 $40 + 新增日志 $20 = 实付多出 +$11.00。'
   },
   crossover: {
-    sectionAria: '查询扫描量成本交叉点',
-    heading: '附表 A.2 · 查询扫描量交叉点（OpenObserve 对比 Datadog 纯按需）',
-    meta: '固定 G = 300 GB · I = 60M 事件 · C = 0M',
-    plateTitle: '30 天账单（$）与查询扫描量（GB）关系',
-    plateRight: '交叉点：4,500 GB（$255.00）',
-    svgAria: 'OpenObserve 与 Datadog 纯按需在 4,500 GB 和 $255 处的成本交叉图',
-    svgDdLabel: 'Datadog 按需 $255.00',
-    svgCrossLabel: '交叉点：4,500 GB',
-    svgSlopeLabel: '+$15 / 1,500 GB',
-    tableAria: '查询扫描量交叉点明细',
-    colQueryScan: '查询扫描量（Q）',
+    sectionAria: 'OpenObserve 与 Datadog 查询费反超临界点',
+    heading: '查日志扫多少数据，OpenObserve 总账单才会反超 Datadog？',
+    meta: '对比条件：每月 300 GB · 6,000 万条日志 · Datadog 不包月纯按量',
+    intro:
+      'OpenObserve 写入便宜（$0.70/GB），但每次搜日志、刷监控看板要按扫描的数据量收 $0.01/GB。在 300 GB、6,000 万条日志且不包月的场景下，每月查日志扫过的数据一旦超过 4,500 GB（$255.00），总费用就会反超 Datadog 纯按量；而 SigNoz 查日志不收费，固定为 $120.00。',
+    plateTitle: '30 天总账单（$）随每月查询扫描量（GB）的变化',
+    plateRight: '打平点：扫描 4,500 GB（$255.00）',
+    svgAria: 'OpenObserve 与 Datadog 纯按量在扫描 4,500 GB、$255 处费用交叉的折线图',
+    svgDdLabel: 'Datadog 纯按量 $255.00',
+    svgCrossLabel: '追平点：4,500 GB',
+    svgSlopeLabel: '每多扫 1,500 GB +$15',
+    tableAria: '不同查询扫描量下的三家账单对比',
+    colQueryScan: '每月查日志扫描量',
     colOO: 'OpenObserve',
-    colDd: 'Datadog (C=0)',
-    colDiff: 'OO 与 DD 差值',
-    colSzRef: 'SigNoz 参考',
-    loadAria: '载入查询扫描交叉点参数',
-    loadBtn: '载入 Q = {q} GB',
-    note: '示例：G = 300 GB，I = 60M 事件，C = 0（纯按需）。查询扫描量每增加 +1,500 GB，OpenObserve 账单增加 +$15.00；仅 Datadog 与 OpenObserve 在 4,500 GB（$255.00）处交叉，而 SigNoz 始终保持 $120.00。'
+    colDd: 'Datadog（不包月）',
+    colDiff: 'OO 比 DD 多/少',
+    colSzRef: 'SigNoz（免查询费）',
+    loadAria: '把该查询扫描量载入上方主计算器',
+    loadBtn: '代入扫描 {q} GB',
+    note: '监控面板或人工排障每多扫 1,500 GB 日志，OpenObserve 账单增加 +$15.00。点上方按钮可将该组数字直接代入主表。'
   },
   drills: {
-    sectionAria: '独立高频计量断崖演练',
-    heading: '独立计量断崖 · 席位上限与抓取频率放大效应',
-    meta: '分项厂商标价演练（不计入附表 A 热日志总额）',
+    sectionAria: '另外两个常见的云监控账单跳档点',
+    heading: '另外两个容易踩坑的计费点：席位跳档与高频抓取翻倍',
+    meta: '独立官网价格试算（不计入上方日志月账单）',
     nr: {
-      title: '演练 A · New Relic 席位断崖（5 → 6）',
-      shareBtn: '分享演练 A',
-      svgAria: 'New Relic 从 5 个升至 6 个全功能席位的成本断崖示意图',
-      svg5Std: '5 席 Standard: $406',
-      svg6Cap: '第 6 席：超 Standard 上限（最多 5 席）',
-      svgProDelta: 'Pro 增量：至少 +$1,688 (+416%)',
-      svgStdFoot: 'Standard（仅席位）',
-      svgProFoot: 'Pro：年付 $2,094 · 月付 $2,345.28 · 按需 $2,512.80',
-      presetsAria: 'New Relic 席位预设',
-      p5: '5 席 Std ($406)',
-      p6Std: '第 6 席 Std（断崖）',
-      p5Core: '5+1 Core ($455)',
-      p6Pro: '6 席 Pro ($2,094+)',
-      editionLabel: '版本',
-      editionAria: 'New Relic 版本',
-      optStd: 'Standard（最多 5 个 Full 席位）',
+      title: 'New Relic 第 6 个全权限席位跳档（5 人 → 6 人）',
+      intro:
+        'New Relic Standard 版最多只允许开 5 个全权限（Full）工程师席位（合计 $406/月）。当团队第 6 个工程师也需要完整排障权限时，整套账号必须全部升到 Pro 版（至少 $2,094/月）——除非第 6 个人改用权限受限的 $49 Core 席位（合计 $455/月）。',
+      shareBtn: '分享 New Relic 测算',
+      svgAria: 'New Relic 从 5 个 Standard 席位 $406 跳升至 6 个 Pro 席位 $2,094 以上的示意图',
+      svg5Std: '5 人 Standard：$406',
+      svg6Cap: '第 6 个全权限：触发 Standard 5 人封顶',
+      svgProDelta: '整号升 Pro：每月至少多花 +$1,688 (+416%)',
+      svgStdFoot: 'Standard 版（仅算席位费）',
+      svgProFoot: '6 人 Pro 版：年付折月 $2,094 · 月付 $2,345.28 · 按需 $2,512.80',
+      presetsAria: 'New Relic 团队人数预设',
+      p5: '5 人 Std ($406)',
+      p6Std: '加第 6 人（撞上限）',
+      p5Core: '5 Full + 1 Core ($455)',
+      p6Pro: '6 人全升 Pro ($2,094+)',
+      editionLabel: '套餐版本',
+      editionAria: 'New Relic 套餐版本',
+      optStd: 'Standard（上限 5 个 Full）',
       optPro: 'Pro 版本',
-      fullLabel: 'Full 席位：',
+      fullLabel: 'Full 全权限：',
       coreLabel: 'Core ($49)：',
-      decFullAria: '减少 Full 用户数',
-      incFullAria: '增加 Full 用户数',
-      fullAria: 'Full 用户数',
-      decCoreAria: '减少 Core 用户数',
-      incCoreAria: '增加 Core 用户数',
-      coreAria: 'Core 用户数',
+      decFullAria: '减少 1 个 Full 席位',
+      incFullAria: '增加 1 个 Full 席位',
+      fullAria: 'Full 全权限人数',
+      decCoreAria: '减少 1 个 Core 席位',
+      incCoreAria: '增加 1 个 Core 席位',
+      coreAria: 'Core 受限席位人数',
       perMo: '/ 月',
-      stdTag: 'Standard · {full} Full，{core} Core',
-      proTag: 'Pro 版本 · {full} Full，{core} Core',
-      overLimitStamp: '超出上限 · 拒绝按 Standard 计费',
-      switchProBtn: '手动切换至 Pro（{full} Full）→',
+      stdTag: 'Standard · {full} 个 Full，{core} 个 Core',
+      proTag: 'Pro 版本 · {full} 个 Full，{core} 个 Core',
+      overLimitStamp: '超出 STANDARD 版 5 个全权限席位上限',
+      switchProBtn: '查看整号升至 Pro 的费用（{full} 人）→',
       overLimitMsg:
-        'Standard 版本上限为 {max} 个 Full 用户，且同一账户不可混用 Standard 与 Pro 的 Full 席位。请显式切换至 Pro 版本，或改配权限受限的 Core 席位（$49/席）。',
-      altPrefix: '替代参考：',
-      tryCoreBtn: '对比 5 Full + 1 Core（{amount}）',
+        'Standard 版最多只能开 {max} 个 Full 全权限席位，且同一个账号不能混搭 Standard 和 Pro 席位。你只能把所有人一起升到 Pro 版，或者给第 6 位同事分配权限受限的 Core 席位（$49/人）。',
+      altPrefix: '省钱折中方案：',
+      tryCoreBtn: '试试 5 Full + 1 Core（{amount}）',
       stdNoteSSR:
-        '{formula}。新增第 6 个 Full 用户会触发 Standard 版本上限（拒绝静默升级）；显式切换至 Pro 后为 $2,094.00（年付折合月费）/ $2,345.28（月付）/ $2,512.80（按需）。低权限参考：5 Full + 1 Core = ',
-      stdNoteRuntime: '{formula}。低权限参考：5 Standard Full + 1 Core = ',
-      seatsOnlySuffix: '。仅计席位费，不含数据摄取费。',
-      proTableAria: 'New Relic Pro 计费周期对照',
-      colCadence: 'Pro 付费周期',
-      colMonthly: '月度合计',
-      colDeltaVs5: '相对 5 席 Std 增量',
+        '{formula}。开第 6 个 Full 席位会撞上 Standard 版 5 人上限（工具不会偷偷帮你默认升级）；若整号升到 Pro 版，6 人月费为 $2,094.00（年付折月）至 $2,512.80（按需）。受限权限折中方案：5 Full + 1 Core = ',
+      stdNoteRuntime: '{formula}。受限权限折中方案：5 Standard Full + 1 Core = ',
+      seatsOnlySuffix: '。此处仅算人员席位费，不含超出 100 GB 免费额度后的数据写入费。',
+      proTableAria: 'New Relic Pro 付款方式对比',
+      colCadence: 'Pro 版付款方式',
+      colMonthly: '每月席位总价',
+      colDeltaVs5: '比 5 人 Std 多花',
       proCadences: {
-        annualMonthlyEquiv: 'Pro 年付预缴（折合月费）',
-        monthlyBilling: 'Pro 按月计费',
-        payAsYouGo: 'Pro 按需付费（Pay-As-You-Go）'
+        annualMonthlyEquiv: 'Pro 按年预付（折合每月）',
+        monthlyBilling: 'Pro 按月付费',
+        payAsYouGo: 'Pro 纯按需付费（Pay-As-You-Go）'
       },
-      perSeat: '/席',
-      proNotePrefix: '低权限参考：5 Standard Full + 1 Core = ',
-      sourcesToggle: '▸ 已核验出处（New Relic）',
-      invalidStamp: '输入无效'
+      perSeat: '/人',
+      proNotePrefix: '受限权限折中方案：5 Standard Full + 1 Core = ',
+      sourcesToggle: '▸ 查看官网价格链接（New Relic）',
+      invalidStamp: '请检查输入数值'
     },
     gf: {
-      title: '演练 B · Grafana 抓取间隔（60s → 15s）',
-      shareBtn: '分享演练 B',
-      svgAria: 'Grafana Cloud DPM 计费时间序列标尺图',
-      svgIncluded: '含 10k 免费',
-      svgBillable: '{n} 计费序列',
-      svgPreview15s: '15s 预览：32k → $143/月',
-      svgExcess: '+{excess} 超额 → {cost}/月',
-      svgWithinFree: '在 10k 免费额内（15s → 32k / $143）',
-      svgSeriesAxis: '50k 序列',
-      presetsAria: 'Grafana 抓取间隔预设',
-      p60: '60s · 1×',
-      p30: '30s · 2×',
-      p15: '15s · 4× ($143)',
-      p10: '10s · 6× ($247)',
-      seriesLabel: 'P95 活跃序列数',
+      title: 'Grafana 指标抓取间隔翻倍陷阱（60 秒 → 15 秒）',
+      intro:
+        'Grafana Cloud Pro 套餐自带的 10,000 条免费指标额度，默认你每 60 秒抓取一次（每分钟写 1 个点）。如果有人把 Prometheus 的 scrape_interval 改成 15 秒，每分钟写入点数会翻 4 倍——哪怕一条新指标都没加，原本免费的 8,000 条指标也会被折算成 32,000 条计费（每月多花约 $143）。',
+      shareBtn: '分享 Grafana 测算',
+      svgAria: 'Grafana Cloud 在 15 秒抓取间隔下折算计费指标数冲破 1 万免费额度的标尺图',
+      svgIncluded: '1 万条免费线',
+      svgBillable: '折算 {n} 条计费',
+      svgPreview15s: '若改 15 秒抓取：折算 3.2 万条 → +$143/月',
+      svgExcess: '超免费线 +{excess} 条 → {cost}/月',
+      svgWithinFree: '在 1 万免费额度内（改 15s 会升至 32k / +$143）',
+      svgSeriesAxis: '5 万条指标',
+      presetsAria: 'Prometheus 抓取间隔预设',
+      p60: '60秒 · 1× ($0)',
+      p30: '30秒 · 2× ($39)',
+      p15: '15秒 · 4× ($143)',
+      p10: '10秒 · 6× ($247)',
+      seriesLabel: '活跃指标条数（P95）',
       intervalLabel: '抓取间隔（秒）',
-      lblDpm: '总 DPM',
-      lblBillable: '计费序列数',
-      lblExcess: '超额（>10k）',
-      lblCost: '首档超额估算',
+      lblDpm: '每分钟写入点数 (DPM)',
+      lblBillable: '折算计费条数',
+      lblExcess: '超出 1 万免费额',
+      lblCost: '预估超额月费',
       formulaNoteSSR:
-        '公式：{formula} × $6.50/1k = {cost}。改为 15s 抓取时：{bill15} 计费序列（超额 {exc15}）→ {cost15}/月首档示例费。不含 $19.00 Pro 平台费与阶梯折扣。',
+        '算式：{formula} × $6.50/千条 = {cost}。把抓取间隔调密到 15 秒后，折算计费指标升至 {bill15} 条（超出免费额 {exc15} 条）→ 按首档单价约多花 {cost15}/月（不含 $19.00 Pro 基础月租与大客户阶梯折扣）。',
       formulaNoteRuntime:
-        '公式：{formula} × $6.50/1k = {cost}。恢复 60s 间隔即可立即消除超额。不含 ${fee} Pro 平台费与阶梯折扣。',
-      sourcesToggle: '▸ 已核验出处（Grafana Cloud）'
+        '算式：{formula} × $6.50/千条 = {cost}。把抓取间隔改回 60 秒即可立刻把这笔超额费降回 $0（不含 ${fee} Pro 基础月租与阶梯折扣）。',
+      sourcesToggle: '▸ 查看官网价格链接（Grafana Cloud）'
     }
   },
   betterStack: {
-    sectionAria: 'Better Stack 区域摄取参考表',
-    heading: '附表 B · Better Stack Telemetry 分区域摄取标价参考',
-    meta: '{ingested} GB 摄取 − {free} GB / {days}天免费额 = {billable} GB 计费 · 保留费与 30 天总额未验证',
-    inputLabel: '月度摄取样本（GB）',
-    inputHint: '扣除 3 GB 免费额度（303 → 300 GB 计费）',
-    tableAria: 'Better Stack Telemetry 分区域摄取参考表',
-    colRegion: '区域',
-    colIngestRate: '摄取单价',
+    sectionAria: 'Better Stack 各地区日志写入单价参考',
+    heading: 'Better Stack 各地区日志写入单价参考（仅列写入费）',
+    meta: '写入 {ingested} GB − 免费 {free} GB（{days}天）= 计费 {billable} GB · 30 天总价暂留空',
+    intro:
+      'Better Stack 按机房地区收取不同的日志写入费（扣掉 3 GB 免费额度后：欧洲 $0.10/GB、美国 $0.15/GB、新加坡 $0.35/GB）。我们只列出官网已确认的写入费，不填 30 天总价，因为官网公开文档没写清跨月留存日志在真实账单上如何按天折算。',
+    inputLabel: '每月日志写入量（GB）',
+    inputHint: '已自动扣除前 3 GB 免费额度（如 303 → 按 300 GB 计费）',
+    tableAria: 'Better Stack 各地区日志写入价格表',
+    colRegion: '地区',
+    colIngestRate: '写入单价',
     colBillable: '计费 GB',
-    colIngestFee: '摄取费用',
-    colRetentionList: '保留标价',
-    colRetentionFee: '30 天保留费',
-    colTotal30d: '30 天总额',
+    colIngestFee: '当月写入费',
+    colRetentionList: '官网存储标价',
+    colRetentionFee: '30 天存储费',
+    colTotal30d: '30 天总账单',
     gbMoUnit: '/ GB·月',
-    unverifiedRefused: '未验证（拒绝汇总）',
+    unverifiedRefused: '未算总价（规则未公开）',
     unverifiedNote:
-      '保留费与 30 天总额明确标记为“未验证”并拒绝计算：公开文档未提供跨月存量滚存、首月爬坡或不足月按比例折算的账单实证规则。',
-    sourcesToggle: '▸ 已核验出处（Better Stack）',
+      '为什么后两列留空：Better Stack 官网页面和公开定价接口可以核实每 GB 写入单价，但没有公开“首月逐步写入的日志在跨月时怎么算存储费”的真实账单细则。宁可留空说明，也不瞎猜一个可能算错的总价。',
+    sourcesToggle: '▸ 查看官网价格链接（Better Stack）',
     regions: {
-      US: '美国区',
-      EU: '欧洲区',
-      SG: '新加坡区'
+      US: '美国（US）',
+      EU: '欧洲（EU）',
+      SG: '新加坡（SG）'
     }
   },
   statusLabels: {
-    reproducible: '● 已核验标价',
-    conditional: '◐ 显式合约假设',
-    partial_only: '○ 部分可算 · 拒绝汇总',
-    over_limit: '▲ 超出套餐上限',
-    invalid: '▲ 输入无效'
+    reproducible: '● 官网公开价直算',
+    conditional: '◐ 含常规套餐前提',
+    partial_only: '○ 缺参数暂不算总价',
+    over_limit: '▲ 超出当前套餐上限',
+    invalid: '▲ 请检查输入数值'
   },
   errors: {
-    bannerPrefix: '校验 / 回放错误：',
-    staleStamp: '数据已过期 · 保留上次有效结果',
-    replayFailedPrefix: 'URL 片段回放失败：',
-    unsupportedVersion: '不支持的场景引擎版本 "{got}"（期望 v={expected}），已拒绝按不兼容规则回放。',
-    unavailableRevision: '未找到标价修订版本 "{got}"（当前加载 "{expected}"），拒绝静默替换为最新标价。',
-    disallowedParam: '不允许的 URL 片段参数："{key}"',
-    duplicateParam: '重复的 URL 片段参数："{key}"',
-    malformedSegment: '格式错误的 URL 片段："{seg}"',
-    invalidEncoding: 'URL 片段包含无效的百分号编码',
-    duplicateIncQuery: '突发期查询参数重复：同时存在 "iq" 与 "incQ"',
-    commitRequired: 'committedM：必填项（纯按需模式请显式填写 0）',
-    fieldRequiredInt: '{field}：必须填写整数',
-    fieldNonNegInt: '{field}：必须为非负整数',
-    fieldOutOfRange: '{field}：整数超出允许范围',
-    fieldRequired: '{field}：必填项',
-    windowExceeds: 'spikeWindowHours：30 天周期内不得超过 {max} 小时',
-    factorMin: 'spikeFactor：峰值倍率必须 >= 1',
-    scrapePositive: 'scrapeIntervalSec：抓取间隔必须大于 0',
-    fieldNegative: '{field}：不允许负数',
+    bannerPrefix: '输入或分享链接有误：',
+    staleStamp: '当前仍显示上一次有效结果',
+    replayFailedPrefix: '分享链接无法载入：',
+    unsupportedVersion: '不支持该分享链接版本 "{got}"（当前支持 v={expected}），为防算错已停止载入。',
+    unavailableRevision: '未找到价格表版本 "{got}"（当前页面为 "{expected}"），不会偷偷替换成新版价格重算。',
+    disallowedParam: '链接中含有未知的参数名："{key}"',
+    duplicateParam: '链接中出现了重复的参数："{key}"',
+    malformedSegment: '链接参数格式不正确："{seg}"',
+    invalidEncoding: '链接 # 参数中包含无法解析的字符编码',
+    duplicateIncQuery: '故障期查询参数冲突：同时传入了 "iq" 和 "incQ"',
+    commitRequired: 'committedM：请填写包月额度（如果不包月纯按量，请填 0）',
+    fieldRequiredInt: '{field}：请填写整数',
+    fieldNonNegInt: '{field}：请填写 0 或正整数',
+    fieldOutOfRange: '{field}：数值超出可计算范围',
+    fieldRequired: '{field}：此项不能为空',
+    windowExceeds: 'spikeWindowHours：30 天（720 小时）内故障时长不能超过 {max} 小时',
+    factorMin: 'spikeFactor：流量放大倍数至少为 1',
+    scrapePositive: 'scrapeIntervalSec：抓取间隔必须大于 0 秒',
+    fieldNegative: '{field}：不能填负数',
     fieldInvalid: '{field}：{detail}'
   },
   faq: {
-    sectionAria: '审计口径与常见问题',
-    heading: '审计口径与常见问题',
-    meta: '与 JSON-LD FAQPage 逐字一致',
+    sectionAria: '常见问题与计算范围说明',
+    heading: '常见问题与计费细节说明',
+    meta: '关于价格来源、合约前提与本地隐私的直白说明',
     items: [
       {
-        name: 'OverageIndex 计算哪些费用？使用需要付费吗？',
+        name: 'OverageIndex 用来算什么？使用收费吗？',
         answer:
-          'OverageIndex 是一款完全免费（$0）的静态网页与离线 CLI 计算器，基于公开标价对比 30 天全量索引热日志账单：Datadog Standard Logs（$0.10/GB 摄取、$3.00/M 月度承诺量、$3.75/M 按需超额）、OpenObserve Cloud On-Demand（$0.70/GB 摄取、$0.01/GB 查询扫描）和 SigNoz Cloud Teams（$0.40/GB，账户最低消费 $49.00/月），并附带 New Relic 席位断崖、Grafana Cloud 抓取频率放大演练及 Better Stack 区域摄取参考表。'
+          'OverageIndex 是一个完全免费（$0）的网页与本地命令行试算工具，专门帮开发团队算清“平时 30 天在线可查的云日志要花多少钱，以及遇到一次线上故障暴增会多掏多少冤枉钱”。主表按官网公开价对比 Datadog Standard Logs（写入 $0.10/GB、按月预购额度 $3.00/百万条、超额 $3.75/百万条）、OpenObserve Cloud 按量版（写入 $0.70/GB、查询扫描 $0.01/GB）和 SigNoz Cloud Teams（$0.40/GB，账号月保底 $49.00），下方还附带 New Relic 席位跳档、Grafana 抓取间隔翻倍和 Better Stack 各地区写入单价测算。'
       },
       {
-        name: '为什么在模拟突发流量时 Datadog 承诺量始终锁定不变？',
+        name: '为什么测试线上故障暴增时，Datadog 的包月额度是锁定不变的？',
         answer:
-          '已生效的 Datadog 按月日志承诺量即使实际用量下降也需全额支付，而突发故障流量也不会自动改写当月生效合约。保持承诺量锁定，能够把 $3.75/M 按需索引超额费与单纯负载字节增长清晰剥离。次月重新签约的翻转点模型单独放在可折叠抽屉中展示。'
+          '在真实的按月付费合同里，你月初在 Datadog 认购了多少条数额度，哪怕没用完也要全额付钱；反过来，周二半夜突然来了一场 24 小时重试风暴，当月合同也不会自动帮你改大额度。把包月额度锁住，才能看清真实的月中超额账单：条数打穿额度后，每多 100 万条要付 $3.75；而如果只是单条日志变胖、条数没涨，就只多收 $0.10/GB 的写入费。如果你想看“下个月重新调整包月额度”谁更划算，点开主表下方的第二栏折叠抽屉即可。'
       },
       {
-        name: '为什么 OpenObserve 在查询扫描量未知时拒绝显示总价？',
+        name: '为什么把查询扫描量设成“不清楚”时，OpenObserve 就不显示总价了？',
         answer:
-          'OpenObserve Cloud 除了 $0.70/GB 按需摄取外，还按每 GB 查询扫描量收取 $0.01。若把未知查询量默认按 0 计算，会掩盖关键成本差异（例如查询量为 3,000、4,500、6,000 GB 时对应的 $240、$255、$270 交叉点）。因此当查询扫描量留空时，OverageIndex 仅展示摄取费用并明确拒绝汇总总价与增量。'
+          '因为 OpenObserve Cloud 的账单分两头收：写入每 GB 收 $0.70，每次刷监控看板或排障搜日志还要按扫过的数据量收 $0.01/GB。如果我们在你不清楚查询量时默认当成 0 来算，会让它的总价显得虚低，掩盖了“每月扫 3,000 GB、4,500 GB、6,000 GB 时总账单会从 $240 涨到 $255 再到 $270（反超 Datadog）”这个关键事实。所以没填查询量时，我们只列出确定的写入费，不硬凑总价。'
       },
       {
-        name: '为什么 Better Stack 的保留费与 30 天总额标记为“未验证”？',
+        name: '为什么 Better Stack 只算写入费，30 天存储费和总价都留空？',
         answer:
-          '公开文档与 Better Stack 官方定价 API 已核验其分区域按量摄取单价（扣除 3 GB 免费额后：美国区 $0.15/GB、欧洲区 $0.10/GB、新加坡区 $0.35/GB），但未提供跨月存量滚存与首月爬坡计费的账单级实证规则。为避免臆测，系统明确拒绝估算其保留费与 30 天总额。'
+          'Better Stack 官网和公开定价 API 明确写出了扣掉 3 GB 免费额度后的各地区写入单价（美国 $0.15/GB、欧洲 $0.10/GB、新加坡 $0.35/GB），这部分能算得一分不差。但官网文档没有披露“第一天写进去的日志和月底写进去的日志，在跨月账单上具体怎么滚动收存储费”的核实规则。与其拍脑袋编一个公式误导你，不如先把确定的写入费列出来，把没把握的总价诚实留空。'
       },
       {
-        name: 'OverageIndex 会把我的工作负载参数或用量数据发送到服务器吗？',
+        name: '我填进去的日志用量数据会上传到你们的服务器吗？',
         answer:
-          '不会。全部计算严格在浏览器本地内存中完成，零第三方统计脚本、零外部字体，且通过 Content-Security-Policy 阻断一切出站 fetch 与 XHR 请求。仅当您主动分享场景时，参数会被编码到客户端 URL 哈希片段（#v=1&rev=...）中；浏览器不会将其发送给 Web 服务器，但该片段可能保存在本地浏览历史或接收方设备中。'
+          '绝对不会。所有加减乘除都在你自己的浏览器内存里算完，页面没有挂任何第三方统计代码、没有加载外部字体，而且用严格的浏览器安全策略（CSP connect-src \'none\'）彻底封死了联网请求。当你主动点“生成分享链接”时，参数只写在网址的 # 号后面（#v=1&rev=...），浏览器不会把 # 后面的内容发给服务器；不过收到这条链接的人和你本机的浏览器历史记录能看到这些数字，分享前别把公司机密写进去就行。'
       },
       {
-        name: '如何离线复算结果或提交公开标价勘误？',
+        name: '我怎么在本地自己验算一遍，或者反馈某家官网改价了？',
         answer:
-          '您可以直接使用公开的 pricing-schemas.json 与 node scripts/recompute.mjs 在本地离线逐分复算每一项结果。如需报告公开标价变更或算法勘误，请附上官方公开链接与脱敏数值（切勿发送原始账单或账户标识）并发送邮件至 audit@overageindex.com。'
+          '你可以直接下载页面底部公开的 pricing-schemas.json，或者拉取代码在本地运行 node scripts/recompute.mjs，它和网页用的是同一套精确分数引擎，算出来的每一美分都完全一致。如果发现哪家厂商官网调价了，或者某条计费规则有疏漏，欢迎把官网公开链接和脱敏后的数字例子发到 audit@overageindex.com（请千万不要发真实公司账单或账号信息）。'
       }
     ]
   },
   methodology: {
-    heroH1: '方法论、覆盖边界与修订日志',
-    heroDesc: '确定性定点十进制计算规则、8 家云观测厂商覆盖边界表、公开标价修订日志及赞助独立性声明。',
-    tocAria: '方法论目录',
-    tocTitle: '本页目录',
-    toc: ['1. 计算基准', '2. 覆盖边界', '3. 修订日志', '4. 官方出处', '5. 独立性声明'],
-    s1Title: '1. 确定性计算基准与核验状态说明',
-    s1Meta: '引擎 v{engine} · 修订 {rev}',
+    heroH1: '计费说明、厂商范围与价格更新记录',
+    heroDesc: '精确到美分的算费逻辑、9 家云观测厂商哪些算哪些不算、官网公开价变更记录以及独立性原则。',
+    tocAria: '本页章节导航',
+    tocTitle: '本页内容',
+    toc: ['1. 账单怎么算的', '2. 9 家厂商纳入范围', '3. 价格表更新记录', '4. 官网价格出处', '5. 独立性与纠错'],
+    s1Title: '1. 精确算费逻辑与状态标签含义',
+    s1Meta: '计算引擎 v{engine} · 价格表 {rev}',
     s1ProseBefore:
-      '全部算费均基于精确有理数 BigInt 运算执行，无任何中间舍入与浮点误差；仅在最终货币展示时执行四舍五入（Half-Up）保留至美分。核心日志计费引擎严格限制仅允许 4 种枚举算子：',
-    s1ProseAnd: ' 与 ',
+      '为了避免 JavaScript 浮点数带来的一分钱误差，OverageIndex 所有运算都用 BigInt 精确分数完成，只在最后展示金额时按四舍五入保留到美分。核心日志引擎没有任何隐藏黑盒，只允许 4 种公开透明的基础计费方式：',
+    s1ProseAnd: ' 和 ',
     s1ProseEnd: '。',
-    s1StatusAria: '核验状态说明表',
+    s1StatusAria: '计费状态标签说明',
     s1StatusDescs: {
-      reproducible: '所有必需输入均已显式提供，位于公开套餐范围内，并与官方公开标价表一致。',
+      reproducible: '所需用量参数齐全，完全按厂商官网公开标价表直接算出。',
       conditional:
-        '公式在明确披露的合约或首档假设下完全确定（例如 Datadog 按月承诺量 + 按需超额组合；Grafana 首档线性单价且不含阶梯折扣）。',
+        '算式完全精确，但带有一条写明的常规套餐前提（例如 Datadog 按月预购额度 + 按需超额组合；或 Grafana 按首档超额单价算、未计大客户阶梯折扣）。',
       partial_only:
-        '一项或多项必要计费参数或规则未验证或未知（如 OpenObserve 查询量未知；Better Stack 保留费与 30 天总额）。仅展示已核验分项，拒绝输出总价与跨厂商差额。',
+        '缺少某项必填用量，或厂商未公开某项细则（如未填 OpenObserve 查询扫描量，或 Better Stack 跨月存储滚存细则）。只展示能确定的分项，不硬凑总价。',
       over_limit:
-        '请求用量超出公开套餐硬上限（如 New Relic Standard 超过 5 个 Full 用户；Honeycomb Pro 超过 750M 事件）。系统拒绝估算该档位且绝不静默自动升级。',
+        '输入用量超过了该套餐的硬上限（如 New Relic Standard 超过 5 个 Full 用户，或 Honeycomb Pro 超过 7.5 亿事件）。页面会明确提示撞上限，绝不偷偷替你自动升级套餐。',
       invalid:
-        '存在负数、非数字、越界、缺少必需承诺量、未知引擎版本或不可用的标价修订号。页面将保留上一组有效账单并加盖“数据已过期”标记。'
+        '填入了负数、非数字、超范围数值，或打开了不兼容版本的分享链接。页面会保留上一次算出的有效数字，并提示输入有误。'
     },
-    s1SelfHostedStrong: '自托管排除声明：',
+    s1SelfHostedStrong: '为什么表里没有“自建开源 $0”这一行：',
     s1SelfHostedText:
-      ' OverageIndex 不建立“零运维人力”的自托管基线模型。等价自托管对比须独立计入计算节点、NVMe/SSD 存储、对象存储、跨可用区流量、备份恢复演练及值班工程师人力成本。',
-    s2Title: '2. 厂商覆盖边界表（8 家厂商 + ClickHouse 暂缓）',
-    s2Meta: '核验于 {verifiedAt}',
-    s2TableAria: '厂商覆盖边界表',
-    s2Cols: ['厂商', '收录位置', '核验状态', '已纳入范围', '已排除 / 拒绝估算边界'],
+      ' 在生产环境自己搭 ClickHouse、OpenObserve 或 SigNoz 并不是免费的。公平的自建成本对比必须另行算上云服务器、NVMe 硬盘、对象存储、跨可用区流量、升级备份以及工程师半夜起来排障的值班人力。',
+    s2Title: '2. 9 家云观测厂商：哪些算了、哪些没算',
+    s2Meta: '{verifiedAt} 核对',
+    s2TableAria: '厂商计费覆盖与排除范围表',
+    s2Cols: ['厂商', '页面位置', '状态', '已算进来的项目', '未包含或暂留空的部分'],
     coverageRows: {
       Datadog: {
-        placement: '主表（30天热日志）',
-        included: 'Standard 日志摄取（$0.10/GB）+ 30 天索引事件（按月承诺 $3.00/M + 按需超额 $3.75/M）。',
-        excluded: '主机（HWMP/MHP）、容器、自定义指标、APM 链路、Flex Logs、3/7/15 天保留档、私密折扣。'
+        placement: '上方主表（30天可查日志）',
+        included: 'Standard 日志写入（$0.10/GB）+ 30 天可检索日志条数（按月预购 $3.00/百万条 + 超额 $3.75/百万条）。',
+        excluded: '主机监控、容器、自定义指标、APM 链路、Flex Logs 冷存、3/7/15 天保留档及大客户私密折扣。'
       },
       OpenObserve: {
-        placement: '主表（30天热日志）',
-        included: 'Cloud 按需日志摄取（$0.70/GB，默认 30 天保留）+ 显式查询扫描量（$0.01/GB）。查询量未知时拒绝汇总。',
-        excluded: '12 个月合约（$0.50/GB 另行注明）、超 30 天扩展保留（每 30 天 +$0.02/GB）、自托管企业版。'
+        placement: '上方主表（30天可查日志）',
+        included: 'Cloud 按量日志写入（$0.70/GB，含 30 天保留）+ 查日志扫描数据量（$0.01/GB）。未填扫描量时不显示总价。',
+        excluded: '1 年合约价（写入 $0.50/GB，已在副标题注明）、超过 30 天的延长保留（每 30 天 +$0.02/GB）、自建企业版。'
       },
       SigNoz: {
-        placement: '主表（30天热日志）',
-        included: 'Cloud Teams 独立纯日志账号：30 天保留按 max($49.00, $0.40/GB) 计算。',
-        excluded: '多信号共享最低消费分摊（增量公式另行说明）、指标采样、链路追踪、初创/企业定制方案。'
+        placement: '上方主表（30天可查日志）',
+        included: 'Cloud Teams 纯日志账号：含 30 天保留，按 max($49.00, $0.40/GB) 计算。',
+        excluded: '与指标、链路共用 $49 月保底时的分摊（已在折叠抽屉给出增量算法）、初创优惠与企业定制合同。'
       },
       'New Relic': {
-        placement: '独立演练 A（仅席位）',
-        included: 'Standard 5 个 Full 用户上限（$406）、显式 Pro 升级三档（$2,094 / $2,345.28 / $2,512.80）及 5 Full + 1 Core（$455）对照。',
-        excluded: '数据摄取费（超出 100 GB 免费额后 Original $0.40 / Data Plus $0.60）、欧洲区加价、扩展保留、Compute 计费。'
+        placement: '席位跳档测算（仅算席位）',
+        included: 'Standard 版 5 个 Full 席位封顶（$406）、升 Pro 版三种付款周期总价（$2,094 / $2,345.28 / $2,512.80）及 5 Full + 1 Core（$455）折中方案。',
+        excluded: '超出 100 GB 免费额度后的数据写入费（Original $0.40 / Data Plus $0.60）、欧洲区加价、延长保留与 Compute 算力计费。'
       },
       'Grafana Cloud': {
-        placement: '独立演练 B（指标 DPM）',
-        included: '稳态活跃序列计费公式 max(P95 active, P95 DPM / included DPM) − 10k 及首档示例单价（$6.50/1k）。',
-        excluded: '阶梯用量折扣、$19 Pro 平台费、活跃用户席位、Grafana Logs 处理/写入/保留/查询超额、链路追踪。'
+        placement: '抓取间隔测算（指标 DPM）',
+        included: '按官网公式 max(P95 活跃条数, P95 每分钟点数 / 1) − 1 万条免费额，乘以 $6.50/千条首档超额单价。',
+        excluded: '高用量阶梯折扣、$19 Pro 基础月租、用户席位费、Grafana 日志与链路追踪费用。'
       },
       'Better Stack': {
-        placement: '分区域参考表（仅摄取）',
-        included: '扣除 3 GB 免费额后的按量摄取单价：美国区 $0.15/GB、欧洲区 $0.10/GB、新加坡区 $0.35/GB。',
-        excluded: '30 天保留费与 30 天总额标记为“未验证”并拒绝汇总，等待跨月存量滚存与首月爬坡的账单实证。'
+        placement: '各地区单价表（仅算写入）',
+        included: '扣除 3 GB 免费额度后的各地区按量写入费：美国 $0.15/GB、欧洲 $0.10/GB、新加坡 $0.35/GB。',
+        excluded: '在官网公开跨月存储滚存与首月折算的账单细则前，30 天存储费与 30 天总价保持留空。'
       },
       Honeycomb: {
-        placement: '排除出金额对比',
-        included: '仅披露配额风险：Free 上限 20M 事件/月；Pro 起价 $150（50M）最高 750M 事件/月，连续 2 个月超限存在限流风险。',
-        excluded: '不提供美元估算。Pro 中间档位与超额计费未完整公开，严禁按 $3/M 线性外推。'
+        placement: '不参与美元比价',
+        included: '仅提示套餐额度限制：免费版封顶 2,000 万事件/月；Pro 版 $150 起（5,000 万）至 7.5 亿事件/月，连续两个月超限有被限流风险。',
+        excluded: '不输出美元估算。Pro 中间档位与超额单价未完全公开，不能按 $3/百万条硬猜线性价格。'
       },
       Axiom: {
-        placement: '排除出主表',
-        included: '公开其 Cloud 计费结构（$25 平台费、含 1,000 GB 摄取、含 100 GB-hours 查询、分级压缩存储）以供透明查阅。',
-        excluded: '因查询计量单位为计算型 GB-hours，无法由查询扫描 GB 或摄取量推导，故排除出 30 天日志主表。'
+        placement: '未放入 30 天日志主表',
+        included: '记录其 Cloud 公开价格结构（$25 基础月费、含 1,000 GB 写入、含 100 GB-hours 查询算力与分级压缩存储）供参考。',
+        excluded: '因为 Axiom 查询按计算时长（GB-hours）收费，没法从日志 GB 数或扫描 GB 数换算出来，所以不能放进主表硬比。'
       },
       'ClickHouse Observability': {
-        placement: '暂缓收录（Beta）',
-        included: 'Managed Scale 公布未压缩日志标价 $0.20/GB 并处于临时 50% Beta 折扣期。',
-        excluded: '待正式版（GA）公开标价与标准查询配额边界最终敲定后再纳入建模。'
+        placement: '暂缓加入（仍在 Beta 期）',
+        included: 'Managed Scale 目前公布未压缩日志标价 $0.20/GB，并处于临时 5 折 Beta 优惠期。',
+        excluded: '等正式版（GA）公开价格和标准查询额度规则定型后再加入交互对比。'
       }
     },
-    s3Title: '3. 公开标价修订日志',
-    s3Meta: '发现日期、核验日期与厂商生效日期分列记录',
-    s3TableAria: '公开标价修订日志',
-    s3Cols: ['修订版本', '发现日期', '核验日期', '厂商生效日', '站点更新日', '修订摘要'],
-    notStated: '未公布',
+    s3Title: '3. 官网公开价格表更新记录',
+    s3Meta: '分别记录发现变动日、人工核对日与厂商生效日',
+    s3TableAria: '官网公开价格更新记录表',
+    s3Cols: ['价格版本号', '发现日期', '核对日期', '厂商生效日', '本站更新日', '更新内容'],
+    notStated: '官网未注明',
     revSummaries: {
       '2026-12-23.v1':
-        '首次采集并核验 3 套 30 天热日志主表方案、2 项独立计量断崖演练、1 份分区域摄取参考表及 3 项排除/暂缓厂商边界说明。'
+        '首次核对并录入 3 家 30 天可检索日志主表价格、New Relic 席位档位、Grafana 指标抓取计费、Better Stack 分地区写入价及 3 家排除/测试期厂商边界说明。'
     },
-    s4Title: '4. 已核验官方出处清单',
-    s4Meta: '已登记 {count} 条公开官方链接',
-    s4TableAria: '已核验官方出处清单',
-    s4Cols: ['编号', '厂商', '官方页面与条款章节', '核验日期', '审计备注'],
-    s5Title: '5. 赞助独立性声明与开源勘误机制',
-    s5Meta: '商业赞助与算费逻辑严格隔离',
-    s5IndepStrong: '算费独立性：',
+    s4Title: '4. 官网公开价格链接清单',
+    s4Meta: '共收录 {count} 条官方公开链接',
+    s4TableAria: '官网公开价格链接表',
+    s4Cols: ['编号', '厂商', '官网页面与对应章节', '核对日期', '核对备注'],
+    s5Title: '5. 独立性原则与价格纠错方式',
+    s5Meta: '无返佣链接 · 商业合作绝不碰算费公式',
+    s5IndepStrong: '算费完全独立：',
     s5IndepBefore:
-      ' 厂商收录、字母排序、计算公式、核验等级与勘误流程与任何商业关系严格隔离。未来若存在付费展示位，将在物理布局上独立于计算表格，显著标注为 ',
+      ' 任何厂商都不能花钱买收录、改排序或调宽计费假设；主表固定按英文字母顺序排列。哪怕未来某天页面增加赞助位，也会放在计算表格之外并醒目标注 ',
     s5PaidAd: '付费广告',
-    s5IndepAfter: '，不进入 Markdown 导出，且零追踪像素、零工作负载参数回传。',
-    s5IntakeStrong: '勘误提交：',
+    s5IndepAfter: '，绝不放进 Markdown 导出结果，也绝不挂任何追踪代码。',
+    s5IntakeStrong: '发现官网改价或公式算错了？',
     s5IntakeText:
-      ' 如发现公开标价变更、计量边界特例或公式偏差，请将官方厂商 URL、区域、合约口径、核验日期及脱敏后的最小数值示例（严禁发送原始账单、API 密钥或客户标识）发送至 {email}。'
+      ' 欢迎把厂商官网公开价格链接、所在区域、套餐档位、查看日期以及脱敏后的最小数字例子发到 {email}（请千万不要发送真实公司账单、API 密钥或客户名称）。'
   },
   footer: {
+    scopeLabel: '计算范围与离线复算：',
+    offlineScope:
+      '固定 30 天（720h）账单周期 · 美国区官网公开价 · 100% 全量可查日志 · 免费工具（$0），支持用 {cli} 在本地离线复算。',
     disclosureLabel: '免责声明：',
     legalDisclaimer:
-      '本工具为独立估算结果，与所列任何厂商均无隶属或背书关系。全部金额仅依据所述区域、合约口径、用量与核验日期下的公开标价，针对已列明计费项计算；不含私密商务折扣、赠送额度、税费、迁移人力及未列明服务。实际厂商计量与舍入规则可能存在差异，请以正式订单与账单为准。',
-    charterLabel: '独立性声明：',
+      '本工具为独立测算参考，与所列任何厂商均无隶属或合作背书关系。所有金额仅按所标明的区域、套餐前提、用量与核对日期下的官网公开价计算已列明项目；不含大客户私密折扣、赠送额度、税费、迁移人力及其他未列明监控服务。各厂商实际压缩、采样与舍入规则可能不同，真实费用请以厂商正式订单和账单为准。',
+    charterLabel: '独立性承诺：',
     charterText:
-      'OverageIndex 作为独立公开标价审计工具运行。无返佣推广链接、无第三方追踪脚本、无外部字体、无付费排名。标价勘误（仅限公开出处链接与脱敏数值）：{email}。',
-    linkSimulator: '模拟计算',
-    linkMethodology: '方法论与修订日志'
+      'OverageIndex 独立整理各厂商公开价格表。无返佣推广链接、无统计追踪脚本、无外部字体、无付费排名。价格纠错（仅收公开链接与脱敏数字）：{email}。',
+    linkSimulator: '账单试算',
+    linkMethodology: '计费说明与价格更新记录'
   },
   notFound: {
     kicker: 'HTTP 404 · 页面不存在 · noindex',
-    h1: '404 — 页面未找到',
-    body: '您访问的路径在 OverageIndex 上不存在。请返回 30 天热日志与突发账单模拟器，或查阅方法论与修订日志。',
-    btnSimulator: '打开模拟计算器',
-    btnMethodology: '方法论与修订日志'
+    h1: '404 — 找不到这个页面',
+    body: '你访问的地址在 OverageIndex 上不存在。可以回到云日志月账单与故障流量暴增试算器，或查看计费说明。',
+    btnSimulator: '回到账单试算器',
+    btnMethodology: '查看计费说明'
   },
   markdown: {
-    title: '# OverageIndex — 30 天热日志对账单',
-    invalidMsg: '# OverageIndex 对账单\n\n当前场景参数无效，无法导出。',
-    statusLabel: '状态',
-    statusValue: '合成示例 · 公开标价 · 核验于 {verifiedAt}',
-    revisionLabel: '标价修订号',
+    title: '# OverageIndex — 30 天云日志月账单与故障暴增测算表',
+    invalidMsg: '# OverageIndex 测算表\n\n当前输入参数有误，暂时无法导出。',
+    statusLabel: '数据说明',
+    statusValue: '示例测算 · 基于厂商官网公开价 · {verifiedAt} 核对',
+    revisionLabel: '价格表版本',
     engineLabel: '引擎 v{engine}',
-    scopeLabel: '口径范围',
-    scopeValue: '{days} 天周期（{hours}h）· {region} · {channel} · {retention} 天保留 · {indexPct}% 索引 · {currency}',
-    baselineLabel: '基线输入',
+    scopeLabel: '计算前提',
+    scopeValue: '{days} 天周期（{hours}h）· {region} 区 · {channel} · 保留 {retention} 天可查 · {indexPct}% 全量可检索 · {currency}',
+    baselineLabel: '平时月用量',
     baselineValue:
-      '摄取量 = `{gb} GB`，索引事件 = `{events}M`，Datadog 锁定承诺量 = `{commit}M`，OpenObserve 查询扫描量 = `{q}`',
-    incidentLabel: '突发场景',
+      '日志写入 = `{gb} GB`，可检索条数 = `{events}M`，Datadog 锁定包月额度 = `{commit}M`，OpenObserve 查询扫描 = `{q}`',
+    incidentLabel: '故障暴增场景',
     incidentValue:
-      '{mode} → 摄取量 = `{gb} GB` (+{extraGb} GB)，索引事件 = `{events}M` (+{extraEvents}M)，锁定承诺量 = `{commit}M`（不变），查询扫描量 = `{q}`',
-    unknownRefused: '未知（拒绝汇总）',
-    modeBaseline: '基线（无突发流量）',
-    modeSync: '{hours}h {factor}x 突发（事件数同步放大）',
-    modePayload: '{hours}h {factor}x 突发（仅单条负载字节增长，事件数不变）',
-    mainHeading: '## 30 天热日志主表对比（固定字母顺序）',
-    tableHeaders: ['厂商方案', '基线（30天）', '突发月（30天）', '突发增量', '状态', '计算公式（突发月）'],
-    partialRefused: '部分可算 / 拒绝汇总',
-    refused: '拒绝汇总',
-    exclusionsHeading: '## 排除项与显式假设',
+      '{mode} → 写入 = `{gb} GB` (+{extraGb} GB)，可检索条数 = `{events}M` (+{extraEvents}M)，包月额度 = `{commit}M`（锁定不变），查询扫描 = `{q}`',
+    unknownRefused: '不清楚（暂不算总价）',
+    modeBaseline: '正常月份（无故障暴增）',
+    modeSync: '故障持续 {hours}h、放大 {factor} 倍（日志条数与体积一起增长）',
+    modePayload: '故障持续 {hours}h、放大 {factor} 倍（仅单条日志变大，总条数不变）',
+    mainHeading: '## 30 天可检索日志月账单对比（固定按字母排序）',
+    tableHeaders: ['厂商方案', '平时月账单', '故障月账单', '因故障多花', '状态', '计算公式（故障月）'],
+    partialRefused: '缺参数 / 暂不算总价',
+    refused: '暂不算差额',
+    exclusionsHeading: '## 未计入项与前提说明',
     exclusions: [
-      '仅采纳公开标价；不含企业私密折扣、承诺消费抵扣、税费、出口流量费、迁移人力及未列明信号（主机、容器、指标、APM 链路）。',
-      '各厂商按相同计费摄取 GB 建模属于显式假设；不同厂商压缩率与计量节点存在差异。',
-      'Datadog 月度承诺量在突发切换期间始终锁定，绝不自动重新签约。',
-      'SigNoz $49/月最低消费适用于独立纯日志账号；已有其他信号消耗的账号仅产生增量支出。',
-      'OpenObserve 要求显式输入查询扫描 GB；未知时仅显示摄取费并拒绝汇总总额与增量。'
+      '全部按厂商官网公开价计算；不含企业私密折扣、预充值抵扣、税费、跨区流量费、迁移人力及其他监控费用（主机、容器、指标、APM 链路）。',
+      '默认各厂商接收相同的计费 GB 数以便横向对比；实际接入时各家压缩率与计量位置会有差异。',
+      '模拟月中突发故障时，Datadog 当月包月额度保持锁定，不会自动改签合同。',
+      'SigNoz $49/月最低消费按纯日志新账号计算；已在用指标或链路的老账号只需算超出 $49 后的新增部分。',
+      'OpenObserve 需填写查日志扫描 GB 数；若不确定则只列写入费，不硬凑总价与差额。'
     ],
-    sourcesHeading: '## 官方公开出处',
-    verifiedWord: '核验于',
+    sourcesHeading: '## 官网公开价格出处',
+    verifiedWord: '核对日期',
     disclaimerHeading: '## 免责声明',
-    offlineLine: '本地离线复算：`node scripts/recompute.mjs` · 规范链接：{url}'
+    offlineLine: '本地命令行复算：`node scripts/recompute.mjs` · 页面链接：{url}'
   }
 };
 

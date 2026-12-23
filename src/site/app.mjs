@@ -314,10 +314,12 @@ function renderMainLedger(sim) {
 
       return `<tr data-vendor="${escapeHtml(row.vendor)}">
         <td class="col-vendor">
-          <div class="v-name">${escapeHtml(row.displayName)}</div>
+          <div class="v-head">
+            <span class="v-name">${escapeHtml(row.displayName)}</span>
+            <span class="status-mark" data-status="${escapeHtml(row.status)}">${escapeHtml(statusLabel(row.status))}</span>
+          </div>
           <div class="v-sub">
             <span class="v-basis-text">${escapeHtml(basisText)}</span>
-            <span class="status-mark" data-status="${escapeHtml(row.status)}">${escapeHtml(statusLabel(row.status))}</span>
           </div>
           <details class="formula-toggle">
             <summary>${escapeHtml(L.formulaToggle)}</summary>

@@ -89,8 +89,8 @@ test('Built static artifacts exist and index.html is < 300 KB with no-JS default
 
   const h1Match = indexHtml.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   assert.ok(h1Match, 'Missing <h1> in raw HTML');
-  assert.equal(stripTagsToText(h1Match[1]), '30-Day Hot Log Bill & Incident Spike Simulator');
-  assert.ok(indexHtml.includes('Synthetic Example · Public List Prices · Verified 2026-12-23'));
+  assert.equal(stripTagsToText(h1Match[1]), 'Cloud Log Bill & Incident Spike Calculator');
+  assert.ok(indexHtml.includes('Sample Scenario · Official Public Prices · Checked 2026-12-23'));
 
   // Default prices present in raw no-JS HTML
   for (const price of ['$930.00', '$240.00', '$120.00', '$406.00', '$143.00', '$45.00', '$30.00', '$105.00']) {

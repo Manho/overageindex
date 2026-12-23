@@ -180,6 +180,10 @@ function renderLayout({
   const hreflangHtml = noindex ? '' : renderHreflangHead(pageKind);
   const editionText = fmt(dict.nav.edition, { verifiedAt: schema.verifiedAt });
   const charterHtml = wrapEmailOff(esc(fmt(dict.footer.charterText, { email: SITE.contactEmail })));
+  const offlineScopeHtml = esc(dict.footer.offlineScope).replace(
+    '{cli}',
+    '<code class="mono">node scripts/recompute.mjs</code>'
+  );
 
   return `<!doctype html>
 <html lang="${esc(dict.meta.htmlLang)}">
@@ -211,6 +215,7 @@ ${hreflangHtml ? `${hreflangHtml}\n` : ''}  <link rel="stylesheet" href="/assets
   <main class="sheet-wrap">
     ${bodyHtml}
     <footer class="broadsheet-footer">
+      <p class="footer-scope"><strong>${esc(dict.footer.scopeLabel)}</strong> ${offlineScopeHtml}</p>
       <p><strong>${esc(dict.footer.disclosureLabel)}</strong> ${esc(dict.footer.legalDisclaimer)}</p>
       <p><strong>${esc(dict.footer.charterLabel)}</strong> ${charterHtml}</p>
       <div class="footer-links">
@@ -300,10 +305,12 @@ function buildHomeHtml(dict) {
 
       return `<tr data-vendor="${esc(row.vendor)}">
         <td class="col-vendor">
-          <div class="v-name">${esc(row.displayName)}</div>
+          <div class="v-head">
+            <span class="v-name">${esc(row.displayName)}</span>
+            <span class="status-mark" data-status="${esc(row.status)}">${esc(statusLabel(dict, row.status))}</span>
+          </div>
           <div class="v-sub">
             <span class="v-basis-text">${esc(basisText)}</span>
-            <span class="status-mark" data-status="${esc(row.status)}">${esc(statusLabel(dict, row.status))}</span>
           </div>
           <details class="formula-toggle">
             <summary>${esc(L.formulaToggle)}</summary>
@@ -403,7 +410,6 @@ function buildHomeHtml(dict) {
     )
     .join('');
 
-  const cl = H.clause;
   const scopeReadoutText = fmt(L.scopeReadout, {
     gb: defaultSim.expanded.incident.ingestedGB.formatNumber(0),
     events: defaultSim.expanded.incident.indexedM.formatNumber(0),
@@ -431,13 +437,56 @@ function buildHomeHtml(dict) {
       <div class="front-page">
         <div class="front-title">
           <h1>${esc(dict.meta.h1)}</h1>
-          <p class="deck-line">${esc(dict.nav.deckPrefix)}<code class="mono">node scripts/recompute.mjs</code>${esc(dict.nav.deckSuffix)}</p>
+          <p class="deck-line">${esc(dict.nav.deck)}</p>
         </div>
 
         <div class="front-controls">
-          <p class="madlibs-clause">
-            ${esc(cl.p1)}<span class="inline-field"><input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.gbAria)}"></span>${esc(cl.p2)}<span class="inline-field"><input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.eventsAria)}"></span>${esc(cl.p3)}<span class="clause-lock">${esc(cl.locked)}</span>${esc(cl.p4)}<span class="inline-field"><input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.commitAria)}"></span>${esc(cl.p5)}<span class="inline-field"><input id="inp-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="${esc(H.unknownPlaceholder)}" autocomplete="off" aria-label="${esc(H.queryAria)}"></span>${esc(cl.p6)}<button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">${esc(H.unknownBtn)}</button>${esc(cl.p7)}
-          </p>
+          <div class="inputs-grid">
+            <div class="input-block">
+              <div class="input-top">
+                <label class="input-label" for="inp-gb">${esc(H.inputs.gbLabel)}</label>
+                <span class="inline-field">
+                  <input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.gbAria)}">
+                  <span class="input-unit">${esc(H.inputs.gbUnit)}</span>
+                </span>
+              </div>
+              <p class="input-hint">${esc(H.inputs.gbHint)}</p>
+            </div>
+
+            <div class="input-block">
+              <div class="input-top">
+                <label class="input-label" for="inp-events">${esc(H.inputs.eventsLabel)}</label>
+                <span class="inline-field">
+                  <input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.eventsAria)}">
+                  <span class="input-unit">${esc(H.inputs.eventsUnit)}</span>
+                </span>
+              </div>
+              <p class="input-hint">${esc(H.inputs.eventsHint)}</p>
+            </div>
+
+            <div class="input-block">
+              <div class="input-top">
+                <label class="input-label" for="inp-commit">${esc(H.inputs.commitLabel)}</label>
+                <span class="inline-field">
+                  <input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.commitAria)}">
+                  <span class="input-unit">${esc(H.inputs.commitUnit)}</span>
+                </span>
+              </div>
+              <p class="input-hint">${esc(H.inputs.commitHint)}</p>
+            </div>
+
+            <div class="input-block">
+              <div class="input-top">
+                <label class="input-label" for="inp-query">${esc(H.inputs.queryLabel)}</label>
+                <span class="inline-field">
+                  <input id="inp-query" class="inline-input is-wide" type="text" inputmode="decimal" value="3000" placeholder="${esc(H.unknownPlaceholder)}" autocomplete="off" aria-label="${esc(H.queryAria)}">
+                  <span class="input-unit">${esc(H.inputs.queryUnit)}</span>
+                  <button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">${esc(H.unknownBtn)}</button>
+                </span>
+              </div>
+              <p class="input-hint">${esc(H.inputs.queryHint)}</p>
+            </div>
+          </div>
 
           <div class="controls-strip-row">
             <div class="tabulator-strip" role="group" aria-label="${esc(H.presetsAria)}">
@@ -491,9 +540,29 @@ function buildHomeHtml(dict) {
               <rect id="vbox-bar-pay-ing" x="0" y="25" width="${vboxPayIngW}" height="14" fill="#1C1917"></rect>
               <text x="256" y="36" class="svg-lbl-strong" id="vbox-lbl-pay">${esc(ddPayloadRow.delta.formatUSD({ signed: true }))}</text>
             </svg>
+            <p class="vbox-explain">${esc(V.plainExplain)}</p>
           </div>
         </div>
       </div>
+
+      <details class="editorial-drawer glossary-drawer" id="drawer-glossary">
+        <summary>
+          <span>${esc(dict.glossary.summary)}</span>
+          <span class="mono">${esc(dict.glossary.toggleLabel)}</span>
+        </summary>
+        <div class="drawer-body">
+          <dl class="glossary-grid">
+            ${dict.glossary.items
+              .map(
+                (g) => `<div class="glossary-item">
+              <dt>${esc(g.term)}</dt>
+              <dd>${esc(g.body)}</dd>
+            </div>`
+              )
+              .join('')}
+          </dl>
+        </div>
+      </details>
 
       <section class="broadsheet-section mobile-schedule-a" id="schedule-a" aria-label="${esc(L.sectionAria)}">
         <div class="sec-head">
@@ -601,6 +670,7 @@ function buildHomeHtml(dict) {
         <h2>${esc(C.heading)}</h2>
         <span class="sec-meta">${esc(C.meta)}</span>
       </div>
+      <p class="sec-intro">${esc(C.intro)}</p>
       <div class="two-col-print">
         <div class="plate-box">
           <div class="plate-title">
@@ -683,6 +753,7 @@ function buildHomeHtml(dict) {
             </div>
           </div>
           <span id="nr-share-feedback" class="copy-feedback" aria-live="polite"></span>
+          <p class="drill-intro">${esc(N.intro)}</p>
 
           <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="${esc(N.svgAria)}">
             <defs>
@@ -755,6 +826,7 @@ function buildHomeHtml(dict) {
             </div>
           </div>
           <span id="gf-share-feedback" class="copy-feedback" aria-live="polite"></span>
+          <p class="drill-intro">${esc(G.intro)}</p>
 
           <svg class="drill-plate-svg" viewBox="0 0 540 92" role="img" aria-label="${esc(G.svgAria)}">
             <defs>
@@ -842,6 +914,7 @@ function buildHomeHtml(dict) {
         <h2>${esc(B.heading)}</h2>
         <span class="sec-meta" id="bs-scope-meta">${esc(bsMetaText)}</span>
       </div>
+      <p class="sec-intro">${esc(B.intro)}</p>
       <div class="bs-controls">
         <label class="drawer-field">${esc(B.inputLabel)}
           <input id="inp-bs-gb" class="inline-input is-wide" type="text" inputmode="decimal" value="303" autocomplete="off">

@@ -52,6 +52,20 @@
   --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Yu Gothic", system-ui, sans-serif;
 }
 
+/* Japanese typographic polish: prevent orphan small kana at line start on narrow viewports */
+:lang(ja) td,
+:lang(ja) th,
+:lang(ja) p,
+:lang(ja) dd,
+:lang(ja) .readout-note,
+:lang(ja) .v-sub,
+:lang(ja) .delta-caption,
+:lang(ja) .input-hint,
+:lang(ja) .vbox-explain,
+:lang(ja) .formula-note {
+  line-break: strict;
+}
+
 :lang(ko) {
   --font-serif: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
   --font-sans: "Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
@@ -359,54 +373,91 @@ textarea:focus-visible {
 
 .front-title {
   grid-area: title;
-  padding: 14px 24px 6px 0;
+  padding: 8px 24px 4px 0;
   border-right: 1px solid var(--rule-hair);
 }
 
 .front-controls {
   grid-area: controls;
-  padding: 4px 24px 14px 0;
+  padding: 2px 24px 8px 0;
   border-right: 1px solid var(--rule-hair);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
 }
 
 .front-title h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: 25px;
   font-weight: 600;
-  line-height: 1.14;
+  line-height: 1.15;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
+  text-wrap: balance;
 }
 
 .deck-line {
-  margin: 4px 0 0;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-muted);
+  margin: 3px 0 0;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: var(--ink-secondary);
 }
 
-/* Natural-Language Contract Causal Sentence */
-.madlibs-clause {
-  font-size: 14.5px;
-  line-height: 2.3;
+/* 2x2 Human-Labeled Workload Input Grid (compact for 1440x900 above-the-fold) */
+.inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+
+.input-block {
+  border-bottom: 1px solid var(--rule-subtle);
+  padding-bottom: 3px;
+  min-width: 0;
+}
+
+.input-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.input-label {
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink-primary);
-  margin: 0;
+  line-height: 1.25;
+}
+
+.input-unit {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.input-hint {
+  margin: 1px 0 0;
+  font-size: 11px;
+  line-height: 1.32;
+  color: var(--ink-muted);
 }
 
 .inline-field {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   vertical-align: baseline;
-  margin: 0 2px;
+  margin: 0;
+  flex-shrink: 0;
 }
 
 .inline-input {
-  width: 72px;
+  width: 64px;
   height: 44px;
   min-height: 44px;
   padding: 0 5px;
@@ -415,7 +466,7 @@ textarea:focus-visible {
   background: var(--paper-press);
   color: var(--accent-prussian);
   font-family: var(--font-mono);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -424,7 +475,7 @@ textarea:focus-visible {
 }
 
 .inline-input.is-wide {
-  width: 84px;
+  width: 72px;
 }
 
 .inline-input.is-unknown {
@@ -490,7 +541,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   flex-wrap: wrap;
 }
 
@@ -570,8 +621,9 @@ textarea:focus-visible {
 .broadsheet-select {
   height: 44px;
   min-height: 44px;
-  max-width: 280px;
-  padding: 0 22px 0 10px;
+  min-width: 240px;
+  max-width: 100%;
+  padding: 0 26px 0 10px;
   border: 1px solid var(--tab-border);
   border-bottom: 2px solid var(--tab-lip);
   background: var(--paper-press);
@@ -659,7 +711,7 @@ textarea:focus-visible {
 /* ===== RIGHT COLUMN: STRICT 1px VERMILION AUDIT VERDICT BOX ===== */
 .front-right {
   grid-area: verdict;
-  padding: 14px 0 14px 24px;
+  padding: 8px 0 8px 20px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -668,12 +720,12 @@ textarea:focus-visible {
 .vermilion-box {
   border: 1px solid var(--ink-vermilion);
   background: var(--paper-press);
-  padding: 12px 14px;
+  padding: 9px 12px;
   box-shadow: none;
   outline: none;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 6px;
 }
 
 .vbox-kicker {
@@ -682,7 +734,7 @@ textarea:focus-visible {
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid var(--rule-hair);
-  padding-bottom: 6px;
+  padding-bottom: 5px;
 }
 
 .vbox-label {
@@ -711,8 +763,8 @@ textarea:focus-visible {
 .vbox-choice {
   appearance: none;
   text-align: left;
-  min-height: 74px;
-  padding: 8px 10px;
+  min-height: 62px;
+  padding: 6px 9px;
   border: 1px solid var(--rule-hair);
   background: var(--paper-ground);
   color: var(--ink-primary);
@@ -776,8 +828,58 @@ textarea:focus-visible {
 
 .vbox-svg {
   width: 100%;
-  height: 44px;
+  height: 38px;
   display: block;
+}
+
+/* 2-Sentence Plain Explanation Inside Vermilion Callout */
+.vbox-explain {
+  margin: 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--rule-subtle);
+  font-size: 11px;
+  line-height: 1.36;
+  color: var(--ink-secondary);
+}
+
+/* Closed-by-Default 30-Second Glossary Drawer */
+.glossary-drawer summary {
+  color: var(--accent-prussian);
+}
+
+.glossary-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.glossary-item dt {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 3px;
+}
+
+.glossary-item dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+/* 1-Sentence Section & Drill Plain Intros */
+.sec-intro,
+.drill-intro {
+  margin: 6px 0 0;
+  max-width: 84ch;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+
+.drill-intro {
+  margin: 0;
 }
 
 /* SVG Print Engraving Classes (Zero inline style=) */
@@ -828,11 +930,11 @@ textarea:focus-visible {
 
 /* ===== SCHEDULE A BROADSHEET LEDGER (Zero Cards, Pure Print Rules) ===== */
 .broadsheet-section {
-  padding-top: 14px;
+  padding-top: 8px;
 }
 
 .broadsheet-section + .broadsheet-section {
-  margin-top: 26px;
+  margin-top: 24px;
   border-top: 1.5px solid var(--rule-heavy);
 }
 
@@ -841,7 +943,7 @@ textarea:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
+  padding-bottom: 5px;
   border-bottom: 1px solid var(--rule-hair);
   flex-wrap: wrap;
 }
@@ -849,7 +951,7 @@ textarea:focus-visible {
 .sec-head h2 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 600;
   color: var(--ink-primary);
 }
@@ -903,25 +1005,30 @@ textarea:focus-visible {
 }
 
 .print-table tbody td {
-  padding: 10px 12px;
+  padding: 6px 12px;
   vertical-align: top;
 }
 
+.v-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .v-name {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink-primary);
-  line-height: 1.25;
+  line-height: 1.22;
 }
 
 .v-sub {
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.34;
   color: var(--ink-secondary);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
 }
 
 .status-mark {
@@ -1005,7 +1112,7 @@ textarea:focus-visible {
 }
 
 .formula-toggle {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .formula-toggle summary {
@@ -1017,7 +1124,7 @@ textarea:focus-visible {
   list-style: none;
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 22px;
 }
 
 .formula-toggle summary::-webkit-details-marker {
@@ -1047,7 +1154,7 @@ textarea:focus-visible {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--rule-hair);
 }
 
@@ -1145,7 +1252,7 @@ textarea:focus-visible {
 
 .editorial-drawer summary {
   min-height: 44px;
-  padding: 10px 2px;
+  padding: 6px 2px;
   cursor: pointer;
   list-style: none;
   display: flex;
@@ -1295,10 +1402,10 @@ textarea:focus-visible {
 
 .b-col-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .b-col-head h3 {
@@ -1306,8 +1413,8 @@ textarea:focus-visible {
   font-family: var(--font-serif);
   font-size: 15.5px;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ink-primary);
-  white-space: nowrap;
 }
 
 .b-col-head-meta {
@@ -1710,6 +1817,10 @@ textarea:focus-visible {
   max-width: 78ch;
 }
 
+.footer-scope {
+  color: var(--ink-secondary);
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -1846,9 +1957,9 @@ textarea:focus-visible {
     line-height: 1.18;
   }
 
-  /* P2 Polish (a): Wrap 1-line subtitle cleanly on 390px instead of clipping with ellipsis ("Off...") */
+  /* P2 Polish (a): Wrap 1-line subtitle cleanly on 390px instead of clipping with ellipsis */
   .deck-line {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.4;
     margin-top: 3px;
     white-space: normal;
@@ -1861,14 +1972,23 @@ textarea:focus-visible {
     padding: 6px 0 4px;
   }
 
-  .mobile-schedule-a {
+  .glossary-drawer {
     order: 3;
   }
 
-  .front-controls {
+  .mobile-schedule-a {
     order: 4;
+  }
+
+  .front-controls {
+    order: 5;
     padding: 10px 0 12px;
     border-bottom: 1px solid var(--rule-hair);
+  }
+
+  .inputs-grid,
+  .glossary-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .vermilion-box {
@@ -1924,9 +2044,13 @@ textarea:focus-visible {
     font-size: 9.5px;
   }
 
+  .v-head {
+    flex-direction: column;
+    gap: 2px;
+  }
   .v-name { font-size: 13px; }
-  .v-sub { font-size: 10.5px; gap: 4px; }
-  .v-basis-text { display: none; }
+  .v-sub { display: none; }
+  .status-mark { white-space: normal; font-size: 10px; line-height: 1.3; }
   .formula-toggle { margin-top: 2px; }
   .formula-toggle summary { min-height: 22px; font-size: 10px; }
   .amt-ink { font-size: 13.5px; }

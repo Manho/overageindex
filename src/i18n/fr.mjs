@@ -1,5 +1,5 @@
 // French (fr) single-source dictionary for OverageIndex v2.0.
-// Authentic French Cloud / SRE / FinOps terminology.
+// Natural French engineer voice: zero bureaucratic Annexe/Exercice labels, concise <select> options (zero clipping), 100% rate-card precision.
 
 const fr = {
   meta: {
@@ -11,285 +11,320 @@ const fr = {
     shortLabel: 'FR',
     homePath: '/fr/',
     methodologyPath: '/fr/methodology/',
-    title: 'OverageIndex — Simulateur de facture logs 30j et pics d’incident',
-    methodologyTitle: 'Méthodologie, périmètre et journal de révision — OverageIndex',
+    title: 'OverageIndex — Calculateur de facture logs cloud et pics',
+    methodologyTitle: 'Méthode de calcul, périmètre et suivi des tarifs — OverageIndex',
     methodologyDescription:
-      'Règles déterministes en virgule fixe, tableau de périmètre pour huit fournisseurs, journal des tarifs publics et charte d’indépendance d’OverageIndex.',
+      'Calcul exact en virgule fixe, périmètre sur neuf fournisseurs d’observabilité, suivi des tarifs publics et charte d’indépendance.',
     notFoundTitle: '404 — Page introuvable — OverageIndex',
-    h1: 'Simulateur de facture logs 30j et pics d’incident',
+    h1: 'Calculateur de facture logs cloud et pics',
     tagline:
-      'Comparateur déterministe de factures de logs à chaud sur 30 jours et pics d’incident basé sur les tarifs publics vérifiés, calcul exact et zéro télémétrie.'
+      'Estimez ce qu’une tempête de retries de 24h ou un bug JSON gonflé ajoute à votre facture de logs 30 jours sur Datadog, OpenObserve et SigNoz — à partir des tarifs publics vérifiés, sans envoi de données.'
   },
   nav: {
     primaryAria: 'Navigation principale',
-    simulator: 'Simulateur',
-    methodology: 'Méthode',
+    simulator: 'Calculateur',
+    methodology: 'Calcul et sources',
     langAria: 'Choisir la langue',
-    edition: 'Exemple synthétique · Tarifs publics · Vérifié le {verifiedAt}',
-    deckPrefix: 'Fixe 30j (720h) · Tarifs publics US · 100 % indexé · 0 $ · Recalcul CLI hors ligne (',
-    deckSuffix: ')'
+    edition: 'Scénario d’exemple · Tarifs publics officiels · Vérifié le {verifiedAt}',
+    deck: 'Estimez ce qu’un déploiement raté ou une tempête de retries ajoute à une facture de logs consultables 30 jours sur Datadog, OpenObserve et SigNoz.'
   },
   hero: {
-    clause: {
-      p1: 'Simuler une base de ',
-      p2: ' GB/mois ingérés et ',
-      p3: ' M événements indexés, engagement Datadog ',
-      locked: 'verrouillé',
-      p4: ' à ',
-      p5: ' M et scan de requêtes OpenObserve ',
-      p6: ' GB ',
-      p7: ', sous :'
+    inputs: {
+      gbLabel: 'Volume mensuel normal de logs',
+      gbUnit: 'GB/mois',
+      gbHint: 'Données de logs envoyées par vos services sur un mois calme de 30 jours',
+      eventsLabel: 'Lignes consultables par mois',
+      eventsUnit: 'M lignes',
+      eventsHint: 'Lignes gardées indexées 30 jours (~1 Ko/ligne → 300 GB ≈ 300M)',
+      commitLabel: 'Forfait mensuel Datadog engagé',
+      commitUnit: 'M bloqué',
+      commitHint: 'Quota prépayé au mois ; un pic en cours de mois ne modifie pas votre contrat',
+      queryLabel: 'Données scannées en recherche (OpenObserve)',
+      queryUnit: 'GB/mois',
+      queryHint: 'Volume lu par vos tableaux et recherches (cliquez Inconnu si besoin)'
     },
-    gbAria: 'Volume d’ingestion de base en GB',
-    eventsAria: 'Événements indexés en millions',
-    commitAria: 'Engagement Datadog verrouillé en millions',
-    queryAria: 'Volume scanné OpenObserve en GB',
+    gbAria: 'Volume mensuel normal de logs en GB',
+    eventsAria: 'Lignes consultables par mois en millions',
+    commitAria: 'Forfait mensuel Datadog verrouillé en millions',
+    queryAria: 'Volume scanné mensuel OpenObserve en GB',
     unknownPlaceholder: 'Inconnu',
     unknownBtn: 'Inconnu',
-    presetsAria: 'Préréglages de pic d’incident',
-    preset24Sync: '24h 5× · Événements 5×',
-    preset24Payload: '24h 5× · Charge utile',
-    preset72Sync: '72h 5× · Événements 5×',
-    presetBase: 'Base (0)',
-    scenariosAria: '12 scénarios de charge audités',
+    presetsAria: 'Scénarios rapides de pic',
+    preset24Sync: '24h · 5× plus de lignes',
+    preset24Payload: '24h · Lignes 5× + lourdes',
+    preset72Sync: '72h · 5× Week-end',
+    presetBase: 'Mois normal',
+    scenariosAria: '12 scénarios réels prédéfinis',
     resetBtn: 'Réinitialiser',
     scenarios: {
-      'retry-storm-24h-sync': '01 · 24h 5× Tempête de retries (Sync)',
-      'json-bloat-24h-payload': '02 · 24h 5× Inflation JSON (Payload)',
-      'weekend-loop-72h-sync': '03 · 72h 5× Boucle week-end (Sync)',
-      'steady-baseline-300': '04 · Base stable (300 GB / 300M)',
-      'early-team-80gb-floor': '05 · Petite équipe 80 GB (Plancher $49)',
-      'signoz-floor-edge-122-5': '06 · Seuil plancher SigNoz (122,5 GB)',
-      'ondemand-low-scan-3k': '07 · À la demande faible scan (Q=3k)',
-      'exact-crossover-4-5k': '08 · Croisement exact (Q=4,5k, $255)',
-      'heavy-dashboard-scan-6k': '09 · Scan tableaux intensif (Q=6k)',
-      'oo-query-unknown-refused': '10 · Requête OO inconnue (Refusé)',
-      'recommit-flip-30m-10kb': '11 · Bascule réengagement (30M / 10KB)',
-      'high-volume-fleet-2400': '12 · Flotte haut volume (2 400 GB)'
+      'retry-storm-24h-sync': '01 · Tempête retries : 24h, 5× + lignes',
+      'json-bloat-24h-payload': '02 · Bug JSON : 24h, lignes 5× + lourdes',
+      'weekend-loop-72h-sync': '03 · Boucle week-end : 72h, 5× + lignes',
+      'steady-baseline-300': '04 · Mois calme : 300 GB / 300M lignes',
+      'early-team-80gb-floor': '05 · Petite équipe 80 GB (min. $49)',
+      'signoz-floor-edge-122-5': '06 · Seuil minimum SigNoz (122,5 GB)',
+      'ondemand-low-scan-3k': '07 · Sans forfait · Scan léger (3 000 GB)',
+      'exact-crossover-4-5k': '08 · Égalité scan : OO = DD (4 500 GB)',
+      'heavy-dashboard-scan-6k': '09 · Tableaux très actifs (6 000 GB)',
+      'oo-query-unknown-refused': '10 · Scan inconnu (total OO omis)',
+      'recommit-flip-30m-10kb': '11 · Gros logs 10 Ko (30M · mois suiv.)',
+      'high-volume-fleet-2400': '12 · Grande flotte (2 400 GB / 2 000M)'
     }
   },
   verdict: {
-    kicker: 'Même pic +{extraGB} GB · Écart Datadog',
-    syncLabel: 'Événements ×5',
-    payloadLabel: 'Charge utile seule',
-    overageNote: '+{amount} dépassement',
-    zeroOverageNote: '$0.00 dépassement',
-    svgAria: 'Comparaison proportionnelle de l’écart Datadog événements 5x contre charge utile seule'
+    kicker: 'Même pic +{extraGB} GB · L’écart sur le surcoût Datadog est de',
+    syncLabel: '5× plus de lignes (Retries)',
+    payloadLabel: 'Lignes 5× + lourdes (JSON)',
+    overageNote: 'dont +{amount} de dépassement lignes',
+    zeroOverageNote: '$0.00 de dépassement lignes',
+    plainExplain:
+      'SigNoz ($0.40/GB) et OpenObserve ($0.70/GB) facturent au gigaoctet : +40 GB coûtent toujours +$16 ou +$28. Datadog facture $0.10/GB d’ingestion plus $3.75 par million de lignes au-delà du forfait mensuel (+25 % vs $3.00/M prépayé) — 40M lignes en trop ajoutent donc +$150 de surcoût en plus des +$4 d’ingestion.',
+    svgAria: 'Comparaison en barres du surcoût Datadog avec 5x plus de lignes contre lignes 5x plus lourdes'
+  },
+  glossary: {
+    summary: '▸ Nouveau dans la facturation des logs cloud ? 4 notions en 30 secondes',
+    toggleLabel: 'Lire',
+    items: [
+      {
+        term: '1. Volume de logs (GB) vs lignes consultables (M)',
+        body: 'Les fournisseurs facturent soit au volume total envoyé (GB, comme le poids d’un colis), soit au million de lignes indexées consultables (« indexed events »). Beaucoup de lignes courtes pèsent peu en GB mais coûtent vite cher au million.'
+      },
+      {
+        term: '2. Forfait mensuel (Commit) et tarif de dépassement',
+        body: 'Sur Datadog Standard Logs (30 jours), les équipes réservent un quota mensuel à $3.00/M payé même s’il reste inutilisé. Lorsqu’un incident dépasse ce quota, chaque million de lignes en plus coûte $3.75/M.'
+      },
+      {
+        term: '3. Plus de lignes vs lignes plus lourdes',
+        body: 'Une boucle de retries écrit 5× plus d’entrées et explose le quota de lignes. Logger par erreur un gros bloc JSON rend chaque ligne 5× plus lourde en octets sans ajouter de lignes — $0 de dépassement par ligne.'
+      },
+      {
+        term: '4. Scan de recherche (Query GB) et minimum mensuel',
+        body: 'OpenObserve facture peu à l’ingestion ($0.70/GB à la demande), mais ajoute $0.01 par GB lu par vos tableaux et recherches. SigNoz facture $0.40/GB sans frais de ligne ni de requête, avec un minimum de $49/mois.'
+      }
+    ]
   },
   ledger: {
-    sectionAria: 'Grand livre de rapprochement logs à chaud 30 jours',
-    heading: 'Annexe A · Comparatif logs à chaud 30j 100 % indexés (ordre alphabétique fixe)',
-    tableAria: 'Annexe A grand livre logs à chaud 30 jours',
-    colVendor: 'Fournisseur et base tarifaire publique',
-    colBase: 'Base (30j)',
-    colInc: 'Incident (30j)',
-    colDelta: 'Écart (30j) et part dépassement',
-    scopeReadout: '{gb} GB · {events}M évts · rév {rev}{stale}',
-    staleTag: ' · OBSOLÈTE',
-    formulaToggle: '▸ Formule et sources vérifiées',
+    sectionAria: 'Comparatif mensuel des logs 30 jours',
+    heading: 'Comparatif mensuel des logs 30 jours (Datadog · OpenObserve · SigNoz)',
+    tableAria: 'Tableau comparatif mensuel des factures de logs 30 jours',
+    colVendor: 'Fournisseur et mode de calcul',
+    colBase: 'Mois normal',
+    colInc: 'Mois avec pic',
+    colDelta: 'Surcoût lié au pic',
+    scopeReadout: 'Mois pic : {gb} GB · {events}M lignes · tarifs {rev}{stale} · ordre A–Z',
+    staleTag: ' · SAISIE À VÉRIFIER',
+    formulaToggle: '▸ Formule exacte et liens tarifaires officiels',
     totalLabel: 'Total',
     verifiedPrefix: 'Vérifié',
-    totalRefused: 'Total refusé',
-    refusedQUnknown: 'Refusé (Q inconnu)',
-    ingestPrefix: 'Ingestion {amount}',
+    totalRefused: 'Total omis',
+    refusedQUnknown: 'GB scannés requis',
+    ingestPrefix: 'Ingestion seule : {amount}',
     ingestDeltaOnly: 'écart ingestion {amount} seul',
-    floorActive: 'plancher $49 actif',
-    unknownRefused: 'INCONNU (refusé)',
-    captionOverage: '+{amount} dépassement index à la demande',
-    captionDdIngestOnly: 'ingestion seule · $0.00 dépassement index',
-    captionLinearIngest: 'ingestion linéaire · sans palier de surcoût',
-    captionFloorAbsorbed: 'absorbé dans le plancher $49',
-    captionNoSpike: 'aucun pic appliqué',
+    floorActive: 'minimum $49/mois appliqué',
+    unknownRefused: 'Non renseigné (total omis)',
+    captionOverage: 'dont +{amount} dépassement lignes ($3.75/M)',
+    captionDdIngestOnly: 'ingestion GB seule · $0.00 dépassement lignes',
+    captionLinearIngest: 'tarif fixe au GB · sans majoration',
+    captionFloorAbsorbed: 'couvert dans le minimum $49/mois',
+    captionNoSpike: 'mois normal (sans pic)',
     planContractBasis: {
       'dd.logs.standard.monthly':
-        'Engagement mensuel + dépassement à la demande (hypothèse explicite ; engagement verrouillé en cas de pic)',
+        '$0.10/GB ingestion + $3.00/M forfait mensuel + $3.75/M dépassement (forfait fixe durant les pics)',
       'oo.cloud.ondemand':
-        'Tarif public à la demande ($0.70/GB ingestion + $0.01/GB scanné en requête ; contrat 12 mois $0.50/GB noté à part)',
+        'À la demande : $0.70/GB ingestion + $0.01/GB scanné en recherche ($0.50/GB sur contrat 12 mois)',
       'signoz.teams.monthly.logsOnly':
-        'Compte autonome logs seuls (minimum $49/mois sur le compte ; coût incrémental différent sur compte existant)'
+        'Fixe $0.40/GB avec rétention 30j (minimum $49/mois ; métriques et traces existantes partagent ce minimum)'
     },
     lineLabels: {
-      'dd.logs.standard.monthly:ingest': 'Ingestion de logs',
-      'dd.logs.standard.monthly:index': 'Événements indexés (30j)',
-      'oo.cloud.ondemand:ingest': 'Ingestion de logs (rétention 30j par défaut)',
-      'oo.cloud.ondemand:query': 'Données scannées en requête',
-      'signoz.teams.monthly.logsOnly:ingest': 'Ingestion de logs et rétention 30j'
+      'dd.logs.standard.monthly:ingest': 'Ingestion des logs ($0.10/GB)',
+      'dd.logs.standard.monthly:index': 'Lignes consultables (30j)',
+      'oo.cloud.ondemand:ingest': 'Ingestion des logs (rétention 30j)',
+      'oo.cloud.ondemand:query': 'Données scannées en recherche',
+      'signoz.teams.monthly.logsOnly:ingest': 'Ingestion et stockage 30j'
     },
-    avgBytesDerived: 'Moyenne dérivée : {base} o/évt{inc}',
-    avgBytesArrow: ' → {inc} o/évt',
-    avgBytesNA: 'Moyenne dérivée : N/A (0 événement indexé)',
-    inMemoryNote: 'Calcul en mémoire · 0 requête sortante',
-    shareBtn: 'Partager (#fragment)',
-    copyMdBtn: 'Copier Markdown',
+    avgBytesDerived: 'Taille moy. : {base} o/ligne{inc}',
+    avgBytesArrow: ' → {inc} o/ligne',
+    avgBytesNA: 'Taille moy. : N/A (0 ligne)',
+    inMemoryNote: 'Calculé dans votre navigateur · 0 requête réseau',
+    shareBtn: 'Partager le lien',
+    copyMdBtn: 'Copier en Markdown',
     copiedFeedback: 'Copié dans le presse-papiers.',
-    manualCopyFeedback: 'Prêt dans l’aperçu (copie manuelle).',
-    appliedHashFeedback: '#fragment appliqué à la barre d’adresse (local uniquement).',
-    sharePanelTitle: 'Aperçu du fragment URL côté client :',
-    sharePanelNoteBefore: 'Selon la RFC 3986, les navigateurs ne transmettent jamais les paramètres ',
+    manualCopyFeedback: 'Prêt ci-dessous (copie manuelle).',
+    appliedHashFeedback: 'URL mise à jour (#fragment local uniquement).',
+    sharePanelTitle: 'Aperçu du lien privé (#fragment) :',
+    sharePanelNoteBefore: 'Les navigateurs n’envoient jamais ce qui suit ',
     sharePanelNoteAfter:
-      ' aux serveurs web, bien qu’ils puissent apparaître dans l’historique local, la synchronisation ou chez le destinataire. N’incluez ni secrets, ni noms de clients, ni remises privées.',
+      ' à un serveur (RFC 3986), mais le lien reste visible dans votre historique et partout où vous le collez. N’y mettez ni nom d’entreprise ni remise privée.',
     shareRoundLabel: 'Arrondir aux entiers',
-    shareDrillsLabel: 'Inclure exercices A/B et Better Stack',
+    shareDrillsLabel: 'Inclure New Relic, Grafana et Better Stack',
     sharePreviewAria: 'Aperçu du lien de partage',
     copyShareBtn: 'Copier le lien',
-    applyHashBtn: 'Appliquer #fragment à l’URL',
-    mdPreviewLabel: 'Export Markdown de rapprochement (inclut sources, exclusions et mention légale) :'
+    applyHashBtn: 'Mettre #fragment dans l’URL',
+    mdPreviewLabel: 'Détail des coûts en Markdown (formules, sources officielles et mention légale) :'
   },
   drawers: {
-    customSummary: '▸ Fenêtre de pic personnalisée et scan incident · Actif : {active} · Q incident = {q}',
-    editLabel: 'Modifier',
-    windowLabel: 'Fenêtre (0–720h)',
-    factorLabel: 'Facteur (>=1×)',
-    modeLabel: 'Mode',
-    modeAria: 'Mode de pic',
-    modeSync: 'Les événements augmentent en phase',
-    modePayload: 'Charge utile seule (événements fixes)',
-    modeBaseline: 'Base (sans pic)',
-    modeSyncShort: 'Événements Sync',
-    modePayloadShort: 'Charge utile',
-    modeBaselineShort: 'Base',
-    modeBaselineDesc: '0h (Base)',
+    customSummary: '▸ Durée, multiplicateur et scan de recherche du pic · Actif : {active} · Scan = {q}',
+    editLabel: 'Ajuster',
+    windowLabel: 'Heures de pic (0–720h)',
+    factorLabel: 'Multiplicateur (>=1×)',
+    modeLabel: 'Ce qui augmente lors du pic',
+    modeAria: 'Ce qui augmente pendant le pic',
+    modeSync: 'Nombre de lignes et GB augmentent ensemble',
+    modePayload: 'Seule la taille par ligne augmente (nombre de lignes fixe)',
+    modeBaseline: 'Sans pic (mois normal)',
+    modeSyncShort: 'Plus de lignes',
+    modePayloadShort: 'Lignes + lourdes',
+    modeBaselineShort: 'Sans pic',
+    modeBaselineDesc: '0h (Sans pic)',
     modeActiveDesc: '{hours}h × {factor}× ({mode})',
-    incQueryLabel: 'Requête OO incident (GB)',
+    incQueryLabel: 'Scan OO mois avec pic (GB)',
     unknownText: 'Inconnu',
     recommitSummary:
-      '▸ Seuil de bascule au réengagement du mois suivant (ne modifie pas C verrouillé) · Parité à {events}M évts ({bytes})',
-    inspectLabel: 'Voir',
-    recommitTableAria: 'Seuil de bascule au réengagement du mois suivant',
-    colIndexedEvents: 'Événements indexés (G=300 GB)',
-    colDdRecommit: 'Datadog réengagé (C=I)',
-    colSzStandalone: 'SigNoz seul',
-    colDdLocked: 'Datadog verrouillé C={commit}M',
-    bPerEvt: '{bytes} o/évt',
+      '▸ Et si vous ajustez votre forfait Datadog le mois suivant ? · Datadog égale SigNoz dès ~10 Ko/ligne ({events}M lignes / {bytes})',
+    inspectLabel: 'Comparer',
+    recommitTableAria: 'Tableau d’égalité si vous ajustez Datadog le mois suivant',
+    colIndexedEvents: 'Lignes consultables (pour 300 GB)',
+    colDdRecommit: 'Datadog ajusté mois suiv.',
+    colSzStandalone: 'SigNoz logs seuls',
+    colDdLocked: 'Datadog forfait fixe {commit}M',
+    bPerEvt: '{bytes} o/ligne',
     recommitNoteSSR:
-      'À G = 300 GB, le point de bascule survient à 30M événements (10 000 o/évt, $120.00) uniquement en cas de réengagement le mois suivant. Sous engagement verrouillé à 300M, Datadog reste à $930.00. Formule incrémentale SigNoz pour compte existant : max($49, existant + ajout) − max($49, existant) ($40 + $20 logs = +$11.00).',
+      'À 300 GB/mois, Datadog n’égale SigNoz ($120.00) que si vos logs font ~10 Ko en moyenne (30M lignes) ET que vous réajustez votre forfait le mois suivant. Avec un forfait fixe de 300M, Datadog reste à $930.00. Si votre compte SigNoz dépense déjà $40 en métriques/traces, $20 de logs n’ajoutent que +$11.00 au-dessus du minimum de $49.',
     recommitNoteRuntime:
-      'À G = 300 GB, le point de bascule survient à 30M événements (10 000 o/évt, $120.00) uniquement en cas de réengagement le mois suivant. Avec C verrouillé à {commit}M, Datadog ne modifie pas le contrat en cours de pic. Formule incrémentale SigNoz : max($49, existant + ajout) − max($49, existant), ex. $40 + $20 = +$11.00.'
+      'À 300 GB/mois, Datadog n’égale SigNoz ($120.00) qu’avec des logs de ~10 Ko (30M lignes) ET un réajustement le mois suivant. Avec votre forfait fixe de {commit}M, un pic ne baisse jamais le coût engagé. Sur un compte SigNoz existant : max($49, existant + ajout) − max($49, existant), ex. $40 + $20 = +$11.00.'
   },
   crossover: {
-    sectionAria: 'Croisement par volume de requête scanné',
-    heading: 'Annexe A.2 · Croisement scan requêtes (OpenObserve vs Datadog à la demande)',
-    meta: 'Fixe G = 300 GB · I = 60M évts · C = 0M',
-    plateTitle: 'Facture 30j ($) vs Volume scanné en requête (GB)',
-    plateRight: 'Croisement : 4 500 GB ($255.00)',
-    svgAria: 'Graphique de croisement OpenObserve vs Datadog à la demande à 4 500 GB et $255',
-    svgDdLabel: 'Datadog à la demande $255.00',
-    svgCrossLabel: 'Croisement : 4 500 GB',
-    svgSlopeLabel: '+$15 / 1 500 GB',
-    tableAria: 'Points de croisement du scan requêtes',
-    colQueryScan: 'Scan requête (Q)',
+    sectionAria: 'Seuil où les recherches rendent OpenObserve plus cher que Datadog',
+    heading: 'Quand les recherches intensives rendent OpenObserve plus cher que Datadog',
+    meta: 'Exemple : 300 GB/mois · 60M lignes · $0 forfait Datadog',
+    intro:
+      'OpenObserve coûte moins cher à l’ingestion ($0.70/GB), mais facture $0.01 par GB lu par vos tableaux et recherches. Pour 300 GB et 60M lignes sans forfait Datadog, OpenObserve dépasse Datadog ($255.00) au-delà de 4 500 GB scannés par mois — tandis que SigNoz ne facture pas les requêtes et reste à $120.00.',
+    plateTitle: 'Facture 30 jours ($) selon le volume scanné par mois (GB)',
+    plateRight: 'Égalité : 4 500 GB ($255.00)',
+    svgAria: 'Graphique montrant OpenObserve dépassant Datadog à la demande au-delà de 4 500 GB et $255',
+    svgDdLabel: 'Datadog sans forfait $255.00',
+    svgCrossLabel: 'Égalité : 4 500 GB',
+    svgSlopeLabel: '+$15 par 1 500 GB scannés',
+    tableAria: 'Points de comparaison par volume scanné',
+    colQueryScan: 'Scan mensuel',
     colOO: 'OpenObserve',
-    colDd: 'Datadog (C=0)',
-    colDiff: 'OO vs DD',
-    colSzRef: 'Réf. SigNoz',
-    loadAria: 'Charger le point de croisement',
-    loadBtn: 'Charger Q = {q} GB',
-    note: 'Échantillon : G = 300 GB, I = 60M événements, C = 0 (pur à la demande). Chaque +1 500 GB scannés augmente OpenObserve de +$15.00 ; seuls Datadog et OpenObserve se croisent à 4 500 GB ($255.00), SigNoz restant à $120.00.'
+    colDd: 'Datadog (sans forfait)',
+    colDiff: 'OO vs Datadog',
+    colSzRef: 'SigNoz ($0 requête)',
+    loadAria: 'Charger cet exemple de scan dans le calculateur principal',
+    loadBtn: 'Tester {q} GB scannés',
+    note: 'Chaque tranche de 1 500 GB scannés en plus ajoute +$15.00 chez OpenObserve. Cliquez sur un bouton ci-dessus pour charger ce scénario.'
   },
   drills: {
-    sectionAria: 'Exercices autonomes de seuils tarifaires',
-    heading: 'Seuils tarifaires autonomes · Plafond sièges et amplification de collecte',
-    meta: 'Exercices séparés par fournisseur (exclus des totaux logs Annexe A)',
+    sectionAria: 'Deux autres pièges fréquents de facturation observabilité',
+    heading: 'Deux autres surprises fréquentes : plafond de sièges et scrape rapide',
+    meta: 'Calculateurs séparés aux tarifs officiels (non ajoutés aux factures logs ci-dessus)',
     nr: {
-      title: 'Exercice A · Seuil sièges New Relic (5 → 6)',
-      shareBtn: 'Partager Ex. A',
-      svgAria: 'Schéma du seuil de 5 à 6 sièges Full New Relic',
-      svg5Std: '5 Std : $406',
-      svg6Cap: '6e siège : Plafond Standard refusé (Max 5)',
-      svgProDelta: 'Écart Pro : +$1,688 (+416%) min',
+      title: 'Saut tarifaire du 6e siège Full New Relic (5 → 6 sièges)',
+      intro:
+        'New Relic Standard limite les ingénieurs en accès complet à 5 sièges ($406/mois). Donner l’accès complet à une 6e personne oblige toute l’organisation à passer en Pro ($2,094+/mois) — sauf si ce 6e membre utilise un siège Core limité à $49 ($455/mois).',
+      shareBtn: 'Partager New Relic',
+      svgAria: 'Schéma montrant le saut New Relic de $406 pour 5 sièges Standard à $2,094+ en Pro pour 6',
+      svg5Std: '5 sièges Std : $406',
+      svg6Cap: '6e siège Full bloqué sur Standard (max 5)',
+      svgProDelta: 'Passage Pro forcé : +$1,688/mois (+416%) min',
       svgStdFoot: 'Standard (sièges seuls)',
-      svgProFoot: 'Pro : $2,094 Annuel · $2,345.28 Mensuel · $2,512.80 PAYG',
-      presetsAria: 'Préréglages sièges New Relic',
+      svgProFoot: '6 sièges Pro : $2,094 Annuel · $2,345.28 Mensuel · $2,512.80 PAYG',
+      presetsAria: 'Tailles d’équipe New Relic',
       p5: '5 Std ($406)',
-      p6Std: '6e Std (Seuil)',
-      p5Core: '5+1 Core ($455)',
+      p6Std: '6e siège (Plafond)',
+      p5Core: '5 Full + 1 Core ($455)',
       p6Pro: '6 Pro ($2,094+)',
-      editionLabel: 'Édition',
-      editionAria: 'Édition New Relic',
+      editionLabel: 'Offre',
+      editionAria: 'Niveau d’offre New Relic',
       optStd: 'Standard (max 5 Full)',
-      optPro: 'Édition Pro',
+      optPro: 'Offre Pro',
       fullLabel: 'Full :',
       coreLabel: 'Core ($49) :',
-      decFullAria: 'Réduire les utilisateurs Full',
-      incFullAria: 'Augmenter les utilisateurs Full',
+      decFullAria: 'Retirer un utilisateur Full',
+      incFullAria: 'Ajouter un utilisateur Full',
       fullAria: 'Utilisateurs Full',
-      decCoreAria: 'Réduire les utilisateurs Core',
-      incCoreAria: 'Augmenter les utilisateurs Core',
+      decCoreAria: 'Retirer un utilisateur Core',
+      incCoreAria: 'Ajouter un utilisateur Core',
       coreAria: 'Utilisateurs Core',
       perMo: '/ mois',
       stdTag: 'Standard · {full} Full, {core} Core',
-      proTag: 'Édition Pro · {full} Full, {core} Core',
-      overLimitStamp: 'PLAFOND DÉPASSÉ · STANDARD REFUSÉ',
-      switchProBtn: 'Basculer manuellement sur Pro ({full} Full) →',
+      proTag: 'Offre Pro · {full} Full, {core} Core',
+      overLimitStamp: 'PLAFOND STANDARD : MAX 5 UTILISATEURS FULL',
+      switchProBtn: 'Voir le coût en Pro ({full} Full) →',
       overLimitMsg:
-        'L’édition Standard est plafonnée à {max} utilisateurs Full et un compte ne peut pas panacher Standard et Pro. Passez explicitement en Pro ou réaffectez des sièges en Core ($49/siège, droits réduits).',
-      altPrefix: 'Alternative : ',
-      tryCoreBtn: 'Comparer 5 Full + 1 Core ({amount})',
+        'New Relic Standard autorise au maximum {max} utilisateurs Full et interdit de mélanger sièges Standard et Pro sur un même compte. Vous devez passer tous les Full en Pro ou attribuer un siège Core limité à $49.',
+      altPrefix: 'Alternative moins chère : ',
+      tryCoreBtn: 'Tester 5 Full + 1 Core ({amount})',
       stdNoteSSR:
-        '{formula}. L’ajout d’un 6e utilisateur Full dépasse le plafond Standard (refusé sans passage silencieux) ; Pro explicite coûte $2,094.00 (Annuel équiv. mensuel) / $2,345.28 (Mensuel) / $2,512.80 (À la demande). Référence (droits réduits) : 5 Full + 1 Core = ',
-      stdNoteRuntime: '{formula}. Référence (droits réduits) : 5 Standard Full + 1 Core = ',
-      seatsOnlySuffix: '. Sièges seuls ; hors frais d’ingestion de données.',
+        '{formula}. Un 6e utilisateur Full bloque au plafond de 5 sièges Standard (nous ne simulons jamais un passage silencieux) ; passer les 6 en Pro coûte de $2,094.00/mois (annuel) à $2,512.80/mois (à la demande). Option à droits réduits : 5 Full + 1 Core = ',
+      stdNoteRuntime: '{formula}. Option à droits réduits : 5 Standard Full + 1 Core = ',
+      seatsOnlySuffix: '. Sièges seuls (hors ingestion de données au-delà de 100 GB offerts).',
       proTableAria: 'Options de facturation New Relic Pro',
-      colCadence: 'Rythme de facturation Pro',
-      colMonthly: 'Total mensuel',
-      colDeltaVs5: 'Écart vs 5 Std',
+      colCadence: 'Option de paiement Pro',
+      colMonthly: 'Facture mensuelle sièges',
+      colDeltaVs5: 'Saut vs 5 Std',
       proCadences: {
-        annualMonthlyEquiv: 'Pro Annuel d’avance (équiv. mensuel)',
+        annualMonthlyEquiv: 'Pro Annuel d’avance (équiv. mois)',
         monthlyBilling: 'Pro Facturation mensuelle',
         payAsYouGo: 'Pro À la demande (Pay-As-You-Go)'
       },
       perSeat: '/siège',
-      proNotePrefix: 'Référence (droits réduits) : 5 Standard Full + 1 Core = ',
-      sourcesToggle: '▸ Sources vérifiées (New Relic)',
-      invalidStamp: 'ENTRÉE INVALIDE'
+      proNotePrefix: 'Option à droits réduits : 5 Standard Full + 1 Core = ',
+      sourcesToggle: '▸ Liens tarifaires officiels (New Relic)',
+      invalidStamp: 'VÉRIFIER SAISIE'
     },
     gf: {
-      title: 'Exercice B · Intervalle scrape Grafana (60s → 15s)',
-      shareBtn: 'Partager Ex. B',
-      svgAria: 'Jauge des séries facturables DPM Grafana Cloud',
-      svgIncluded: '10k incluses',
+      title: 'Piège du scrape à 15s sur Grafana Cloud (60s → 15s)',
+      intro:
+        'Grafana Cloud Pro inclut 10 000 séries gratuites en supposant une collecte Prometheus toutes les 60 secondes (1 point/min). Passer scrape_interval à 15s envoie 4× plus de points par minute — transformant 8 000 séries gratuites en 32 000 séries facturées (+$143/mois) sans aucune nouvelle métrique.',
+      shareBtn: 'Partager Grafana',
+      svgAria: 'Jauge montrant les séries Grafana Cloud dépassant 10k gratuites avec un scrape à 15s',
+      svgIncluded: '10k Gratuites',
       svgBillable: '{n} fact.',
-      svgPreview15s: 'Aperçu 15s : 32k → $143/mois',
-      svgExcess: '+{excess} excédent → {cost}/mois',
-      svgWithinFree: 'Dans le forfait 10k (15s → 32k / $143)',
+      svgPreview15s: 'À 15s : 32k fact. → +$143/mois',
+      svgExcess: '+{excess} au-delà → {cost}/mois',
+      svgWithinFree: 'Dans les 10k gratuites (15s facturerait 32k / +$143)',
       svgSeriesAxis: '50k séries',
-      presetsAria: 'Préréglages d’intervalle Grafana',
-      p60: '60s · 1×',
-      p30: '30s · 2×',
+      presetsAria: 'Intervalles de scrape Prometheus',
+      p60: '60s · 1× ($0)',
+      p30: '30s · 2× ($39)',
       p15: '15s · 4× ($143)',
       p10: '10s · 6× ($247)',
-      seriesLabel: 'Séries actives P95',
-      intervalLabel: 'Scrape (s)',
-      lblDpm: 'DPM total',
-      lblBillable: 'Séries facturables',
-      lblExcess: 'Excédent (>10k)',
-      lblCost: 'Surcoût 1er palier',
+      seriesLabel: 'Séries actives de métriques (P95)',
+      intervalLabel: 'Scrape toutes les (s)',
+      lblDpm: 'Points / min (DPM)',
+      lblBillable: 'Séries facturées',
+      lblExcess: 'Au-delà de 10k',
+      lblCost: 'Surcoût est.',
       formulaNoteSSR:
-        'Formule : {formula} × $6.50/1k = {cost}. À 15s : {bill15} facturables ({exc15} excédent) → {cost15}/mois indicatif 1er palier. Hors frais Pro $19.00 et remises sur volume.',
+        'Calcul : {formula} × $6.50/1k = {cost}. Passer à 15s porte les séries facturées à {bill15} ({exc15} en dépassement) → {cost15}/mois au tarif initial. Hors frais Pro $19.00 et remises volume.',
       formulaNoteRuntime:
-        'Formule : {formula} × $6.50/1k = {cost}. Revenir à 60s supprime immédiatement l’excédent. Hors frais Pro ${fee} et remises sur volume.',
-      sourcesToggle: '▸ Sources vérifiées (Grafana Cloud)'
+        'Calcul : {formula} × $6.50/1k = {cost}. Remettre scrape_interval à 60s ramène immédiatement ce surcoût à $0. Hors frais Pro ${fee} et remises.',
+      sourcesToggle: '▸ Liens tarifaires officiels (Grafana Cloud)'
     }
   },
   betterStack: {
-    sectionAria: 'Tableau régional d’ingestion Better Stack',
-    heading: 'Annexe B · Référence régionale d’ingestion Better Stack Telemetry',
-    meta: '{ingested} GB ingérés − {free} GB / {days}j offerts = {billable} GB facturables · Rétention et total 30j non vérifiés',
-    inputLabel: 'Échantillon mensuel d’ingestion (GB)',
-    inputHint: 'Franchise de 3 GB déduite (303 → 300 GB facturables)',
-    tableAria: 'Référence régionale d’ingestion Better Stack Telemetry',
+    sectionAria: 'Tarifs régionaux d’ingestion de logs Better Stack',
+    heading: 'Tarifs d’ingestion de logs Better Stack par région (ingestion seule)',
+    meta: '{ingested} GB envoyés − {free} GB ({days}j) offerts = {billable} GB facturés · total 30j omis',
+    intro:
+      'Better Stack facture l’ingestion au GB selon la région ($0.10 Europe, $0.15 États-Unis, $0.35 Singapour après 3 GB offerts). Nous affichons uniquement l’ingestion vérifiée et laissons le stockage et total 30 jours vides car la doc publique ne précise pas le prorata intermensuel sur facture.',
+    inputLabel: 'Volume mensuel de logs (GB)',
+    inputHint: 'Premiers 3 GB offerts déduits automatiquement (303 → 300 GB)',
+    tableAria: 'Tarifs régionaux d’ingestion Better Stack',
     colRegion: 'Région',
     colIngestRate: 'Tarif ingestion',
     colBillable: 'GB factur.',
-    colIngestFee: 'Frais ingestion',
-    colRetentionList: 'Liste rétention',
-    colRetentionFee: 'Rétention 30j',
+    colIngestFee: 'Coût ingestion',
+    colRetentionList: 'Tarif stockage',
+    colRetentionFee: 'Stockage 30j',
     colTotal30d: 'Total 30j',
     gbMoUnit: '/ GB-mois',
-    unverifiedRefused: 'Non vérifié (total refusé)',
+    unverifiedRefused: 'Non totalisé (règle non vérifiée)',
     unverifiedNote:
-      'Les frais de rétention et le total sur 30 jours sont marqués Non vérifiés et refusés : la documentation publique ne fournit pas de preuve sur facture du report mensuel, de la montée initiale ou du prorata.',
-    sourcesToggle: '▸ Sources vérifiées (Better Stack)',
+      'Pourquoi stockage et total 30j restent vides : le site et l’API tarifaire de Better Stack confirment les tarifs d’ingestion au GB, mais ne publient pas les règles sur facture pour le premier mois ni le report entre mois. Mieux vaut laisser vide que deviner.',
+    sourcesToggle: '▸ Liens tarifaires officiels (Better Stack)',
     regions: {
       US: 'États-Unis',
       EU: 'Europe',
@@ -297,226 +332,229 @@ const fr = {
     }
   },
   statusLabels: {
-    reproducible: '● Tarif vérifié',
-    conditional: '◐ Contrat supposé',
-    partial_only: '○ Partiel · Refusé',
-    over_limit: '▲ Plafond dépassé',
-    invalid: '▲ Entrée invalide'
+    reproducible: '● Tarifs publics officiels',
+    conditional: '◐ Hypothèse d’offre standard',
+    partial_only: '○ Partiel — saisie manquante',
+    over_limit: '▲ Plafond de l’offre atteint',
+    invalid: '▲ Vérifier la saisie'
   },
   errors: {
-    bannerPrefix: 'Erreur de validation / relecture :',
-    staleStamp: 'Obsolète · Dernier état valide conservé',
-    replayFailedPrefix: 'Échec de relecture du fragment : ',
-    unsupportedVersion: 'Version de moteur non prise en charge "{got}" (attendue v={expected}). Relecture refusée.',
-    unavailableRevision: 'Révision tarifaire indisponible "{got}" (chargée "{expected}"). Substitution silencieuse refusée.',
-    disallowedParam: 'Paramètre de fragment interdit : "{key}"',
-    duplicateParam: 'Paramètre de fragment en double : "{key}"',
-    malformedSegment: 'Segment de fragment mal formé : "{seg}"',
-    invalidEncoding: 'Encodage pourcentage invalide dans le fragment URL',
-    duplicateIncQuery: 'Paramètre de requête incident en double : "iq" et "incQ" présents ensemble',
-    commitRequired: 'committedM : requis (indiquez explicitement 0 pour le pur à la demande)',
-    fieldRequiredInt: '{field} : entier requis',
-    fieldNonNegInt: '{field} : entier non négatif requis',
-    fieldOutOfRange: '{field} : entier hors limites',
+    bannerPrefix: 'Erreur de saisie ou de lien :',
+    staleStamp: 'Derniers chiffres valides conservés',
+    replayFailedPrefix: 'Impossible de charger le lien partagé : ',
+    unsupportedVersion: 'Version de lien non prise en charge "{got}" (attendue v={expected}). Chargement arrêté.',
+    unavailableRevision: 'La révision tarifaire "{got}" n’est pas chargée (actuelle "{expected}"). Aucun remplacement silencieux.',
+    disallowedParam: 'Paramètre URL inconnu : "{key}"',
+    duplicateParam: 'Paramètre URL en double : "{key}"',
+    malformedSegment: 'Segment URL mal formé : "{seg}"',
+    invalidEncoding: 'Encodage URL invalide dans #fragment',
+    duplicateIncQuery: 'Paramètres de scan en conflit : "iq" et "incQ" fournis ensemble',
+    commitRequired: 'committedM : requis (entrez 0 si vous n’avez pas de forfait Datadog)',
+    fieldRequiredInt: '{field} : saisissez un nombre entier',
+    fieldNonNegInt: '{field} : saisissez 0 ou un entier positif',
+    fieldOutOfRange: '{field} : nombre hors plage prise en charge',
     fieldRequired: '{field} : champ requis',
     windowExceeds: 'spikeWindowHours : ne peut pas dépasser {max} heures sur 30 jours',
-    factorMin: 'spikeFactor : doit être >= 1',
-    scrapePositive: 'scrapeIntervalSec : doit être > 0',
-    fieldNegative: '{field} : valeur négative interdite',
+    factorMin: 'spikeFactor : le multiplicateur doit être supérieur ou égal à 1',
+    scrapePositive: 'scrapeIntervalSec : l’intervalle doit être supérieur à 0 seconde',
+    fieldNegative: '{field} : les valeurs négatives sont interdites',
     fieldInvalid: '{field} : {detail}'
   },
   faq: {
-    sectionAria: 'Périmètre d’audit et questions fréquentes',
-    heading: 'Périmètre d’audit et questions fréquentes',
-    meta: 'Identique mot pour mot au JSON-LD FAQPage',
+    sectionAria: 'Questions fréquentes et périmètre',
+    heading: 'Questions fréquentes et ce qui est inclus',
+    meta: 'Explications claires sur les tarifs, hypothèses et vie privée',
     items: [
       {
-        name: 'Que calcule OverageIndex et combien coûte son utilisation ?',
+        name: 'Que calcule OverageIndex et est-ce gratuit ?',
         answer:
-          'OverageIndex est un calculateur statique web et CLI gratuit ($0) comparant les factures de logs à chaud 100 % indexés sur 30 jours entre Datadog Standard Logs ($0.10/GB ingestion, $3.00/M engagement mensuel, $3.75/M à la demande), OpenObserve Cloud On-Demand ($0.70/GB ingestion, $0.01/GB scanné en requête) et SigNoz Cloud Teams ($0.40/GB avec minimum mensuel de $49.00), plus des exercices dédiés pour New Relic et Grafana Cloud ainsi que la table régionale Better Stack.'
+          'OverageIndex est un calculateur gratuit ($0) dans le navigateur et en CLI qui montre combien coûte un mois normal de 30 jours de logs consultables — et un pic soudain en production — aux tarifs publics officiels sur Datadog Standard Logs ($0.10/GB ingestion, $3.00/M forfait mensuel, $3.75/M dépassement), OpenObserve Cloud On-Demand ($0.70/GB ingestion, $0.01/GB scanné) et SigNoz Cloud Teams ($0.40/GB avec minimum $49.00/mois), avec des outils pour les plafonds de sièges New Relic, le scrape Grafana et l’ingestion régionale Better Stack.'
       },
       {
-        name: 'Pourquoi l’engagement Datadog reste-t-il verrouillé durant un pic d’incident ?',
+        name: 'Pourquoi mon forfait Datadog reste-t-il bloqué quand je teste un pic ?',
         answer:
-          'Les engagements mensuels Datadog sont facturés intégralement même en cas de sous-utilisation, et un pic de trafic ne réécrit pas automatiquement un contrat actif. Verrouiller l’engagement isole le dépassement d’indexation à la demande ($3.75/M) de la seule hausse de charge utile. La simulation de réengagement du mois suivant figure dans un volet repliable distinct.'
+          'Sur un contrat mensuel Datadog actif, vous payez votre quota de lignes réservé même si le trafic est calme, et un bug de 24h un mardi ne renégocie pas ce mois rétroactivement. Garder le forfait fixe montre l’impact réel en cours de mois : les lignes supplémentaires coûtent $3.75/M, tandis que des logs plus gros au même nombre de lignes n’ajoutent que $0.10/GB d’ingestion. Pour simuler un ajustement le mois suivant, ouvrez le tiroir sous le tableau.'
       },
       {
-        name: 'Pourquoi OpenObserve refuse-t-il d’afficher un total quand le scan requêtes est inconnu ?',
+        name: 'Pourquoi OpenObserve masque-t-il le total quand le scan de recherche est « Inconnu » ?',
         answer:
-          'OpenObserve Cloud facture $0.01 par GB scanné en requête en plus des $0.70/GB d’ingestion à la demande. Assimiler un volume inconnu à zéro masquerait des écarts majeurs, tels que les croisements à $240, $255 et $270 pour 3 000, 4 500 et 6 000 GB. Lorsque Q est omis, OverageIndex affiche l’ingestion seule et refuse le total et l’écart.'
+          'OpenObserve Cloud facture deux postes : $0.70 par GB ingéré plus $0.01 par GB scanné lors des recherches et tableaux de bord. Supposer zéro GB scanné rendrait la facture artificiellement basse — en masquant que 3 000, 4 500 ou 6 000 GB font passer 300 GB de $240 à $255 puis $270. Sans volume de scan, nous affichons l’ingestion exacte et omettons le total.'
       },
       {
-        name: 'Pourquoi la rétention et les totaux 30j de Better Stack sont-ils marqués Non vérifiés ?',
+        name: 'Pourquoi le stockage et le total 30 jours de Better Stack sont-ils laissés vides ?',
         answer:
-          'La documentation publique et l’API tarifaire Better Stack confirment les tarifs régionaux d’ingestion à l’usage ($0.15/GB US, $0.10/GB EU, $0.35/GB SG après 3 GB offerts), mais ne documentent pas avec preuve sur facture le report de stock intermensuel ni la montée du premier mois. Plutôt que de supposer, rétention et totaux 30 jours sont explicitement refusés jusqu’à vérification.'
+          'La page tarifs et l’API JSON publique de Better Stack confirment clairement les tarifs d’ingestion au GB ($0.15/GB US, $0.10/GB EU, $0.35/GB Singapour après 3 GB offerts), que nous calculons directement. En revanche, la doc publique ne détaille pas sur facture la montée du premier mois ni le report entre mois ; nous préférons laisser le total vide jusqu’à vérification.'
       },
       {
-        name: 'OverageIndex envoie-t-il mes volumes ou données d’usage à un serveur ?',
+        name: 'Mes volumes de logs sont-ils envoyés vers un serveur ?',
         answer:
-          'Non. Tous les calculs s’exécutent en mémoire dans le navigateur, sans analytique tierce, sans polices externes et avec une Content-Security-Policy bloquant toute requête fetch ou XHR sortante. Lorsque vous partagez explicitement un scénario, les paramètres sont encodés dans un fragment hash URL côté client (#v=1&rev=...) que les navigateurs ne transmettent pas aux serveurs web, bien qu’il puisse rester dans l’historique local ou chez le destinataire.'
+          'Jamais. Tout s’exécute localement dans la mémoire de votre navigateur, sans script d’analyse, sans police externe et avec une Content-Security-Policy (connect-src \'none\') bloquant tout appel réseau sortant. Quand vous partagez un lien, vos valeurs suivent le # (#v=1&rev=...), que le navigateur n’envoie pas au serveur — elles restent toutefois lisibles dans votre historique et chez les destinataires.'
       },
       {
-        name: 'Comment vérifier les calculs hors ligne ou signaler une correction tarifaire ?',
+        name: 'Comment revérifier les calculs hors ligne ou signaler un changement de tarif ?',
         answer:
-          'Vous pouvez reproduire chaque calcul au centime près hors ligne à l’aide du fichier pricing-schemas.json publié et de node scripts/recompute.mjs. Pour signaler une mise à jour de tarif public ou une erreur de méthode avec liens officiels et valeurs anonymisées (aucune facture brute ni identifiant de compte), écrivez à audit@overageindex.com.'
+          'Téléchargez pricing-schemas.json ou exécutez node scripts/recompute.mjs en local — la CLI utilise exactement le même moteur exact au centime que la page web. Si un fournisseur change ses tarifs publics ou si vous repérez un écart, envoyez l’URL officielle et un petit exemple anonymisé (jamais de vraie facture ni d’ID de compte) à audit@overageindex.com.'
       }
     ]
   },
   methodology: {
-    heroH1: 'Méthodologie, périmètre et journal de révision',
+    heroH1: 'Méthode de calcul, périmètre et suivi des tarifs',
     heroDesc:
-      'Règles déterministes en virgule fixe, tableau de périmètre pour huit fournisseurs, journal des tarifs publics et charte d’indépendance.',
-    tocAria: 'Sections de méthodologie',
-    tocTitle: 'Sur cette feuille',
-    toc: ['1. Base de calcul', '2. Périmètre', '3. Révisions', '4. Sources officielles', '5. Indépendance'],
-    s1Title: '1. Base déterministe et légende des statuts de vérification',
-    s1Meta: 'Moteur v{engine} · rév {rev}',
+      'Règles exactes de calcul décimal, ce qui est inclus ou volontairement omis pour neuf fournisseurs d’observabilité, liens officiels et politique d’indépendance.',
+    tocAria: 'Sections de cette page',
+    tocTitle: 'Sur cette page',
+    toc: ['1. Fonctionnement du calcul', '2. Périmètre sur 9 fournisseurs', '3. Suivi des tarifs', '4. Liens officiels', '5. Indépendance et corrections'],
+    s1Title: '1. Calcul décimal exact et sens des statuts',
+    s1Meta: 'Moteur v{engine} · tarifs {rev}',
     s1ProseBefore:
-      'Tous les calculs s’effectuent en arithmétique rationnelle exacte BigInt, sans arrondi intermédiaire ni dérive flottante. L’arrondi au centime (Half-Up) n’intervient qu’au formatage monétaire final. Seuls quatre opérateurs énumérés sont autorisés dans le moteur central : ',
+      'Chaque facture sur OverageIndex est calculée avec des fractions rationnelles exactes en BigInt — jamais en virgule flottante JavaScript — et arrondie au centime uniquement à l’affichage. Le moteur logs n’autorise que quatre opérations transparentes : ',
     s1ProseAnd: ' et ',
     s1ProseEnd: '.',
-    s1StatusAria: 'Légende des statuts de vérification',
+    s1StatusAria: 'Guide des statuts de calcul',
     s1StatusDescs: {
-      reproducible: 'Toutes les entrées requises sont explicites, dans le périmètre publié et vérifiées sur les grilles officielles.',
+      reproducible: 'Calculé directement sur les tarifs publics officiels avec toutes les entrées requises.',
       conditional:
-        'Formule déterministe sous une hypothèse contractuelle ou de premier palier explicitement déclarée (ex. engagement mensuel Datadog + dépassement ; 1er palier linéaire Grafana sans remise).',
+        'Calcul exact sous une hypothèse d’offre clairement indiquée (ex. forfait mensuel + dépassement Datadog, ou premier palier Grafana avant remises volume).',
       partial_only:
-        'Une ou plusieurs entrées ou règles restent non vérifiées ou inconnues (ex. OpenObserve sans Q ; rétention/total 30j Better Stack). Les postes connus sont affichés ; totaux et écarts sont refusés.',
+        'Une donnée d’usage ou règle fournisseur manque (ex. OpenObserve sans GB scannés, ou report mensuel Better Stack). Les postes vérifiés s’affichent ; le total est omis.',
       over_limit:
-        'La charge dépasse le plafond publié du plan (ex. New Relic Standard > 5 Full ; Honeycomb Pro > 750M). Refus sans bascule silencieuse.',
+        'Vos valeurs dépassent un plafond strict de l’offre (ex. > 5 utilisateurs Full New Relic Standard ou > 750M événements Honeycomb Pro). Nous signalons le plafond sans basculer en silence.',
       invalid:
-        'Valeur négative, non numérique, hors bornes, engagement manquant, version moteur inconnue ou révision absente. Le dernier grand livre valide est conservé et marqué Obsolète.'
+        'Une saisie est négative, non numérique, hors bornes ou issue d’un lien incompatible. Vos derniers chiffres valides restent affichés jusqu’à correction.'
     },
-    s1SelfHostedStrong: 'Exclusion de l’auto-hébergement :',
+    s1SelfHostedStrong: 'Pourquoi il n’y a pas de ligne « $0 auto-hébergé » :',
     s1SelfHostedText:
-      ' OverageIndex ne modélise pas de référence auto-hébergée à coût humain nul. Une comparaison équivalente doit intégrer nœuds de calcul, NVMe/SSD, stockage objet, transferts inter-AZ, exercices de sauvegarde et astreinte.',
-    s2Title: '2. Tableau de périmètre des fournisseurs (8 fournisseurs + ClickHouse différé)',
+      ' Exploiter soi-même ClickHouse, OpenObserve ou SigNoz en production n’est pas gratuit. Une comparaison honnête doit chiffrer serveurs, disques NVMe, stockage objet S3, trafic inter-AZ, mises à jour et astreinte.',
+    s2Title: '2. Ce que nous couvrons (et refusons de deviner) sur 9 fournisseurs',
     s2Meta: 'Vérifié le {verifiedAt}',
-    s2TableAria: 'Tableau de périmètre des fournisseurs',
-    s2Cols: ['Fournisseur', 'Placement', 'Statut', 'Périmètre inclus', 'Limites exclues / refusées'],
+    s2TableAria: 'Tableau de périmètre et exclusions par fournisseur',
+    s2Cols: ['Fournisseur', 'Où affiché', 'Statut', 'Ce qui est modélisé', 'Ce qui est exclu ou omis'],
     coverageRows: {
       Datadog: {
         placement: 'Tableau principal (Logs 30j)',
-        included: 'Ingestion Standard ($0.10/GB) + événements indexés 30j (engagement mensuel $3.00/M + dépassement à la demande $3.75/M).',
-        excluded: 'Hôtes (HWMP/MHP), conteneurs, métriques custom, spans APM, Flex Logs, rétentions 3/7/15j, remises privées.'
+        included: 'Ingestion Standard ($0.10/GB) + lignes consultables 30j ($3.00/M forfait mensuel + $3.75/M dépassement).',
+        excluded: 'Hôtes, conteneurs, métriques custom, traces APM, Flex Logs, rétentions 3/7/15j, remises négociées.'
       },
       OpenObserve: {
         placement: 'Tableau principal (Logs 30j)',
-        included: 'Ingestion Cloud à la demande ($0.70/GB, rétention 30j) + volume scanné explicite ($0.01/GB). Refus du total si Q inconnu.',
-        excluded: 'Contrat 12 mois ($0.50/GB noté à part), rétention >30j (+$0.02/GB par 30j), Enterprise auto-hébergé.'
+        included: 'Ingestion Cloud à la demande ($0.70/GB, rétention 30j) + scan recherches ($0.01/GB). Total omis sans GB scannés.',
+        excluded: 'Contrat 12 mois ($0.50/GB indiqué), rétention >30j (+$0.02/GB par 30j), licences auto-hébergées.'
       },
       SigNoz: {
         placement: 'Tableau principal (Logs 30j)',
-        included: 'Compte Cloud Teams logs seuls : max($49.00, $0.40/GB) en rétention 30j.',
-        excluded: 'Répartition du minimum partagé multi-signaux (formule incrémentale à part), métriques, traces, offres startup/enterprise.'
+        included: 'Compte Cloud Teams logs seuls : max($49.00, $0.40/GB) avec rétention 30 jours.',
+        excluded: 'Partage du minimum $49 avec métriques/traces (formule incrémentale dans le tiroir), contrats entreprise.'
       },
       'New Relic': {
-        placement: 'Exercice A (sièges seuls)',
-        included: 'Plafond Standard 5 Full ($406), options Pro explicites ($2,094 / $2,345.28 / $2,512.80) et comparaison 5 Full + 1 Core ($455).',
-        excluded: 'Ingestion de données ($0.40 Original / $0.60 Data Plus au-delà de 100 GB offerts), surcoût UE, rétention étendue, Compute.'
+        placement: 'Outil plafond sièges (sièges seuls)',
+        included: 'Plafond Standard 5 Full ($406), totaux Pro 6 sièges ($2,094 / $2,345.28 / $2,512.80) et 5 Full + 1 Core ($455).',
+        excluded: 'Ingestion de données ($0.40 Original / $0.60 Data Plus après 100 GB offerts), surcoût UE, rétention étendue, Compute.'
       },
       'Grafana Cloud': {
-        placement: 'Exercice B (DPM métriques)',
-        included: 'Formule de séries actives max(P95 active, P95 DPM / included DPM) − 10k et tarif indicatif 1er palier ($6.50/1k).',
-        excluded: 'Remises sur volume, frais plateforme Pro $19, sièges actifs, surcoûts Grafana Logs, traces.'
+        placement: 'Outil scrape (métriques)',
+        included: 'Formule max(P95 active, P95 DPM / 1) − 10k gratuites au tarif initial de $6.50/1k.',
+        excluded: 'Remises volume, frais Pro $19, licences utilisateurs, Grafana Logs, traces.'
       },
       'Better Stack': {
         placement: 'Tableau régional (ingestion seule)',
-        included: 'Ingestion à l’usage US ($0.15/GB), EU ($0.10/GB) et SG ($0.35/GB) après 3 GB offerts.',
-        excluded: 'Rétention 30j et total 30j marqués Non vérifiés et refusés faute de preuve sur facture du report mensuel.'
+        included: 'Ingestion à l’usage après 3 GB offerts : US ($0.15/GB), EU ($0.10/GB), Singapour ($0.35/GB).',
+        excluded: 'Stockage et total 30j laissés vides tant que la montée du mois 1 et le report mensuel ne sont pas documentés.'
       },
       Honeycomb: {
-        placement: 'Exclu du comparatif USD',
-        included: 'Mention de risque de quota seule : Free plafonné à 20M/mois ; Pro dès $150 (50M) jusqu’à 750M/mois (bridage après 2 mois).',
-        excluded: 'Aucune estimation en dollars. Paliers Pro intermédiaires non publiés ; extrapolation linéaire à $3/M interdite.'
+        placement: 'Non chiffré en dollars',
+        included: 'Mention de limites seule : Free max 20M/mois ; Pro dès $150 (50M) jusqu’à 750M/mois (bridage après 2 mois).',
+        excluded: 'Pas d’estimation en dollars. Les paliers intermédiaires ne sont pas publiés ; pas d’extrapolation à $3/M.'
       },
       Axiom: {
-        placement: 'Exclu du tableau principal',
-        included: 'Structure Cloud documentée ($25 base, 1 000 GB ingérés, 100 GB-hours requête, stockage compressé par paliers).',
-        excluded: 'Exclu car les requêtes sont facturées en GB-heures de calcul, impossibles à déduire des GB scannés ou ingérés.'
+        placement: 'Hors tableau principal',
+        included: 'Tarifs Cloud publiés ($25 base, 1 000 GB ingérés, 100 GB-hours calcul requête, stockage par paliers) documentés.',
+        excluded: 'Exclu car les requêtes sont facturées en GB-heures de calcul, non déductibles des GB ingérés ou scannés.'
       },
       'ClickHouse Observability': {
-        placement: 'Différé (Bêta)',
+        placement: 'Différé (encore en Bêta)',
         included: 'Managed Scale affiche $0.20/GB non compressé avec remise bêta temporaire de 50 %.',
-        excluded: 'Différé jusqu’à la publication des tarifs GA définitifs et des quotas de recherche standard.'
+        excluded: 'En attente des tarifs GA définitifs et des quotas de recherche standard.'
       }
     },
-    s3Title: '3. Journal de révision des tarifs publics',
-    s3Meta: 'Dates distinctes de découverte, vérification et entrée en vigueur',
-    s3TableAria: 'Journal de révision des tarifs publics',
-    s3Cols: ['Révision', 'Découvert', 'Vérifié', 'Vigueur fournisseur', 'Site mis à jour', 'Résumé'],
-    notStated: 'Non précisée',
+    s3Title: '3. Journal des changements de tarifs publics',
+    s3Meta: 'Date de changement vs date de vérification',
+    s3TableAria: 'Journal des changements de tarifs publics',
+    s3Cols: ['Révision', 'Repéré', 'Vérifié', 'Effectif le', 'Site mis à jour', 'Changement'],
+    notStated: 'Non précisé',
     revSummaries: {
       '2026-12-23.v1':
-        'Collecte et vérification initiales des tarifs publics pour trois plans logs à chaud 30 jours, deux exercices autonomes, une référence régionale d’ingestion et trois notes de périmètre exclu/différé.'
+        'Vérification initiale des tarifs publics pour trois offres logs 30 jours, sièges New Relic, scrape métriques Grafana, ingestion régionale Better Stack et trois notes d’exclusion/bêta.'
     },
-    s4Title: '4. Registre vérifié des sources officielles',
-    s4Meta: '{count} URLs publiques enregistrées',
-    s4TableAria: 'Registre vérifié des sources officielles',
-    s4Cols: ['ID Réf', 'Fournisseur', 'Source officielle et section', 'Vérifié', 'Notes d’audit'],
-    s5Title: '5. Charte d’indépendance et corrections ouvertes',
-    s5Meta: 'Séparation stricte entre publicité et arithmétique',
-    s5IndepStrong: 'Indépendance de calcul :',
+    s4Title: '4. Sources tarifaires officielles',
+    s4Meta: '{count} URLs publiques vérifiées',
+    s4TableAria: 'Sources tarifaires officielles',
+    s4Cols: ['ID Réf', 'Fournisseur', 'Page officielle et section', 'Vérifié', 'Notes de vérification'],
+    s5Title: '5. Politique d’indépendance et signalement d’erreurs',
+    s5Meta: 'Aucun lien affilié · Calculs isolés du sponsoring',
+    s5IndepStrong: 'Indépendance éditoriale et mathématique :',
     s5IndepBefore:
-      ' L’inclusion des fournisseurs, l’ordre alphabétique, les formules, les statuts et les corrections sont strictement isolés des relations commerciales. Tout espace sponsorisé futur sera séparé physiquement des tableaux, libellé ',
+      ' Aucun fournisseur ne peut payer pour être inclus, réordonné ou avantagé. L’ordre reste strictement alphabétique. Si un emplacement sponsorisé existe un jour, il restera hors des tableaux, clairement libellé ',
     s5PaidAd: 'Publicité payante',
-    s5IndepAfter: ', exclu des exports Markdown et dépourvu de pixels de suivi ou transfert de données.',
-    s5IntakeStrong: 'Signaler une correction :',
+    s5IndepAfter: ', absent des exports Markdown et sans script de suivi.',
+    s5IntakeStrong: 'Tarif obsolète ou erreur de formule ?',
     s5IntakeText:
-      ' Vous avez repéré un changement de tarif public, un cas limite ou un écart de formule ? Envoyez l’URL officielle, la région, la base contractuelle, la date de vérification et des valeurs minimales anonymisées (jamais de facture brute, clé API ou identifiant client) à {email}.'
+      ' Envoyez l’URL tarifaire officielle, la région, l’offre, la date de vérification et un petit exemple chiffré anonymisé (jamais de vraie facture, clé API ni nom de client) à {email}.'
   },
   footer: {
+    scopeLabel: 'Périmètre et vérification hors ligne :',
+    offlineScope:
+      'Fenêtre fixe de 30 jours (720h) · Tarifs publics US · 100 % logs consultables · Outil gratuit ($0), vérifiable en local avec {cli}.',
     disclosureLabel: 'Mention légale :',
     legalDisclaimer:
       'Estimation indépendante ; sans affiliation ni approbation d’aucun fournisseur listé. Calculée à partir des tarifs publics pour la région, la base contractuelle, le volume et la date de vérification indiqués, pour les seuls postes listés. Exclut les remises privées, crédits, taxes, coûts de migration et services non listés. Le comptage et l’arrondi peuvent différer ; reportez-vous aux bons de commande et factures officiels.',
-    charterLabel: 'Charte d’indépendance :',
+    charterLabel: 'Indépendance :',
     charterText:
-      'OverageIndex fonctionne comme un audit indépendant des tarifs publics. Aucun lien affilié, aucun script de suivi, aucune police externe et aucun classement payant. Corrections (liens publics et chiffres anonymisés uniquement) : {email}.',
-    linkSimulator: 'Simulateur',
-    linkMethodology: 'Méthodologie et révisions'
+      'OverageIndex est un calculateur indépendant de tarifs publics. Aucun lien affilié, aucun traceur, aucune police externe et aucun classement payant. Corrections (URLs publiques et chiffres anonymisés uniquement) : {email}.',
+    linkSimulator: 'Calculateur',
+    linkMethodology: 'Calcul et suivi des tarifs'
   },
   notFound: {
     kicker: 'HTTP 404 · Introuvable · noindex',
     h1: '404 — Page introuvable',
-    body: 'Le chemin demandé n’existe pas sur OverageIndex. Revenez au Simulateur de facture logs 30j ou consultez la Méthodologie et le journal de révision.',
-    btnSimulator: 'Ouvrir le simulateur',
-    btnMethodology: 'Méthodologie et révisions'
+    body: 'Cette URL n’existe pas sur OverageIndex. Revenez au Calculateur de facture logs cloud et pics ou consultez Calcul et sources.',
+    btnSimulator: 'Ouvrir le calculateur',
+    btnMethodology: 'Calcul et sources'
   },
   markdown: {
-    title: '# OverageIndex — Feuille de rapprochement logs à chaud (30 jours)',
-    invalidMsg: '# Feuille de rapprochement OverageIndex\n\nLe scénario est invalide et ne peut pas être exporté.',
-    statusLabel: 'Statut',
-    statusValue: 'Exemple synthétique · Tarifs publics · Vérifié le {verifiedAt}',
-    revisionLabel: 'Révision du schéma',
+    title: '# OverageIndex — Détail mensuel des logs cloud (30 jours)',
+    invalidMsg: '# Détail OverageIndex\n\nLe scénario est invalide et ne peut pas être exporté.',
+    statusLabel: 'Base',
+    statusValue: 'Scénario d’exemple · Tarifs publics officiels · Vérifié le {verifiedAt}',
+    revisionLabel: 'Révision tarifaire',
     engineLabel: 'Moteur v{engine}',
     scopeLabel: 'Périmètre',
-    scopeValue: 'Période {days}j ({hours}h) · {region} · {channel} · rétention {retention}j · {indexPct}% indexé · {currency}',
-    baselineLabel: 'Entrées de base',
+    scopeValue: 'Période {days}j ({hours}h) · {region} · {channel} · rétention {retention}j · {indexPct}% consultable · {currency}',
+    baselineLabel: 'Mois normal',
     baselineValue:
-      'Ingestion = `{gb} GB`, Événements indexés = `{events}M`, Engagement Datadog verrouillé = `{commit}M`, Scan OpenObserve = `{q}`',
-    incidentLabel: 'Scénario d’incident',
+      'Volume = `{gb} GB`, Lignes consultables = `{events}M`, Forfait fixe Datadog = `{commit}M`, Scan OpenObserve = `{q}`',
+    incidentLabel: 'Scénario avec pic',
     incidentValue:
-      '{mode} → Ingestion = `{gb} GB` (+{extraGb} GB), Événements indexés = `{events}M` (+{extraEvents}M), Engagement verrouillé = `{commit}M` (inchangé), Scan = `{q}`',
-    unknownRefused: 'Inconnu (refusé)',
-    modeBaseline: 'Base (sans pic d’incident)',
-    modeSync: 'Pic {hours}h {factor}x (événements en phase)',
-    modePayload: 'Pic {hours}h {factor}x (charge utile seule, nombre d’événements fixe)',
-    mainHeading: '## Comparatif principal logs à chaud 30 jours (ordre alphabétique fixe)',
-    tableHeaders: ['Offre fournisseur', 'Base (30j)', 'Mois incident (30j)', 'Écart incident', 'Statut', 'Formule (incident)'],
-    partialRefused: 'Partiel / Refusé',
-    refused: 'Refusé',
+      '{mode} → Volume = `{gb} GB` (+{extraGb} GB), Lignes = `{events}M` (+{extraEvents}M), Forfait fixe = `{commit}M` (inchangé), Scan = `{q}`',
+    unknownRefused: 'Non renseigné (total omis)',
+    modeBaseline: 'Mois normal (sans pic)',
+    modeSync: 'Pic {hours}h {factor}x (lignes et GB augmentent ensemble)',
+    modePayload: 'Pic {hours}h {factor}x (lignes plus lourdes, nombre de lignes fixe)',
+    mainHeading: '## Comparatif mensuel des logs 30 jours (ordre alphabétique fixe)',
+    tableHeaders: ['Offre fournisseur', 'Mois normal', 'Mois avec pic', 'Surcoût pic', 'Statut', 'Formule (mois pic)'],
+    partialRefused: 'Partiel / Omis',
+    refused: 'Omis',
     exclusionsHeading: '## Exclusions et hypothèses',
     exclusions: [
-      'Tarifs publics catalogue uniquement ; exclut remises privées entreprise, crédits engagés, taxes, frais de sortie (egress), migration et signaux non listés (hôtes, conteneurs, métriques, traces APM).',
-      'L’égalité des GB facturables ingérés entre fournisseurs est une hypothèse explicite ; compression et points de mesure diffèrent.',
-      'L’engagement mensuel Datadog reste verrouillé lors des pics et n’est jamais renégocié automatiquement.',
-      'Le plancher de $49/mois SigNoz s’applique aux comptes autonomes logs seuls ; les comptes multi-signaux existants paient le coût incrémental.',
-      'OpenObserve exige un volume scanné explicite ; lorsqu’il est inconnu, seule l’ingestion est affichée et totaux/écarts sont refusés.'
+      'Tarifs publics officiels uniquement ; exclut remises privées, crédits, taxes, egress, migration et signaux non listés (hôtes, conteneurs, métriques, APM).',
+      'L’égalité des GB facturables entre fournisseurs est une hypothèse explicite ; compression et points de mesure varient.',
+      'Le forfait mensuel Datadog reste bloqué pendant les pics et n’est jamais renégocié automatiquement.',
+      'Le minimum $49/mois SigNoz s’applique aux comptes logs seuls ; les comptes existants paient le surcoût.',
+      'OpenObserve exige un volume scanné explicite ; sinon seule l’ingestion s’affiche et total/écart sont omis.'
     ],
     sourcesHeading: '## Sources publiques officielles',
-    verifiedWord: 'vérifié le',
+    verifiedWord: 'vérifié',
     disclaimerHeading: '## Mention légale',
-    offlineLine: 'Recalcul hors ligne : `node scripts/recompute.mjs` · URL canonique : {url}'
+    offlineLine: 'Vérification locale hors ligne : `node scripts/recompute.mjs` · URL canonique : {url}'
   }
 };
 

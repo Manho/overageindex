@@ -91,9 +91,6 @@ const BANNED_SUBSTRINGS = [
 
 // Keys whose values are intentionally untranslated symbols, numbers, brand names, or short tech tokens
 const IDENTICAL_TO_EN_ALLOWLIST = new Set([
-  'nav.deckSuffix',
-  'hero.clause.p6',
-  'hero.clause.p7',
   'drills.nr.fullLabel',
   'drills.nr.coreLabel',
   'drills.nr.p5',
@@ -104,46 +101,64 @@ const IDENTICAL_TO_EN_ALLOWLIST = new Set([
   'drills.gf.p15',
   'drills.gf.p10',
   'crossover.colOO',
-  'crossover.colDd',
-  'crossover.colDiff',
-  'crossover.svgSlopeLabel',
   'ledger.totalLabel',
-  'ledger.scopeReadout',
-  'nav.simulator',
-  'footer.linkSimulator',
-  'drawers.modeBaselineShort',
-  'drawers.modeSyncShort',
   'drawers.modeActiveDesc',
   'errors.fieldInvalid',
-  'drills.nr.optPro',
   'drills.nr.stdTag',
-  'drills.nr.proTag',
   'methodology.s1ProseEnd',
-  'methodology.s1Meta',
   'methodology.s2Cols.2',
   'methodology.s3Cols.0',
   'methodology.s4Cols.0',
   'betterStack.colRegion',
   'drills.nr.editionLabel',
-  'markdown.statusLabel',
-  'markdown.tableHeaders.4',
-  // Verified German/Spanish/French cognates & SKU/unit abbreviations
-  'drills.nr.svg5Std',
-  'drills.nr.altPrefix',
-  'drills.nr.editionAria',
-  'drills.nr.proCadences.payAsYouGo',
-  'drills.nr.colDeltaVs5',
   'drills.nr.optStd',
   'drills.gf.svgSeriesAxis',
-  'crossover.svgDdLabel',
-  'hero.preset24Sync',
-  'hero.preset72Sync',
-  'markdown.engineLabel',
-  'drawers.bPerEvt',
-  'drawers.modeLabel',
+  'drills.nr.proCadences.payAsYouGo',
   'betterStack.regions.EU',
-  'methodology.s2Cols.1'
+  'markdown.engineLabel',
+  'markdown.tableHeaders.4'
 ]);
+
+const BUREAUCRATIC_STAMPS = [
+  'Schedule A',
+  'Schedule A.2',
+  'Schedule B',
+  'Drill A',
+  'Drill B',
+  '附表 A',
+  '附表 A.2',
+  '附表 B',
+  '演练 A',
+  '演练 B',
+  '演練 A',
+  '演練 B',
+  '口径',
+  '口徑',
+  '拒绝汇总',
+  '拒絕彙總',
+  'JSON-LD FAQPage',
+  'Matches JSON-LD FAQPage verbatim',
+  '別表 A',
+  '別表 B',
+  'ドリル A',
+  'ドリル B',
+  '별표 A',
+  '별표 B',
+  '드릴 A',
+  '드릴 B',
+  'Anlage A',
+  'Anlage B',
+  'Übung A',
+  'Übung B',
+  'Anexo A',
+  'Anexo B',
+  'Ejercicio A',
+  'Ejercicio B',
+  'Annexe A',
+  'Annexe B',
+  'Exercice A',
+  'Exercice B'
+];
 
 function flattenStrings(obj, prefix = '', out = {}) {
   if (Array.isArray(obj)) {
@@ -220,7 +235,7 @@ test('i18n(a): All 8 locale dictionaries have 100% key parity, placeholder parit
 
     for (const key of enKeys) {
       assert.equal(typeof flat[key], 'string', `${loc.code}.${key} must be a string`);
-      assert.ok(flat[key].length > 0 || key === 'hero.clause.p4', `${loc.code}.${key} must not be empty`);
+      assert.ok(flat[key].length > 0, `${loc.code}.${key} must not be empty`);
 
       // Placeholders must match 1:1
       assert.deepEqual(
@@ -244,11 +259,11 @@ test('i18n(a): zh-TW uses authentic Taiwanese Cloud/SRE terminology and contains
   const twText = JSON.stringify(zhTwDict);
 
   // Required authentic Taiwanese terms
-  for (const term of ['本機離線', '零遙測', '帳單超額', '突發流量', '承諾量', '資料匯入', '席次懸崖']) {
+  for (const term of ['本機離線', '零遙測', '帳單超額', '突發流量', '承諾量', '資料匯入', '席次懸崖', '0 對外請求']) {
     assert.ok(twText.includes(term), `zh-TW missing required Taiwanese term: ${term}`);
   }
 
-  // Strictly forbidden Mainland Chinese terms / Simplified characters
+  // Strictly forbidden Mainland Chinese terms / Simplified characters / bureaucratic jargon
   const forbiddenMainlandisms = [
     '本地',
     '数据',
@@ -273,7 +288,10 @@ test('i18n(a): zh-TW uses authentic Taiwanese Cloud/SRE terminology and contains
     '模拟',
     '核验',
     '离线',
-    '遥测'
+    '遥测',
+    '口徑',
+    '口径',
+    '核对'
   ];
   for (const bad of forbiddenMainlandisms) {
     assert.equal(twText.includes(bad), false, `zh-TW contains forbidden Mainlandism or Simplified char: "${bad}"`);
@@ -311,6 +329,15 @@ test('i18n(b): All 16 canonical HTML pages exist, <300 KB, 0 inline style=, 0 ba
           html.toLowerCase().includes(banned.toLowerCase()),
           false,
           `Banned substring "${banned}" found in ${label}`
+        );
+      }
+
+      // Regression guard: zero bureaucratic audit/form stamps in visible body copy across all 16 pages
+      for (const stamp of BUREAUCRATIC_STAMPS) {
+        assert.equal(
+          visible.includes(stamp),
+          false,
+          `Bureaucratic stamp "${stamp}" found in visible text of ${label}`
         );
       }
 
@@ -362,6 +389,19 @@ test('i18n(b): All 16 canonical HTML pages exist, <300 KB, 0 inline style=, 0 ba
       `Drill B excess===0 SVG note must use svg-lbl-secondary in ${loc.homeFile}`
     );
 
+    // Human-first UX structure regressions across all 8 locales
+    const glossaryMatch = homeHtml.match(/<details\b[^>]*\bid="drawer-glossary"[^>]*>([\s\S]*?)<\/details>/i);
+    assert.ok(glossaryMatch, `Missing <details id="drawer-glossary"> in ${loc.homeFile}`);
+    assert.equal(/\bopen\b/i.test(glossaryMatch[0].split('>')[0]), false, `<details id="drawer-glossary"> must be closed by default in ${loc.homeFile}`);
+    const glossaryItems = glossaryMatch[1].match(/class="glossary-item"/g) || [];
+    assert.equal(glossaryItems.length, 4, `Expected 4 glossary items in ${loc.homeFile}, got ${glossaryItems.length}`);
+
+    assert.ok(homeHtml.includes('class="inputs-grid"'), `Missing 2x2 .inputs-grid in ${loc.homeFile}`);
+    const inputHints = homeHtml.match(/class="input-hint"/g) || [];
+    assert.equal(inputHints.length, 4, `Expected 4 .input-hint elements in ${loc.homeFile}, got ${inputHints.length}`);
+
+    assert.ok(homeHtml.includes('class="vbox-explain"'), `Missing .vbox-explain in ${loc.homeFile}`);
+
     // Static language switcher contains real <a href> links to all 8 locales
     for (const target of EXPECTED_LOCALES) {
       assert.ok(
@@ -399,6 +439,9 @@ test('i18n(b): CJK native sans-serif typography rule, P2 (a) 390px deck wrap, P2
   assert.ok(deckBlockMatch, 'Missing .deck-line rule inside @media (max-width: 640px)');
   assert.ok(deckBlockMatch[1].includes('white-space: normal'), '.deck-line on mobile must wrap cleanly');
   assert.equal(deckBlockMatch[1].includes('ellipsis'), false, '.deck-line on mobile must NOT clip with ellipsis');
+
+  // Japanese typographic polish: line-break: strict for :lang(ja)
+  assert.ok(css.includes(':lang(ja)') && css.includes('line-break: strict'), 'Missing :lang(ja) line-break: strict in styles.css');
 
   // Zero .style. mutations in client JS
   for (const jsFile of ['src/site/app.mjs', 'src/site/lang-switch.mjs']) {

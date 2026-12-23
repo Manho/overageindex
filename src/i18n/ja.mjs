@@ -1,5 +1,5 @@
 // Japanese (ja) single-source dictionary for OverageIndex v2.0.
-// Authentic Japanese Cloud / SRE / FinOps terminology.
+// Natural Japanese engineer voice: zero bureaucratic schedules/drills, zero punitive refusal phrasing, 100% rate-card precision.
 
 const ja = {
   meta: {
@@ -11,511 +11,549 @@ const ja = {
     shortLabel: '日本語',
     homePath: '/ja/',
     methodologyPath: '/ja/methodology/',
-    title: 'OverageIndex — 30日間ホットログ料金・スパイク試算',
-    methodologyTitle: '算出手法・対象範囲・改訂履歴 — OverageIndex',
+    title: 'OverageIndex — クラウドログ月額・障害スパイク試算ツール',
+    methodologyTitle: '計算の仕組み・対象範囲・価格更新履歴 — OverageIndex',
     methodologyDescription:
-      'OverageIndex の決定論的固定小数点算出ルール、8社の対象境界表、公開定価の改訂履歴、およびスポンサー独立性憲章。',
+      'OverageIndex の正確な固定小数点計算ルール、9社の対象範囲、公開定価の更新履歴、および独立性ポリシー。',
     notFoundTitle: '404 — ページが見つかりません — OverageIndex',
-    h1: '30日間ホットログ料金・スパイク試算',
+    h1: 'クラウドログ月額・障害スパイク試算ツール',
     tagline:
-      '検証済みの公開定価表・固定小数点演算・ゼロテレメトリ設計により、30日間の全量インデックス・ホットログ料金と障害スパイク時の超過額を決定論的に比較します。'
+      'API リトライ嵐や巨大 JSON 出力などの障害で、30日間の検索可能クラウドログ請求額がどれだけ跳ね上がるかを Datadog・OpenObserve・SigNoz の公式公開定価で即座に比較できます。データ送信ゼロ。'
   },
   nav: {
     primaryAria: 'メインナビゲーション',
-    simulator: '試算ツール',
-    methodology: '算出手法',
+    simulator: '料金試算',
+    methodology: '計算方法と出典',
     langAria: '言語を選択',
-    edition: '合成サンプル · 公開定価 · 検証日 {verifiedAt}',
-    deckPrefix: '固定30日（720h）· 米国公開定価 · 100%インデックス · $0 · ローカルCLI再計算対応（',
-    deckSuffix: '）'
+    edition: '試算サンプル · 公式公開定価 · {verifiedAt} 確認',
+    deck: '1回の障害やリトライ嵐で、30日間検索できるクラウドログの月額請求が Datadog・OpenObserve・SigNoz でどれだけ増えるかを比較します。'
   },
   hero: {
-    clause: {
-      p1: '月間ベースライン取り込み ',
-      p2: ' GB・インデックス対象 ',
-      p3: ' M件、Datadog月間コミット ',
-      locked: '固定',
-      p4: ' ',
-      p5: ' M件、OpenObserveクエリスキャン ',
-      p6: ' GB ',
-      p7: ' の条件で試算：'
+    inputs: {
+      gbLabel: '通常月のログ容量',
+      gbUnit: 'GB/月',
+      gbHint: '障害のない通常30日間に各サービスから送られるログ総量',
+      eventsLabel: '通常月の検索可能ログ行数',
+      eventsUnit: '百万行 (M)',
+      eventsHint: '30日間検索できるログ件数（1行あたり約1 KBなら 300 GB ≒ 300M行）',
+      commitLabel: 'Datadog 事前契約の月間枠',
+      commitUnit: 'M 固定',
+      commitHint: '月初に契約済みの行数枠。月中の急増で契約枠は変わらず超過単価が適用されます',
+      queryLabel: '毎月の検索スキャン量（OpenObserve）',
+      queryUnit: 'GB/月',
+      queryHint: 'ダッシュボードや調査検索で読み込むデータ量（不明なら右の「不明」を押下）'
     },
-    gbAria: 'ベースライン取り込み量（GB）',
-    eventsAria: 'インデックス対象イベント数（百万件）',
-    commitAria: '固定Datadog月間コミット量（百万件）',
-    queryAria: 'OpenObserveクエリスキャン量（GB）',
+    gbAria: '通常月のログ容量（GB）',
+    eventsAria: '通常月の検索可能ログ行数（百万行）',
+    commitAria: '固定された Datadog 月間契約枠（百万行）',
+    queryAria: 'OpenObserve の月間検索スキャン量（GB）',
     unknownPlaceholder: '不明',
     unknownBtn: '不明',
-    presetsAria: '障害スパイクプリセット',
-    preset24Sync: '24h 5× · 件数連動5×',
-    preset24Payload: '24h 5× · 容量増のみ',
-    preset72Sync: '72h 5× · 件数連動5×',
-    presetBase: '通常時（0）',
-    scenariosAria: '監査済み12ワークロードシナリオ',
+    presetsAria: '障害スパイクのプリセット',
+    preset24Sync: '24h · ログ行数 5×',
+    preset24Payload: '24h · 1行サイズ 5×',
+    preset72Sync: '72h · 週末ループ 5×',
+    presetBase: '通常月（障害なし）',
+    scenariosAria: '12種類の実務ワークロード例',
     resetBtn: 'リセット',
     scenarios: {
-      'retry-storm-24h-sync': '01 · 24h 5× リトライ嵐（件数連動）',
-      'json-bloat-24h-payload': '02 · 24h 5× JSON肥大化（容量増のみ）',
-      'weekend-loop-72h-sync': '03 · 72h 5× 週末ループ障害（件数連動）',
-      'steady-baseline-300': '04 · 定常ベースライン（300 GB / 300M）',
-      'early-team-80gb-floor': '05 · 小規模チーム 80 GB（$49最低利用額）',
-      'signoz-floor-edge-122-5': '06 · SigNoz 最低利用額境界（122.5 GB）',
-      'ondemand-low-scan-3k': '07 · オンデマンド低スキャン（Q=3k）',
-      'exact-crossover-4-5k': '08 · 厳密交差ポイント（Q=4.5k, $255）',
-      'heavy-dashboard-scan-6k': '09 · 高頻度ダッシュボード（Q=6k）',
-      'oo-query-unknown-refused': '10 · OO クエリ量不明（合計算出不可）',
-      'recommit-flip-30m-10kb': '11 · 翌月再契約反転点（30M / 10KB）',
-      'high-volume-fleet-2400': '12 · 大規模クラスタ（2,400 GB）'
+      'retry-storm-24h-sync': '01 · APIリトライ嵐：24時間、ログ行数 5倍',
+      'json-bloat-24h-payload': '02 · 巨大JSON出力バグ：24時間、1行サイズ 5倍',
+      'weekend-loop-72h-sync': '03 · 週末の無限ループ放置：72時間、行数 5倍',
+      'steady-baseline-300': '04 · 静かな通常月：300 GB / 300M行（障害なし）',
+      'early-team-80gb-floor': '05 · 小規模チーム 80 GB（SigNoz $49 最低額）',
+      'signoz-floor-edge-122-5': '06 · SigNoz $49 最低額のちょうど分岐点（122.5 GB）',
+      'ondemand-low-scan-3k': '07 · 事前契約なし · 検索少なめ（月 3,000 GB）',
+      'exact-crossover-4-5k': '08 · 検索費の逆転点：OO = DD（4,500 GB / $255）',
+      'heavy-dashboard-scan-6k': '09 · ダッシュボード高頻度更新（月 6,000 GB）',
+      'oo-query-unknown-refused': '10 · 検索スキャン量不明（OO 合計は未算出）',
+      'recommit-flip-30m-10kb': '11 · 1行10 KBの重いログ（30M行 · 翌月同額点）',
+      'high-volume-fleet-2400': '12 · 大規模本番クラスタ（2,400 GB / 2,000M枠）'
     }
   },
   verdict: {
-    kicker: '同一 +{extraGB} GB スパイク · Datadog 増分差',
-    syncLabel: 'イベント件数も5×',
-    payloadLabel: 'ペイロード増のみ',
-    overageNote: '+{amount} 超過課金',
-    zeroOverageNote: '$0.00 超過課金',
-    svgAria: 'Datadogのイベント件数5倍連動とペイロード増のみの差額比較グラフ'
+    kicker: '同じ +{extraGB} GB の急増でも · Datadog 追加請求の差',
+    syncLabel: 'ログ行数 5×（リトライ嵐）',
+    payloadLabel: '1行サイズ 5×（巨大JSON）',
+    overageNote: '行数超過 +{amount} を含む',
+    zeroOverageNote: '行数超過 $0.00',
+    plainExplain:
+      'SigNoz（$0.40/GB）と OpenObserve（$0.70/GB）は容量（GB）課金のため、+40 GB 増えても常に +$16 または +$28 です。Datadog は取り込み $0.10/GB に加え、事前契約枠を超えた検索行数に 100万行あたり $3.75（事前契約 $3.00 の 1.25倍）が掛かるため、4,000万行増えると取り込み +$4 の上に行数超過 +$150 が乗ります。',
+    svgAria: 'Datadog でログ行数5倍と1行サイズ5倍の追加請求額を比較する棒グラフ'
+  },
+  glossary: {
+    summary: '▸ クラウドログ課金が初めての方へ：30秒でわかる4つの用語',
+    toggleLabel: '開く',
+    items: [
+      {
+        term: '1. ログ容量（GB）と検索可能行数（M）の違い',
+        body: 'クラウドログの課金軸は大きく2つです。送った総データ量（GB）で量る方式と、検索できるログ行数（M＝100万行、公式では Indexed Events）で数える方式です。短いログを大量に出すと GB は小さくても行数課金が急に膨らみます。'
+      },
+      {
+        term: '2. 事前契約の月間枠（Commit）と超過単価',
+        body: 'Datadog Standard Logs（30日保持）では月初に行数枠を $3.00/M で予約し、余っても全額支払います。障害でその枠を突破した分にはオンデマンド超過単価 $3.75/M（+25%）が適用されます。'
+      },
+      {
+        term: '3. 「行数が増える」vs「1行が大きくなる」',
+        body: 'リトライループはログ件数そのものを 5倍に増やすため行数枠を突き破ります。一方、巨大な JSON を1行に誤出力した場合は GB だけ 5倍になり行数は変わらないため、行数超過は $0 のままです。'
+      },
+      {
+        term: '4. 検索スキャン量（Query GB）と月額最低利用額',
+        body: 'OpenObserve は取り込みが $0.70/GB と抑えめな代わりに、検索やダッシュボードが読み込んだデータ量ごとに $0.01/GB 課金されます。SigNoz は $0.40/GB の一律課金で行数・検索費ゼロですが、アカウント全体に月額 $49 の最低利用額があります。'
+      }
+    ]
   },
   ledger: {
-    sectionAria: '30日間ホットログ料金照合台帳',
-    heading: '別表 A · 30日間全量インデックス・ホットログ比較（アルファベット固定順）',
-    tableAria: '別表 A 30日間ホットログ台帳',
-    colVendor: 'ベンダーと公開定価ベース',
+    sectionAria: '30日間検索可能ログの月額比較表',
+    heading: '30日間検索可能ログの月額比較（Datadog · OpenObserve · SigNoz）',
+    tableAria: '30日間クラウドログ月額比較表',
+    colVendor: 'ベンダーと課金の仕組み',
     colBase: '通常月（30日）',
-    colInc: 'スパイク月（30日）',
-    colDelta: '増分（30日）と超過内訳',
-    scopeReadout: '{gb} GB · {events}M件 · rev {rev}{stale}',
-    staleTag: ' · 古い値',
-    formulaToggle: '▸ 計算式と検証済み出典',
+    colInc: '障害月（30日）',
+    colDelta: '障害による追加費用',
+    scopeReadout: '障害月：{gb} GB · {events}M行 · 定価版 {rev}{stale} · A–Z順',
+    staleTag: ' · 入力エラー（前回値）',
+    formulaToggle: '▸ 計算式と公式料金ページを見る',
     totalLabel: '合計',
-    verifiedPrefix: '検証日',
-    totalRefused: '合計算出不可',
-    refusedQUnknown: '算出不可（Q不明）',
-    ingestPrefix: '取り込みのみ {amount}',
+    verifiedPrefix: '確認日',
+    totalRefused: '合計は未算出',
+    refusedQUnknown: 'クエリ量が必要',
+    ingestPrefix: '取り込みのみ：{amount}',
     ingestDeltaOnly: '取り込み増分 {amount} のみ',
-    floorActive: '$49 最低利用額適用',
-    unknownRefused: '不明（算出拒否）',
-    captionOverage: '+{amount} オンデマンド超過インデックス費',
-    captionDdIngestOnly: '取り込み増のみ · $0.00 インデックス超過',
-    captionLinearIngest: '線形取り込み課金のみ · 超過ペナルティなし',
-    captionFloorAbsorbed: '$49 最低利用額内に吸収',
-    captionNoSpike: 'スパイク未適用',
+    floorActive: '$49/月 最低利用額を適用',
+    unknownRefused: '未入力（合計は未算出）',
+    captionOverage: '行数超過 +{amount} を含む（$3.75/M）',
+    captionDdIngestOnly: '取り込み増分のみ · 行数超過 $0.00',
+    captionLinearIngest: 'GB従量の一律単価 · 超過割増なし',
+    captionFloorAbsorbed: '月額 $49 最低利用額の範囲内',
+    captionNoSpike: '通常月（障害なし）',
     planContractBasis: {
       'dd.logs.standard.monthly':
-        '月間コミットメント＋オンデマンド超過（明示的前提；スパイク切替中もコミット固定）',
+        '取り込み $0.10/GB ＋ 事前契約 $3.00/M ＋ 超過 $3.75/M（月中の障害時も事前契約枠は固定）',
       'oo.cloud.ondemand':
-        'オンデマンド月額定価（取り込み $0.70/GB ＋ クエリスキャン $0.01/GB；12か月 $0.50/GB 契約は別記）',
+        '従量課金：取り込み $0.70/GB ＋ 検索スキャン $0.01/GB（12か月契約は取り込み $0.50/GB）',
       'signoz.teams.monthly.logsOnly':
-        'ログ単体アカウント基準（アカウント全体で月額最低 $49；既存他シグナル利用時は増分のみ）'
+        '一律 $0.40/GB・30日保持（アカウント月額最低 $49。既にメトリクス等を利用中なら $49 を合算共有）'
     },
     lineLabels: {
-      'dd.logs.standard.monthly:ingest': 'ログ取り込み（Ingest）',
-      'dd.logs.standard.monthly:index': 'インデックス対象イベント（30日）',
-      'oo.cloud.ondemand:ingest': 'ログ取り込み（標準30日保持）',
-      'oo.cloud.ondemand:query': 'クエリスキャンデータ量',
+      'dd.logs.standard.monthly:ingest': 'ログ取り込み（$0.10/GB）',
+      'dd.logs.standard.monthly:index': '検索可能ログ行数（30日）',
+      'oo.cloud.ondemand:ingest': 'ログ取り込み（30日保持込）',
+      'oo.cloud.ondemand:query': '検索スキャンデータ量',
       'signoz.teams.monthly.logsOnly:ingest': 'ログ取り込み・30日保持'
     },
-    avgBytesDerived: '推定平均：{base} B/件{inc}',
-    avgBytesArrow: ' → {inc} B/件',
-    avgBytesNA: '推定平均：算出対象外（0件）',
-    inMemoryNote: 'ブラウザメモリ内完結 · 外部通信0件',
-    shareBtn: '共有（#fragment）',
-    copyMdBtn: 'Markdownをコピー',
+    avgBytesDerived: '平均サイズ：{base} B/行{inc}',
+    avgBytesArrow: ' → {inc} B/行',
+    avgBytesNA: '平均サイズ：該当なし（0行）',
+    inMemoryNote: 'ブラウザ内で完結 · 外部通信 0件',
+    shareBtn: '試算リンクを共有',
+    copyMdBtn: 'Markdown表をコピー',
     copiedFeedback: 'クリップボードにコピーしました。',
-    manualCopyFeedback: 'プレビュー欄に出力しました（手動でコピーしてください）。',
-    appliedHashFeedback: 'アドレスバーに #fragment を反映しました（ローカルのみ）。',
-    sharePanelTitle: 'クライアント側 URL フラグメント（#fragment）プレビュー：',
-    sharePanelNoteBefore: 'RFC 3986 に基づき、ブラウザは ',
+    manualCopyFeedback: '下に生成しました（手動でコピーしてください）。',
+    appliedHashFeedback: 'アドレスバーに反映しました（ローカルの #fragment のみ）。',
+    sharePanelTitle: 'ローカル共有リンク（#fragment）プレビュー：',
+    sharePanelNoteBefore: 'RFC 3986 により、ブラウザは ',
     sharePanelNoteAfter:
-      ' パラメータをWebサーバーへ送信しません。ただしローカル閲覧履歴・同期先・共有先端末には残る場合があります。機密情報・顧客名・個別値引きは入力しないでください。',
-    shareRoundLabel: '数値を整数に丸める',
-    shareDrillsLabel: 'ドリル A/B と Better Stack 入力を含める',
+      ' より後ろの値をサーバーへ送信しません。ただし閲覧履歴や共有先の端末には残るため、社名や非公開の割引条件は入れないでください。',
+    shareRoundLabel: '入力値を整数に丸める',
+    shareDrillsLabel: 'New Relic・Grafana・Better Stack の設定も含める',
     sharePreviewAria: '共有URLプレビュー',
-    copyShareBtn: '共有リンクをコピー',
-    applyHashBtn: 'アドレスバーへ #fragment を反映',
-    mdPreviewLabel: 'Markdown 照合レポート（出典・除外条件・必須免責事項を含む）：'
+    copyShareBtn: 'リンクをコピー',
+    applyHashBtn: 'URLバーに反映',
+    mdPreviewLabel: 'Markdown 費用内訳（計算式・公式リンク・免責事項付き）：'
   },
   drawers: {
-    customSummary: '▸ カスタムスパイク時間と障害時クエリスキャン · 現在：{active} · 障害時 Q = {q}',
-    editLabel: '編集',
-    windowLabel: '継続時間（0–720h）',
-    factorLabel: '倍率（>=1×）',
-    modeLabel: 'モード',
-    modeAria: 'スパイクモード',
-    modeSync: 'イベント件数も同期して増加',
-    modePayload: 'ペイロード容量のみ増加（件数固定）',
-    modeBaseline: 'ベースライン（スパイクなし）',
-    modeSyncShort: '件数連動',
-    modePayloadShort: '容量のみ',
-    modeBaselineShort: '通常時',
-    modeBaselineDesc: '0h（通常時）',
+    customSummary: '▸ 障害時間・倍率・障害月の検索スキャン量をカスタム設定 · 現在：{active} · 検索 = {q}',
+    editLabel: '詳細設定',
+    windowLabel: '障害時間（0–720時間）',
+    factorLabel: '増加倍率（>=1×）',
+    modeLabel: '障害時の増え方',
+    modeAria: '障害時に何が増えるか',
+    modeSync: 'ログ行数と容量（GB）が一緒に増える',
+    modePayload: '1行のサイズだけ増える（行数は固定）',
+    modeBaseline: '障害なし（通常月）',
+    modeSyncShort: '行数増',
+    modePayloadShort: 'サイズ増',
+    modeBaselineShort: '通常月',
+    modeBaselineDesc: '0h（障害なし）',
     modeActiveDesc: '{hours}h × {factor}×（{mode}）',
-    incQueryLabel: '障害時 OO クエリ量（GB）',
+    incQueryLabel: '障害月の OO 検索スキャン（GB）',
     unknownText: '不明',
     recommitSummary:
-      '▸ 翌月再コミット時の逆転点（当月固定コミット C は不変）· 均衡点：{events}M件（{bytes}）',
-    inspectLabel: '詳細',
-    recommitTableAria: '翌月再コミット逆転点テーブル',
-    colIndexedEvents: 'インデックス件数（G=300 GB）',
-    colDdRecommit: 'Datadog 翌月再契約（C=I）',
+      '▸ 翌月に Datadog の契約枠を見直した場合は？ · 1行10 KB以上（300 GBで {events}M行 / {bytes}）で SigNoz と同額',
+    inspectLabel: '比較を見る',
+    recommitTableAria: '翌月 Datadog 契約枠見直し時の損益分岐表',
+    colIndexedEvents: '検索可能行数（300 GB固定）',
+    colDdRecommit: 'Datadog 翌月見直し時',
     colSzStandalone: 'SigNoz ログ単体',
-    colDdLocked: 'Datadog 固定 C={commit}M',
-    bPerEvt: '{bytes} B/件',
+    colDdLocked: 'Datadog 現行 {commit}M枠固定',
+    bPerEvt: '{bytes} B/行',
     recommitNoteSSR:
-      'G = 300 GB での逆転点は、翌月再契約する場合に限り 30M件（10,000 B/件、$120.00）で発生します。300Mコミット固定中は Datadog が $930.00 のまま維持されます。SigNoz 既存アカウント増分式：max($49, 既存 + 追加) − max($49, 既存)（例：既存 $40 + ログ $20 = +$11.00）。',
+      '月間 300 GB で Datadog が SigNoz（$120.00）と並ぶのは、1行あたり約 10,000 B（計 30M行）と非常に重く、かつ翌月に契約枠を 30M行へ見直した場合のみです。300M枠を固定したままでは $930.00 のままです。既に SigNoz でメトリクス等に $40 使っている場合、$20 のログ追加による実負担増は $49 最低額を超えた +$11.00 だけです。',
     recommitNoteRuntime:
-      'G = 300 GB での逆転点は、翌月再契約する場合に限り 30M件（10,000 B/件、$120.00）で発生します。{commit}M コミット固定下ではスパイク時も契約は自動変更されません。SigNoz 既存アカウント増分式：max($49, 既存 + 追加) − max($49, 既存)（例：既存 $40 + ログ $20 = +$11.00）。'
+      '月間 300 GB で Datadog が SigNoz（$120.00）と並ぶのは、1行あたり約 10,000 B（計 30M行）かつ翌月に契約枠を見直した場合のみです。現行の {commit}M枠では月中の障害で契約額は減りません。既存の SigNoz アカウントでは max($49, 既存 + 追加) − max($49, 既存) で計算されます（例：$40 + $20 = +$11.00）。'
   },
   crossover: {
-    sectionAria: 'クエリスキャン交差分析',
-    heading: '別表 A.2 · クエリスキャン交差ポイント（OpenObserve 対 Datadog オンデマンド）',
-    meta: '固定 G = 300 GB · I = 60M件 · C = 0M',
-    plateTitle: '30日間料金（$）とクエリスキャン量（GB）',
-    plateRight: '交差ポイント：4,500 GB（$255.00）',
-    svgAria: '4,500 GB・$255 における OpenObserve と Datadog オンデマンドの料金交差グラフ',
-    svgDdLabel: 'Datadog オンデマンド $255.00',
-    svgCrossLabel: '交差：4,500 GB',
-    svgSlopeLabel: '+$15 / 1,500 GB',
-    tableAria: 'クエリスキャン交差ポイント一覧',
-    colQueryScan: 'スキャン量（Q）',
+    sectionAria: 'OpenObserve と Datadog の検索コスト逆転ライン',
+    heading: '検索スキャンが増えると OpenObserve が Datadog を上回るライン',
+    meta: '条件例：月 300 GB · 60M行 · Datadog 事前契約なし（$0枠）',
+    intro:
+      'OpenObserve は取り込みが $0.70/GB と割安ですが、ダッシュボード更新や障害調査でログを検索するたびに $0.01/GB 掛かります。300 GB・60M行・事前契約なしの条件では、月間スキャン量が 4,500 GB（$255.00）を超えると Datadog を逆転します。一方 SigNoz は検索無料のため $120.00 で一定です。',
+    plateTitle: '30日間請求額（$）と月間検索スキャン量（GB）',
+    plateRight: '逆転ライン：4,500 GB（$255.00）',
+    svgAria: '4,500 GB と $255 で OpenObserve が Datadog オンデマンドを逆転するグラフ',
+    svgDdLabel: 'Datadog 契約なし $255.00',
+    svgCrossLabel: '同額：4,500 GB',
+    svgSlopeLabel: '1,500 GB増ごとに +$15',
+    tableAria: '検索スキャン量ごとの3社比較表',
+    colQueryScan: '月間検索スキャン量',
     colOO: 'OpenObserve',
-    colDd: 'Datadog (C=0)',
-    colDiff: 'OO − DD',
-    colSzRef: 'SigNoz 参考',
-    loadAria: 'クエリスキャン交差ポイントを読み込む',
-    loadBtn: 'Q = {q} GB を適用',
-    note: '条件：G = 300 GB、I = 60M件、C = 0（純オンデマンド）。クエリ +1,500 GB ごとに OpenObserve が +$15.00 増加し、4,500 GB（$255.00）で Datadog と交差します。SigNoz は $120.00 で一定です。'
+    colDd: 'Datadog（契約なし）',
+    colDiff: 'OO と DD の差',
+    colSzRef: 'SigNoz（検索無料）',
+    loadAria: '検索スキャン量のサンプルを上の計算表へ反映',
+    loadBtn: '{q} GB スキャンで試す',
+    note: '検索やダッシュボードでスキャンが 1,500 GB 増えるごとに OpenObserve は +$15.00 増えます。上のボタンでそのままメイン表へ読み込めます。'
   },
   drills: {
-    sectionAria: '単独メータリング崖ドリル',
-    heading: '単独メータリング崖 · シート上限とスクレイプ間隔増幅',
-    meta: 'ベンダー別の独立試算（別表 A のログ合計には含めません）',
+    sectionAria: 'よく踏む別の監視課金トラップ2選',
+    heading: 'ログ以外でよく踏む課金トラップ：シート上限とメトリクス高頻度収集',
+    meta: '各社の公式定価による独立試算（上のログ合計には加算しません）',
     nr: {
-      title: 'ドリル A · New Relic シート数の崖（5 → 6）',
-      shareBtn: 'ドリル A を共有',
-      svgAria: 'New Relic の5席から6席へのシート上限と料金崖の図解',
-      svg5Std: '5席 Std: $406',
-      svg6Cap: '6席目：Standard上限超過（最大5席）',
-      svgProDelta: 'Pro増分：最小 +$1,688 (+416%)',
+      title: 'New Relic 6人目のフル権限シート跳ね上がり（5 → 6名）',
+      intro:
+        'New Relic Standard はフル権限エンジニアを最大 5名（月 $406）に制限しています。6人目にもフル権限を付与すると組織全体で Pro プラン（月 $2,094〜）へ移行が必要になりますが、6人目を機能限定の $49 Core 席にすれば月 $455 で収まります。',
+      shareBtn: 'New Relic 試算を共有',
+      svgAria: 'New Relic が5席 Standard の $406 から6席 Pro の $2,094 以上へ急増する図',
+      svg5Std: 'Standard 5席：$406',
+      svg6Cap: '6人目のフル席：Standard 上限（最大5席）超過',
+      svgProDelta: 'Pro移行の増加額：最小 +$1,688/月 (+416%)',
       svgStdFoot: 'Standard（シート費のみ）',
-      svgProFoot: 'Pro：年払 $2,094 · 月払 $2,345.28 · 従量 $2,512.80',
-      presetsAria: 'New Relic シートプリセット',
+      svgProFoot: 'Pro 6席：年払 $2,094 · 月払 $2,345.28 · 従量 $2,512.80',
+      presetsAria: 'New Relic チーム人数プリセット',
       p5: '5席 Std ($406)',
-      p6Std: '6席目 Std（崖）',
-      p5Core: '5+1 Core ($455)',
+      p6Std: '6人目（上限超過）',
+      p5Core: '5 Full + 1 Core ($455)',
       p6Pro: '6席 Pro ($2,094+)',
-      editionLabel: 'エディション',
-      editionAria: 'New Relic エディション',
+      editionLabel: 'プラン',
+      editionAria: 'New Relic プラン選択',
       optStd: 'Standard（Full 最大5名）',
-      optPro: 'Pro エディション',
+      optPro: 'Pro プラン',
       fullLabel: 'Full:',
       coreLabel: 'Core ($49):',
-      decFullAria: 'Fullユーザー数を減らす',
-      incFullAria: 'Fullユーザー数を増やす',
+      decFullAria: 'Fullユーザーを1名減らす',
+      incFullAria: 'Fullユーザーを1名増やす',
       fullAria: 'Fullユーザー数',
-      decCoreAria: 'Coreユーザー数を減らす',
-      incCoreAria: 'Coreユーザー数を増やす',
+      decCoreAria: 'Coreユーザーを1名減らす',
+      incCoreAria: 'Coreユーザーを1名増やす',
       coreAria: 'Coreユーザー数',
       perMo: '/ 月',
       stdTag: 'Standard · Full {full}名, Core {core}名',
-      proTag: 'Pro · Full {full}名, Core {core}名',
-      overLimitStamp: '上限超過 · STANDARD 算出拒否',
-      switchProBtn: '手動で Pro へ切替（Full {full}名）→',
+      proTag: 'Pro プラン · Full {full}名, Core {core}名',
+      overLimitStamp: 'STANDARD プラン上限：FULL 最大5名',
+      switchProBtn: 'Pro での費用を見る（Full {full}名）→',
       overLimitMsg:
-        'Standard エディションの上限は Full {max}名であり、同一アカウント内で Standard と Pro の Full 席を混在させることはできません。明示的に Pro へ切り替えるか、権限を絞った Core（$49/席）へ割り当ててください。',
-      altPrefix: '代替比較：',
-      tryCoreBtn: '5 Full + 1 Core を比較（{amount}）',
+        'New Relic Standard は Full ユーザー上限が {max}名で、1アカウント内で Standard と Pro の Full 席を混在できません。全員を Pro へ上げるか、追加メンバーに権限限定の $49 Core 席を割り当てる必要があります。',
+      altPrefix: '割安な代替案：',
+      tryCoreBtn: '5 Full + 1 Core を試す（{amount}）',
       stdNoteSSR:
-        '{formula}。6人目の Full ユーザー追加は Standard 上限を超過するため暗黙のアップグレードを行わず算出拒否します。明示的な Pro は $2,094.00（年払月換算）/ $2,345.28（月払）/ $2,512.80（従量）。権限縮小参考：5 Full + 1 Core = ',
-      stdNoteRuntime: '{formula}。権限縮小参考：5 Standard Full + 1 Core = ',
-      seatsOnlySuffix: '。シート費のみ（データ取り込み費を除く）。',
-      proTableAria: 'New Relic Pro 支払いサイクル比較',
-      colCadence: 'Pro 課金サイクル',
-      colMonthly: '月額合計',
-      colDeltaVs5: '5席 Std 比増分',
+        '{formula}。6人目の Full 席は Standard の 5席上限に当たります（本ツールは黙って自動アップグレードしません）。全員を Pro へ上げると月 $2,094.00（年払月換算）〜 $2,512.80（従量）。権限を絞る代替案：5 Full + 1 Core = ',
+      stdNoteRuntime: '{formula}。権限を絞る代替案：5 Standard Full + 1 Core = ',
+      seatsOnlySuffix: '。シート費のみ（100 GB無料枠を超えるデータ取り込み費は別）。',
+      proTableAria: 'New Relic Pro 支払い方式一覧',
+      colCadence: 'Pro 支払い方式',
+      colMonthly: '月額シート合計',
+      colDeltaVs5: '5席 Std との差',
       proCadences: {
-        annualMonthlyEquiv: 'Pro 年間一括（月額換算）',
+        annualMonthlyEquiv: 'Pro 年間一括払い（月額換算）',
         monthlyBilling: 'Pro 月次請求',
-        payAsYouGo: 'Pro 従量課金（Pay-As-You-Go）'
+        payAsYouGo: 'Pro 従量払い（Pay-As-You-Go）'
       },
       perSeat: '/席',
-      proNotePrefix: '権限縮小参考：5 Standard Full + 1 Core = ',
-      sourcesToggle: '▸ 検証済み出典（New Relic）',
-      invalidStamp: '入力エラー'
+      proNotePrefix: '権限を絞る代替案：5 Standard Full + 1 Core = ',
+      sourcesToggle: '▸ 公式料金リンク（New Relic）',
+      invalidStamp: '入力値を確認'
     },
     gf: {
-      title: 'ドリル B · Grafana スクレイプ間隔（60s → 15s）',
-      shareBtn: 'ドリル B を共有',
-      svgAria: 'Grafana Cloud DPM 課金シリーズ数ゲージ',
+      title: 'Grafana 15秒スクレイプの4倍課金トラップ（60秒 → 15秒）',
+      intro:
+        'Grafana Cloud Pro に含まれる 10,000 無料メトリクス枠は、Prometheus が60秒ごと（毎分1点）に収集する前提です。scrape_interval を15秒へ縮めると毎分の送信点数が4倍になり、メトリクスを1つも増やしていないのに 8,000本が 32,000本扱い（+$143/月）になります。',
+      shareBtn: 'Grafana 試算を共有',
+      svgAria: '15秒スクレイプで Grafana Cloud の課金シリーズ数が1万無料枠を超えるゲージ図',
       svgIncluded: '10k 無料枠',
-      svgBillable: '課金 {n}',
-      svgPreview15s: '15s時：32k → $143/月',
-      svgExcess: '+{excess} 超過 → {cost}/月',
-      svgWithinFree: '10k 無料枠内（15s → 32k / $143）',
-      svgSeriesAxis: '50k シリーズ',
-      presetsAria: 'Grafana スクレイプ間隔プリセット',
-      p60: '60s · 1×',
-      p30: '30s · 2×',
-      p15: '15s · 4× ($143)',
-      p10: '10s · 6× ($247)',
-      seriesLabel: 'P95 アクティブシリーズ',
-      intervalLabel: '間隔（秒）',
-      lblDpm: '総 DPM',
-      lblBillable: '課金シリーズ数',
-      lblExcess: '超過（>10k）',
-      lblCost: '第1階層超過目安',
+      svgBillable: '課金 {n}本',
+      svgPreview15s: '15秒収集なら 32k課金 → +$143/月',
+      svgExcess: '無料枠を +{excess} 超過 → {cost}/月',
+      svgWithinFree: '10k 無料枠内（15秒だと 32k / +$143）',
+      svgSeriesAxis: '50k 本',
+      presetsAria: 'Prometheus スクレイプ間隔プリセット',
+      p60: '60秒 · 1× ($0)',
+      p30: '30秒 · 2× ($39)',
+      p15: '15秒 · 4× ($143)',
+      p10: '10秒 · 6× ($247)',
+      seriesLabel: 'アクティブシリーズ数（P95）',
+      intervalLabel: '収集間隔（秒）',
+      lblDpm: '毎分点数 (DPM)',
+      lblBillable: '課金換算シリーズ',
+      lblExcess: '10k枠の超過分',
+      lblCost: '超過目安額',
       formulaNoteSSR:
-        '式：{formula} × $6.50/1k = {cost}。15s 間隔では課金 {bill15}（超過 {exc15}）→ {cost15}/月（第1階層目安）。$19.00 Pro プラットフォーム費およびボリューム割引を除く。',
+        '計算式：{formula} × $6.50/1k = {cost}。収集間隔を15秒にすると課金換算は {bill15}（超過 {exc15}）となり、初期超過単価で {cost15}/月です。$19.00 Pro基本料とボリューム割引は別途。',
       formulaNoteRuntime:
-        '式：{formula} × $6.50/1k = {cost}。60s に戻せば超過は即時解消します。${fee} Pro プラットフォーム費およびボリューム割引を除く。',
-      sourcesToggle: '▸ 検証済み出典（Grafana Cloud）'
+        '計算式：{formula} × $6.50/1k = {cost}。scrape_interval を60秒へ戻せば超過額はすぐ $0 になります。${fee} Pro基本料とボリューム割引は別途。',
+      sourcesToggle: '▸ 公式料金リンク（Grafana Cloud）'
     }
   },
   betterStack: {
-    sectionAria: 'Better Stack リージョン別取り込み参考表',
-    heading: '別表 B · Better Stack Telemetry リージョン別取り込み参考',
-    meta: '{ingested} GB 取り込み − 無料 {free} GB / {days}日 = 課金 {billable} GB · 保持費・30日合計は未検証',
-    inputLabel: '月間取り込みサンプル（GB）',
-    inputHint: '3 GB 無料枠を控除（303 → 300 GB 課金）',
-    tableAria: 'Better Stack Telemetry リージョン別取り込み参考表',
+    sectionAria: 'Better Stack リージョン別ログ取り込み単価',
+    heading: 'Better Stack リージョン別ログ取り込み単価（取り込み費のみ）',
+    meta: '送信 {ingested} GB − 無料枠 {free} GB（{days}日）= 課金 {billable} GB · 30日合計は空欄',
+    intro:
+      'Better Stack はリージョンごとにログ取り込み単価が異なります（3 GB無料枠控除後：欧州 $0.10/GB、米国 $0.15/GB、シンガポール $0.35/GB）。月をまたぐ保存ログの日割り・繰越計算が公開ドキュメントにないため、確定できる取り込み費のみ表示し30日合計は空欄にしています。',
+    inputLabel: '月間ログ容量（GB）',
+    inputHint: '最初の 3 GB 無料枠を自動控除（303 → 300 GB 課金）',
+    tableAria: 'Better Stack リージョン別ログ取り込み単価表',
     colRegion: 'リージョン',
     colIngestRate: '取り込み単価',
     colBillable: '課金 GB',
-    colIngestFee: '取り込み費',
-    colRetentionList: '保持定価',
-    colRetentionFee: '30日保持費',
+    colIngestFee: '取り込み料金',
+    colRetentionList: '公開保存単価',
+    colRetentionFee: '30日保存費',
     colTotal30d: '30日合計',
     gbMoUnit: '/ GB·月',
-    unverifiedRefused: '未検証（合計算出不可）',
+    unverifiedRefused: '未算出（計算規則非公開）',
     unverifiedNote:
-      '保持費および30日合計は「未検証」として算出を拒否しています。公開ドキュメントに月跨ぎ在庫繰越・初月立ち上げ・日割り保持課金の請求書検証済みルールが存在しないためです。',
-    sourcesToggle: '▸ 検証済み出典（Better Stack）',
+      '30日保存費と合計が空欄の理由：Better Stack の公式サイトと公開APIで GB あたりの取り込み単価は確認できますが、初月立ち上げや月跨ぎ保存の請求ルールが公開されていません。推測で誤った合計を出すより空欄で明示します。',
+    sourcesToggle: '▸ 公式料金リンク（Better Stack）',
     regions: {
-      US: '米国',
-      EU: '欧州',
-      SG: 'シンガポール'
+      US: '米国（US）',
+      EU: '欧州（EU）',
+      SG: 'シンガポール（SG）'
     }
   },
   statusLabels: {
-    reproducible: '● 公開定価検証済',
-    conditional: '◐ 契約前提明示',
-    partial_only: '○ 一部算出・合計不可',
+    reproducible: '● 公式公開定価で算出',
+    conditional: '◐ 標準プラン前提あり',
+    partial_only: '○ 一部未入力・合計なし',
     over_limit: '▲ プラン上限超過',
-    invalid: '▲ 入力不正'
+    invalid: '▲ 入力値を確認'
   },
   errors: {
-    bannerPrefix: '検証 / 再現エラー：',
-    staleStamp: '古い結果 · 直前の有効値を保持',
-    replayFailedPrefix: 'フラグメント再現に失敗：',
-    unsupportedVersion: '未対応のエンジンバージョン "{got}"（期待値 v={expected}）。互換性のないルールでの再現を拒否しました。',
-    unavailableRevision: '未収載の定価リビジョン "{got}"（読込済み "{expected}"）。最新定価への暗黙置換を拒否しました。',
-    disallowedParam: '許可されていないフラグメントパラメータ："{key}"',
-    duplicateParam: '重複したフラグメントパラメータ："{key}"',
-    malformedSegment: '不正なフラグメント形式："{seg}"',
-    invalidEncoding: 'URL フラグメントのパーセントエンコーディングが不正です',
-    duplicateIncQuery: '障害時クエリパラメータが重複しています（"iq" と "incQ" が併存）',
-    commitRequired: 'committedM：必須項目です（純オンデマンドの場合は 0 を明示指定してください）',
+    bannerPrefix: '入力またはリンクのエラー：',
+    staleStamp: '前回の有効な結果を表示中',
+    replayFailedPrefix: '共有リンクを読み込めませんでした：',
+    unsupportedVersion: '未対応のリンク版 "{got}"（対応は v={expected}）のため読み込みを中止しました。',
+    unavailableRevision: '価格表版 "{got}" が読み込まれていません（現在 "{expected}"）。新しい定価へ黙って差し替えません。',
+    disallowedParam: '不明なURLパラメータ："{key}"',
+    duplicateParam: '重複したURLパラメータ："{key}"',
+    malformedSegment: '形式が正しくないURL項目："{seg}"',
+    invalidEncoding: 'URL の #fragment に不正な文字エンコードがあります',
+    duplicateIncQuery: '障害時クエリ指定が重複しています（"iq" と "incQ" が両方あり）',
+    commitRequired: 'committedM：必須です（事前契約なしなら 0 を入力してください）',
     fieldRequiredInt: '{field}：整数を入力してください',
     fieldNonNegInt: '{field}：0以上の整数を入力してください',
-    fieldOutOfRange: '{field}：整数が許容範囲外です',
-    fieldRequired: '{field}：必須項目です',
+    fieldOutOfRange: '{field}：計算可能な範囲を超えています',
+    fieldRequired: '{field}：入力が必要です',
     windowExceeds: 'spikeWindowHours：30日間の上限 {max} 時間を超えられません',
-    factorMin: 'spikeFactor：1以上の倍率を指定してください',
-    scrapePositive: 'scrapeIntervalSec：0より大きい値を指定してください',
-    fieldNegative: '{field}：負の値は指定できません',
+    factorMin: 'spikeFactor：倍率は 1 以上を指定してください',
+    scrapePositive: 'scrapeIntervalSec：収集間隔は 0 秒より大きい値にしてください',
+    fieldNegative: '{field}：マイナスの値は使えません',
     fieldInvalid: '{field}：{detail}'
   },
   faq: {
-    sectionAria: '監査範囲とよくある質問',
-    heading: '監査範囲とよくある質問',
-    meta: 'JSON-LD FAQPage と完全一致',
+    sectionAria: 'よくある質問と計算の前提',
+    heading: 'よくある質問と対象範囲',
+    meta: '料金の根拠・前提条件・プライバシーについての率直な説明',
     items: [
       {
-        name: 'OverageIndex は何を計算しますか？利用料金はかかりますか？',
+        name: 'OverageIndex では何が計算できますか？無料ですか？',
         answer:
-          'OverageIndex は無料（$0）の静的Web・CLI試算ツールです。30日間全量インデックスのホットログ料金を Datadog Standard Logs（取り込み $0.10/GB、月間コミット $3.00/M、オンデマンド超過 $3.75/M）、OpenObserve Cloud On-Demand（取り込み $0.70/GB、クエリスキャン $0.01/GB）、SigNoz Cloud Teams（$0.40/GB、月額最低利用額 $49.00）で比較し、さらに New Relic シート上限・Grafana Cloud スクレイプ間隔ドリルと Better Stack リージョン別取り込み表を提供します。'
+          'OverageIndex は完全無料（$0）のブラウザ＆CLI 試算ツールです。30日間検索できるクラウドログの通常月と障害スパイク月の料金を、Datadog Standard Logs（取り込み $0.10/GB、月間事前契約 $3.00/M、超過 $3.75/M）、OpenObserve Cloud 従量（取り込み $0.70/GB、検索スキャン $0.01/GB）、SigNoz Cloud Teams（$0.40/GB、月額最低 $49.00）の公式公開定価で比較し、New Relic のシート上限、Grafana のスクレイプ間隔、Better Stack のリージョン別取り込み費も試算できます。'
       },
       {
-        name: '障害スパイク中も Datadog のコミットメント量が固定されるのはなぜですか？',
+        name: '障害スパイクを試すとき、Datadog の月間契約枠が固定されるのはなぜですか？',
         answer:
-          '有効な Datadog 月間ログコミット契約は実利用量が下回っても全額請求され、突発的なスパイクで当月契約が自動改定されることはありません。コミット量を固定することで、$3.75/M のオンデマンド超過課金とペイロード容量増のみの影響を明確に分離できます。翌月再契約時の逆転点は別の折りたたみ欄で確認できます。'
+          '実際の月間契約では、月初に予約した行数枠が余っても全額請求されますし、火曜深夜の24時間リトライ嵐で当月の契約枠が自動的に増えることもありません。枠を固定することで、超過行数の $3.75/M と1行サイズ肥大化（取り込み $0.10/GB のみ）の差がそのまま見えます。翌月に契約枠を見直した場合の比較はメイン表のすぐ下の折りたたみから確認できます。'
       },
       {
-        name: 'クエリスキャン量が不明なとき OpenObserve の合計が算出拒否される理由は？',
+        name: '検索スキャン量を「不明」にすると OpenObserve の合計が非表示になる理由は？',
         answer:
-          'OpenObserve Cloud はオンデマンド取り込み $0.70/GB に加え、クエリスキャン量 $0.01/GB を課金します。不明なクエリ量を0として扱うと、3,000 / 4,500 / 6,000 GB スキャン時の $240 / $255 / $270 といった重要な交差点が隠れてしまいます。そのためクエリ量が空欄の場合は取り込み費のみ表示し、合計と増分は算出拒否します。'
+          'OpenObserve Cloud は取り込み $0.70/GB に加えて、検索やダッシュボードで読み込んだデータ量ごとに $0.01/GB 掛かります。不明なスキャン量を 0 として計算すると実際より安く見えてしまい、3,000 / 4,500 / 6,000 GB で $240 → $255 → $270 へ増えて Datadog と逆転する挙動が隠れます。そのため未入力時は確実な取り込み費だけを示し、合計は出しません。'
       },
       {
-        name: 'Better Stack の保持費と30日合計が「未検証」となっている理由は？',
+        name: 'Better Stack の30日保存費と30日合計が空欄なのはなぜですか？',
         answer:
-          '公開ドキュメントと Better Stack 公式料金APIによりリージョン別の従量取り込み単価（3 GB無料枠控除後：米国 $0.15/GB、欧州 $0.10/GB、シンガポール $0.35/GB）は検証済みですが、月跨ぎ在庫繰越や初月立ち上げ課金の請求書検証済み仕様が公開されていません。推測を避けるため、検証完了まで保持費と30日合計の算出を明示的に拒否しています。'
+          '公式サイトと公開料金APIから 3 GB 無料枠後のリージョン別取り込み単価（米国 $0.15/GB、欧州 $0.10/GB、シンガポール $0.35/GB）は確実に算出できます。一方で、初月に日々積み上がるログや月跨ぎ保存の正確な請求計算式が公開されていないため、推測で誤った合計を出すのではなく確認できるまで空欄にしています。'
       },
       {
-        name: '入力したワークロード数値や利用データがサーバーに送信されることはありますか？',
+        name: '入力したログ容量や利用状況がサーバーへ送信されることはありますか？',
         answer:
-          'ありません。すべての計算はブラウザのローカルメモリ内で完結し、外部解析スクリプトや外部フォントを一切読み込まず、Content-Security-Policy で外部への fetch / XHR 通信を遮断しています。明示的にシナリオを共有した場合のみ、パラメータがクライアント側URLハッシュフラグメント（#v=1&rev=...）に格納されます。フラグメントはWebサーバーに送信されませんが、ローカル履歴や共有先端末に残る点にはご注意ください。'
+          '一切ありません。計算はすべてブラウザのメモリ上で完結し、解析タグも外部フォントもなく、厳格な Content-Security-Policy（connect-src \'none\'）で外部通信自体を遮断しています。共有リンクを作ったときも数値は URL の # 以降（#v=1&rev=...）にだけ入るためサーバーには届きませんが、ブラウザ履歴や共有相手には見えるので社外秘は入れないでください。'
       },
       {
-        name: 'オフラインで再計算を検証したり、定価改定を報告するにはどうすればよいですか？',
+        name: 'ローカルで計算を検算したり、価格改定を知らせる方法はありますか？',
         answer:
-          '公開済みの pricing-schemas.json と node scripts/recompute.mjs を使えば、オフライン環境で1セント単位まで全計算を再現できます。公開定価の改定や算出ロジックの誤りを報告される際は、公式出典URLと匿名化した最小数値（請求書原本やアカウントIDは不要）を添えて audit@overageindex.com までご連絡ください。'
+          '公開している pricing-schemas.json をダウンロードするか、リポジトリで node scripts/recompute.mjs を実行すれば、Web版とまったく同じ整数比エンジンで1セント単位まで再現できます。各社の価格改定や計算の誤りに気づいた場合は、公式URLと匿名化した最小限の数値例（実際の請求書やアカウントIDは不要）を audit@overageindex.com へお送りください。'
       }
     ]
   },
   methodology: {
-    heroH1: '算出手法・対象範囲・改訂履歴',
-    heroDesc: '決定論的固定小数点算出ルール、8社の対象境界表、公開定価の改訂履歴、およびスポンサー独立性憲章。',
-    tocAria: '算出手法の目次',
-    tocTitle: 'ページ内目次',
-    toc: ['1. 算出基準', '2. 対象境界', '3. 改訂履歴', '4. 公式出典', '5. 独立性憲章'],
-    s1Title: '1. 決定論的算出基準と検証ステータス凡例',
-    s1Meta: 'エンジン v{engine} · rev {rev}',
+    heroH1: '計算の仕組み・対象範囲・価格更新履歴',
+    heroDesc: 'セント単位まで正確な計算ルール、クラウド監視9社の掲載範囲と除外理由、公開定価の更新履歴、独立性ポリシー。',
+    tocAria: 'このページの目次',
+    tocTitle: '目次',
+    toc: ['1. 計算の仕組み', '2. 9社の対象範囲', '3. 価格更新履歴', '4. 公式料金リンク', '5. 独立性と訂正'],
+    s1Title: '1. 正確な小数計算とステータス表示の意味',
+    s1Meta: 'エンジン v{engine} · 定価版 {rev}',
     s1ProseBefore:
-      'すべての計算は厳密な有理数 BigInt 演算で実行され、途中丸めや浮動小数点誤差を排除しています。通貨表示時のみセント単位で四捨五入（Half-Up）を行います。コアログ課金エンジンで許可される演算子は次の4種のみです：',
+      'JavaScript の浮動小数点誤差を防ぐため、すべての計算は BigInt の正確な分数で行い、画面表示時のみセント単位へ四捨五入します。コアのログ計算エンジンにブラックボックスはなく、許可している演算は4つだけです：',
     s1ProseAnd: '、および ',
     s1ProseEnd: '。',
-    s1StatusAria: '検証ステータス凡例',
+    s1StatusAria: 'ステータス表示の意味',
     s1StatusDescs: {
-      reproducible: '必要入力がすべて明示され、公開プラン範囲内かつ公式公開定価表と一致しています。',
+      reproducible: '必要な入力が揃っており、公式公開定価表から直接算出しています。',
       conditional:
-        '明示的に開示した契約・初期階層前提のもとで決定論的に算出されます（例：Datadog 月間コミット＋超過、Grafana 割引前第1階層単価）。',
+        '計算自体は正確ですが、明示したプラン前提（Datadog の月間事前契約＋超過、Grafana の大口割引前の初期超過単価など）を置いています。',
       partial_only:
-        '必要な入力または課金ルールの一部が未検証・不明です（例：OpenObserve クエリ量不明、Better Stack 保持費/30日合計）。確定項目のみ表示し、合計・ベンダー間差額は算出拒否します。',
+        '必要な入力またはベンダー側の請求ルールが不足しています（OpenObserve の検索量未入力、Better Stack の月跨ぎ保存計算など）。確実な項目のみ表示し合計は出しません。',
       over_limit:
-        '公開プラン上限を超過しています（例：New Relic Standard 5 Full超、Honeycomb Pro 750M超）。暗黙の自動アップグレードは行わず算出拒否します。',
+        'プランの硬い上限を超えています（New Relic Standard 5名超、Honeycomb Pro 750M超など）。黙って上位プランへ切り替えることはしません。',
       invalid:
-        '負数・非数値・範囲外・必須コミット欠落・未知エンジン版・未収載定価リビジョン。直前の有効な台帳を保持し「古い結果」と表示します。'
+        '負数・数値以外・範囲外・非互換な共有リンクです。直前の有効な試算結果を残したまま修正を促します。'
     },
-    s1SelfHostedStrong: 'セルフホスト除外方針：',
+    s1SelfHostedStrong: '「セルフホスト $0」の行を入れない理由：',
     s1SelfHostedText:
-      ' OverageIndex は運用人件費ゼロを仮定したセルフホスト基準モデルを作成しません。同等のセルフホスト比較では、計算ノード・NVMe/SSD・オブジェクトストレージ・AZ間転送・バックアップ訓練・オンコール運用工数を別途計上する必要があります。',
-    s2Title: '2. ベンダー対象境界表（8社＋ClickHouse 保留）',
-    s2Meta: '検証日 {verifiedAt}',
-    s2TableAria: 'ベンダー対象境界表',
-    s2Cols: ['ベンダー', '掲載位置', 'ステータス', '対象範囲', '除外・算出拒否境界'],
+      ' 本番環境で ClickHouse や OpenObserve、SigNoz を自前運用するのは無料ではありません。公平に比べるにはサーバー代、NVMe、オブジェクトストレージ、AZ間転送、アップデートや夜間オンコール工数を別途積む必要があります。',
+    s2Title: '2. 9社の掲載範囲（算出するもの・推測しないもの）',
+    s2Meta: '{verifiedAt} 確認',
+    s2TableAria: '9社の掲載範囲と除外理由',
+    s2Cols: ['ベンダー', '掲載場所', '状態', '計算に含む項目', '含まない・空欄にする項目'],
     coverageRows: {
       Datadog: {
-        placement: '主表（30日ホットログ）',
-        included: 'Standard ログ取り込み（$0.10/GB）＋30日インデックスイベント（月間コミット $3.00/M ＋ オンデマンド超過 $3.75/M）。',
-        excluded: 'ホスト（HWMP/MHP）、コンテナ、カスタムメトリクス、APMスパン、Flex Logs、3/7/15日保持、個別割引。'
+        placement: 'メイン表（30日検索ログ）',
+        included: 'Standard ログ取り込み（$0.10/GB）＋30日検索可能行数（月間事前契約 $3.00/M ＋ 超過 $3.75/M）。',
+        excluded: 'ホスト監視、コンテナ、カスタムメトリクス、APM、Flex Logs、3/7/15日保持、個別エンタープライズ割引。'
       },
       OpenObserve: {
-        placement: '主表（30日ホットログ）',
-        included: 'Cloud オンデマンド取り込み（$0.70/GB、標準30日保持）＋明示クエリスキャン量（$0.01/GB）。クエリ量不明時は合計拒否。',
-        excluded: '12か月契約（$0.50/GB 別記）、30日超延長保持（+$0.02/GB/30日）、セルフホスト Enterprise。'
+        placement: 'メイン表（30日検索ログ）',
+        included: 'Cloud 従量取り込み（$0.70/GB・30日保持込）＋検索スキャン（$0.01/GB）。検索量未入力時は合計を非表示。',
+        excluded: '12か月契約（$0.50/GB は注記済）、30日超の延長保持（+$0.02/GB/30日）、セルフホスト版。'
       },
       SigNoz: {
-        placement: '主表（30日ホットログ）',
-        included: 'Cloud Teams ログ単体アカウント：30日保持 max($49.00, $0.40/GB)。',
-        excluded: '複数シグナル共有最低利用額の按分（増分式を別途記載）、メトリクス、トレース、Enterprise 契約。'
+        placement: 'メイン表（30日検索ログ）',
+        included: 'Cloud Teams ログ単体アカウント：30日保持込で max($49.00, $0.40/GB)。',
+        excluded: 'メトリクスやトレースと $49 最低額を共有する既存アカウントの増分（折りたたみ内に式を記載）、個別契約。'
       },
       'New Relic': {
-        placement: '単独ドリル A（シート費のみ）',
-        included: 'Standard Full 5名上限（$406）、明示Pro切替3プラン（$2,094 / $2,345.28 / $2,512.80）、5 Full + 1 Core（$455）比較。',
-        excluded: 'データ取り込み費（無料100 GB超：$0.40 Original / $0.60 Data Plus）、EU追加費、延長保持、Compute 課金。'
+        placement: 'シート上限試算（シート費のみ）',
+        included: 'Standard の Full 5名上限（$406）、Pro 移行時の3種支払い総額（$2,094 / $2,345.28 / $2,512.80）、5 Full + 1 Core（$455）比較。',
+        excluded: '無料100 GB超のデータ取り込み費（Original $0.40 / Data Plus $0.60）、EU割増、延長保持、Compute課金。'
       },
       'Grafana Cloud': {
-        placement: '単独ドリル B（メトリクス DPM）',
-        included: '定常アクティブシリーズ課金式 max(P95 active, P95 DPM / included DPM) − 10k と第1階層単価（$6.50/1k）。',
-        excluded: 'ボリューム割引、$19 Pro プラットフォーム費、ユーザー席、Grafana Logs 超過、トレース。'
+        placement: 'スクレイプ間隔試算（メトリクス）',
+        included: '公式式 max(P95 active, P95 DPM / 1) − 10k 無料枠に、初期超過単価 $6.50/1k を掛けた目安額。',
+        excluded: '大口ボリューム割引、$19 Pro基本料、ユーザー席、Grafana Logs の課金、トレース。'
       },
       'Better Stack': {
-        placement: 'リージョン参考表（取り込みのみ）',
-        included: '3 GB無料枠控除後の従量取り込み：米国 $0.15/GB、欧州 $0.10/GB、シンガポール $0.35/GB。',
-        excluded: '30日保持費と30日合計は月跨ぎ繰越・初月課金の請求証跡待ちのため「未検証」として算出拒否。'
+        placement: 'リージョン単価表（取り込みのみ）',
+        included: '3 GB無料枠控除後の従量取り込み費：米国 $0.15/GB、欧州 $0.10/GB、シンガポール $0.35/GB。',
+        excluded: '30日保存費と30日合計は、初月立ち上げと月跨ぎ繰越の請求ルールが公開されるまで空欄。'
       },
       Honeycomb: {
         placement: '金額比較から除外',
-        included: 'クォータリスク開示のみ：Free 上限20M件/月、Pro $150（50M）〜最大750M件/月（2か月連続超過でスロットリング対象）。',
-        excluded: '金額見積りなし。Pro 中間階層と超過単価が非公開のため $3/M 線形外挿を禁止。'
+        included: '上限リスクの注意書きのみ：Free は月20M件上限、Pro は $150（50M）〜750M件/月で2か月連続超過時は制限リスクあり。',
+        excluded: 'ドル試算なし。Pro 中間階層と超過単価が非公開のため $3/M の線形外挿を行いません。'
       },
       Axiom: {
-        placement: '主表から除外',
-        included: 'Cloud 公開構造（$25 基盤費、1,000 GB取り込み・100 GB-hoursクエリ含む、階層圧縮ストレージ）を参考掲載。',
-        excluded: 'クエリ単位が計算量 GB-hours であり、スキャンGBや取り込み量から導出不能なため30日ログ主表から除外。'
+        placement: 'メイン表から除外',
+        included: '公開 Cloud 体系（基本 $25、取り込み 1,000 GB・クエリ 100 GB-hours 込、階層ストレージ）を参考記載。',
+        excluded: 'クエリが計算量（GB-hours）課金であり、ログ容量やスキャン GB から誠実に換算できないため除外。'
       },
       'ClickHouse Observability': {
-        placement: '保留（Beta）',
-        included: 'Managed Scale 非圧縮ログ定価 $0.20/GB（暫定50% Beta割引中）。',
-        excluded: 'GA後の正式定価および標準検索クォータ定義が確定するまでモデル化を保留。'
+        placement: '保留中（Beta）',
+        included: 'Managed Scale は非圧縮ログ $0.20/GB（暫定50% Beta割引中）を掲載。',
+        excluded: '正式版（GA）定価と標準検索枠が確定してから比較へ追加予定。'
       }
     },
-    s3Title: '3. 公開定価改訂履歴',
-    s3Meta: '発見日・検証日・ベンダー発効日を分離記録',
-    s3TableAria: '公開定価改訂履歴',
-    s3Cols: ['リビジョン', '発見日', '検証日', 'ベンダー発効日', 'サイト更新日', '概要'],
+    s3Title: '3. 公開定価の更新履歴',
+    s3Meta: '変更発見日・確認日・ベンダー発効日を分けて記録',
+    s3TableAria: '公開定価の更新履歴',
+    s3Cols: ['リビジョン', '発見日', '確認日', 'ベンダー発効日', 'サイト更新日', '変更内容'],
     notStated: '記載なし',
     revSummaries: {
       '2026-12-23.v1':
-        '30日ホットログ主表3社、単独メータリングドリル2件、リージョン別取り込み参考表1件、除外・保留3社の公開定価を初回取得・検証。'
+        '30日検索ログ主表3社、New Relic シート上限、Grafana スクレイプ間隔、Better Stack リージョン別取り込み単価、および除外・Beta 3社の公開定価を初回確認。'
     },
-    s4Title: '4. 検証済み公式出典レジストリ',
-    s4Meta: '登録済み公開URL {count} 件',
-    s4TableAria: '検証済み公式出典レジストリ',
-    s4Cols: ['参照ID', 'ベンダー', '公式ソース・該当セクション', '確認日', '監査メモ'],
-    s5Title: '5. スポンサー独立性憲章と公開訂正受付',
-    s5Meta: '広告と計算ロジックの完全分離',
-    s5IndepStrong: '算出の独立性：',
+    s4Title: '4. 公式料金ページ一覧',
+    s4Meta: '確認済みの公式URL {count} 件',
+    s4TableAria: '公式料金ページ一覧',
+    s4Cols: ['参照ID', 'ベンダー', '公式ページと該当項目', '確認日', '確認メモ'],
+    s5Title: '5. 独立性ポリシーと訂正の連絡先',
+    s5Meta: 'アフィリエイトなし · 広告と計算を完全分離',
+    s5IndepStrong: '編集と計算の独立性：',
     s5IndepBefore:
-      ' ベンダー選定、アルファベット順表示、計算式、検証ランク、訂正対応は商業的関係から完全に独立しています。将来的に有料掲載枠を設ける場合も計算表から物理的に分離し、',
+      ' 掲載有無、アルファベット順、計算式、前提条件に商業的関与は一切入りません。将来スポンサー枠を設ける場合も計算表の外へ分離し、',
     s5PaidAd: '有料広告',
-    s5IndepAfter: ' と明記したうえで Markdown 出力から除外し、追跡ピクセルや入力転送を一切行いません。',
-    s5IntakeStrong: '訂正のご連絡：',
+    s5IndepAfter: ' と明示したうえで Markdown 出力から除外し、追跡スクリプトも入れません。',
+    s5IntakeStrong: '価格改定や計算ミスを見つけたら：',
     s5IntakeText:
-      ' 公開定価の改定、メータリング例外、計算式の誤りを見つけた場合は、公式ベンダーURL・リージョン・契約基準・検証日・匿名化した最小数値例（請求書原本・APIキー・顧客識別子は厳禁）を {email} までお送りください。'
+      ' 公式料金ページのURL、リージョン、プラン名、確認日、匿名化した最小限の数値例（実際の請求書・APIキー・顧客名は厳禁）を {email} までお送りください。'
   },
   footer: {
+    scopeLabel: '計算条件とローカル検算：',
+    offlineScope:
+      '30日間（720h）固定 · 米国公式公開定価 · 100%検索可能ログ · 無料ツール（$0）、{cli} でオフライン検算可能。',
     disclosureLabel: '免責事項：',
     legalDisclaimer:
-      '本試算は独立した概算であり、掲載ベンダーとの提携・推奨関係はありません。記載されたリージョン、契約形態、利用量、検証日時点の公開定価表に基づき、明記された課金項目のみを算出しています。個別割引、クレジット、税金、移行工数、未掲載サービスは含みません。実際の計測や丸め処理は異なる場合があるため、正式な注文書および請求書をご確認ください。',
-    charterLabel: '独立性憲章：',
+      '本試算は独立した概算であり、掲載ベンダーとの提携・推奨関係はありません。記載されたリージョン、契約形態、利用量、確認日時点の公開定価表に基づき、明記された課金項目のみを算出しています。個別割引、クレジット、税金、移行工数、未掲載サービスは含みません。実際の計測や丸め処理は異なる場合があるため、正式な注文書および請求書をご確認ください。',
+    charterLabel: '独立性ポリシー：',
     charterText:
-      'OverageIndex は独立した公開定価表監査ツールとして運営されています。アフィリエイトリンク、追跡スクリプト、外部フォント、有料順位操作は一切ありません。訂正連絡（公式出典URLと匿名化数値のみ）：{email}。',
-    linkSimulator: '試算ツール',
-    linkMethodology: '算出手法・改訂履歴'
+      'OverageIndex は独立した公開定価計算ツールです。アフィリエイトリンク、解析タグ、外部フォント、有料順位操作はありません。価格訂正の連絡（公式URLと匿名数値のみ）：{email}。',
+    linkSimulator: '料金試算',
+    linkMethodology: '計算方法と価格履歴'
   },
   notFound: {
     kicker: 'HTTP 404 · ページ未検出 · noindex',
     h1: '404 — ページが見つかりません',
-    body: '指定されたパスは OverageIndex 上に存在しません。30日間ホットログ料金・スパイク試算ツール、または算出手法・改訂履歴へお戻りください。',
+    body: '指定された URL は OverageIndex に存在しません。クラウドログ月額・障害スパイク試算ツール、または計算方法と出典へ戻ってください。',
     btnSimulator: '試算ツールを開く',
-    btnMethodology: '算出手法・改訂履歴'
+    btnMethodology: '計算方法と出典'
   },
   markdown: {
-    title: '# OverageIndex — 30日間ホットログ料金照合シート',
-    invalidMsg: '# OverageIndex 照合シート\n\nシナリオ入力が無効なため出力できません。',
-    statusLabel: 'ステータス',
-    statusValue: '合成サンプル · 公開定価 · 検証日 {verifiedAt}',
-    revisionLabel: 'スキーマ改訂版',
+    title: '# OverageIndex — 30日間クラウドログ料金試算表',
+    invalidMsg: '# OverageIndex 試算表\n\n入力値が無効なため出力できません。',
+    statusLabel: '前提',
+    statusValue: '試算サンプル · 公式公開定価 · {verifiedAt} 確認',
+    revisionLabel: '定価版',
     engineLabel: 'エンジン v{engine}',
-    scopeLabel: '対象範囲',
-    scopeValue: '{days}日間（{hours}h）· {region} · {channel} · {retention}日保持 · {indexPct}%インデックス · {currency}',
-    baselineLabel: 'ベースライン入力',
+    scopeLabel: '対象条件',
+    scopeValue: '{days}日間（{hours}h）· {region} · {channel} · {retention}日保持 · {indexPct}%検索可能 · {currency}',
+    baselineLabel: '通常月の入力',
     baselineValue:
-      '取り込み = `{gb} GB`, インデックス件数 = `{events}M`, Datadog固定コミット = `{commit}M`, OpenObserveクエリスキャン = `{q}`',
+      'ログ容量 = `{gb} GB`, 検索可能行数 = `{events}M`, Datadog固定契約枠 = `{commit}M`, OpenObserve検索スキャン = `{q}`',
     incidentLabel: '障害スパイク条件',
     incidentValue:
-      '{mode} → 取り込み = `{gb} GB` (+{extraGb} GB), インデックス件数 = `{events}M` (+{extraEvents}M), 固定コミット = `{commit}M`（不変）, クエリスキャン = `{q}`',
-    unknownRefused: '不明（算出拒否）',
-    modeBaseline: 'ベースライン（スパイクなし）',
-    modeSync: '{hours}h {factor}x スパイク（イベント件数も連動増）',
-    modePayload: '{hours}h {factor}x スパイク（ペイロード容量増のみ・件数固定）',
-    mainHeading: '## 30日間ホットログ主要比較（アルファベット固定順）',
-    tableHeaders: ['ベンダー・プラン', '通常月（30日）', 'スパイク月（30日）', 'スパイク増分', 'ステータス', '計算式（スパイク月）'],
-    partialRefused: '一部のみ / 算出拒否',
-    refused: '算出拒否',
-    exclusionsHeading: '## 除外事項・前提条件',
+      '{mode} → 容量 = `{gb} GB` (+{extraGb} GB), 行数 = `{events}M` (+{extraEvents}M), 固定契約枠 = `{commit}M`（不変）, 検索スキャン = `{q}`',
+    unknownRefused: '未入力（合計未算出）',
+    modeBaseline: '通常月（障害なし）',
+    modeSync: '{hours}h {factor}x 障害（ログ行数と容量が同時増加）',
+    modePayload: '{hours}h {factor}x 障害（1行サイズのみ増加・行数固定）',
+    mainHeading: '## 30日間検索可能ログの月額比較（アルファベット固定順）',
+    tableHeaders: ['ベンダー・プラン', '通常月（30日）', '障害月（30日）', '障害追加分', '状態', '計算式（障害月）'],
+    partialRefused: '一部のみ / 未算出',
+    refused: '未算出',
+    exclusionsHeading: '## 除外項目と前提',
     exclusions: [
-      '公開定価のみを使用。個別エンタープライズ割引、コミットクレジット、税金、データ転送料、移行工数、未掲載シグナル（ホスト・コンテナ・メトリクス・APMトレース）は除外。',
-      'ベンダー間で課金対象取り込みGBが同一という明示的前提。実際の圧縮率や計測ポイントはベンダーごとに異なります。',
-      'Datadog の月間コミットメントはスパイク切替中も固定され、自動再契約されません。',
-      'SigNoz の月額最低利用額 $49 はログ単体アカウント向け。既存マルチシグナル利用時は増分課金のみ発生します。',
-      'OpenObserve はクエリスキャンGBの明示入力が必要。不明時は取り込み費のみ表示し合計・増分は拒否します。'
+      '公式公開定価のみを使用。個別割引、クレジット、税金、データ転送料、移行工数、未掲載シグナル（ホスト・コンテナ・メトリクス・APM）は除外。',
+      'ベンダー間で同一の課金取り込みGBを仮定。実際の圧縮率や計測ポイントはベンダーごとに異なります。',
+      'Datadog の月間事前契約枠は障害切替中も固定され、自動変更されません。',
+      'SigNoz の月額最低 $49 はログ単体アカウント前提。既存マルチシグナル利用時は増分のみ掛かります。',
+      'OpenObserve は検索スキャン GB の入力が必要。未入力時は取り込み費のみ表示し合計・増分は省きます。'
     ],
-    sourcesHeading: '## 公式公開出典',
-    verifiedWord: '検証日',
+    sourcesHeading: '## 公式料金ページ出典',
+    verifiedWord: '確認日',
     disclaimerHeading: '## 免責事項',
-    offlineLine: 'オフライン再計算：`node scripts/recompute.mjs` · 正規URL：{url}'
+    offlineLine: 'オフライン検算：`node scripts/recompute.mjs` · 正規URL：{url}'
   }
 };
 
