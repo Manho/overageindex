@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// Lightweight zero-dependency local static preview server honoring dist/_headers and real 404.html.
+// Supports optional --host, --port, and --access-log <path> for zero-leak E2E verification.
+
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve, extname } from 'node:path';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const distDir = resolve(__dirname, '../dist');
+
+const argv = process.argv.slice(2);
+const getOpt = (flag, fallback) => {
+  const idx = argv.indexOf(flag);
+  return idx >= 0 && argv[idx + 1] ? argv[idx + 1] : fallback;
+};
+
+const host = getOpt('--host', '127.0.0.1');
+const port = Number(getOpt('--port', '4173'));
+const accessLog = getOpt('--access-log', '');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8'
+};
+
+const COMMON_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff'
+};
+
+export function createPreviewServer({ rootDir = distDir, logFile = '' } = {}) {
+  return createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const pathname = decodeURIComponent(reqUrl.pathname);
+
+    if (logFile) {
+      appendFileSync(logFile, `${new Date().toISOString()} ${req.method} ${req.url}\n`, 'utf8');
+    }
+
+    // Prevent directory traversal
+    let rel = pathname.replace(/^\/+/, '');
+    if (rel.includes('..')) {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', ...COMMON_HEADERS });
+      res.end('Bad Request');
+      return;
+    }
+
+    let filePath = resolve(rootDir, rel);
+    if (!filePath.startsWith(rootDir)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...COMMON_HEADERS });
+      res.end('Forbidden');
+      return;
+    }
+
+    if (existsSync(filePath) && statSync(filePath).isDirectory()) {
+      filePath = resolve(filePath, 'index.html');
+    }
+
+    if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+      const notFoundPath = resolve(rootDir, '404.html');
+      const body = existsSync(notFoundPath) ? readFileSync(notFoundPath) : Buffer.from('404 Not Found');
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', ...COMMON_HEADERS });
+      res.end(body);
+      return;
+    }
+
+    const ext = extname(filePath);
+    const contentType = MIME[ext] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': contentType, ...COMMON_HEADERS });
+    res.end(readFileSync(filePath));
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const server = createPreviewServer({ rootDir: distDir, logFile: accessLog });
+  server.listen(port, host, () => {
+    console.log(`OverageIndex preview server listening on http://${host}:${port}`);
+  });
+}

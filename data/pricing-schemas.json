@@ -1,0 +1,437 @@
+{
+  "schema": 1,
+  "revision": "2026-12-23.v1",
+  "engine": "1",
+  "currency": "USD",
+  "domain": "observability.logs",
+  "verifiedAt": "2026-12-23",
+  "scope": {
+    "region": "US",
+    "channel": "direct",
+    "retentionDays": 30,
+    "indexPct": 100,
+    "billingDays": 30,
+    "billingHours": 720
+  },
+  "sources": {
+    "DD_LIST": {
+      "vendor": "Datadog",
+      "url": "https://www.datadoghq.com/pricing/list/",
+      "section": "Logs - Ingestion ($0.10/GB) and Indexed Log Events 30-day ($3.00/M month-to-month, $3.75/M on-demand)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "dd-list-2026-12-23-logs-30d",
+      "diffNotes": "Initial verified capture of public list rate columns (annual, month-to-month, on-demand)."
+    },
+    "DD_LOG_BILLING": {
+      "vendor": "Datadog",
+      "url": "https://docs.datadoghq.com/account_management/billing/log_management/",
+      "section": "Monthly commitment and on-demand overage billing mechanics",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "dd-docs-log-billing-2026-12-23",
+      "diffNotes": "Commitment is billed in full regardless of under-utilization; excess billed at on-demand list column."
+    },
+    "OO_PRICING": {
+      "vendor": "OpenObserve",
+      "url": "https://openobserve.ai/pricing/",
+      "section": "Cloud on-demand ingestion ($0.70/GB), 12-month contract ($0.50/GB), query scan ($0.01/GB)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "oo-pricing-2026-12-23-ondemand",
+      "diffNotes": "Distinguished $0.70/GB on-demand rate from $0.50/GB 12-month commitment rate."
+    },
+    "OO_MODELS": {
+      "vendor": "OpenObserve",
+      "url": "https://openobserve.ai/blog/observability-pricing-models/",
+      "section": "On-demand vs annual log ingestion rates, 30-day default retention, and query scan metering",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "oo-models-2026-12-23",
+      "diffNotes": "Corroborates $0.70/GB on-demand, $0.50/GB annual, $0.01/GB scanned query, 30-day default log retention."
+    },
+    "SZ_PRICING": {
+      "vendor": "SigNoz",
+      "url": "https://signoz.io/pricing/",
+      "section": "Teams plan $49 monthly minimum spend and 30-day log retention ($0.40/GB)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "sz-pricing-2026-12-23-teams-30d",
+      "diffNotes": "Verified $49 monthly minimum floor applies across account usage; 30-day logs $0.40/GB."
+    },
+    "NR_PRICING": {
+      "vendor": "New Relic",
+      "url": "https://newrelic.com/info/pricing",
+      "section": "Standard edition user seats ($10 first Full User, $99 additional up to 5; $49 Core) and Pro edition",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "nr-pricing-2026-12-23-seats",
+      "diffNotes": "Verified 5 Full User ceiling on Standard and Pro edition seat pricing."
+    },
+    "NR_USAGE_PLAN": {
+      "vendor": "New Relic",
+      "url": "https://docs.newrelic.com/docs/licenses/license-information/usage-plans/new-relic-usage-plan/",
+      "section": "Edition limits (Standard max 5 Full Users, single edition per account) and Pro per-seat rates ($349 / $390.88 / $418.80)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "nr-usage-plan-2026-12-23",
+      "diffNotes": "Verified no mixed Standard/Pro Full User editions; Pro rates across annual, monthly, pay-as-you-go."
+    },
+    "NR_USER_BILLING": {
+      "vendor": "New Relic",
+      "url": "https://docs.newrelic.com/docs/accounts/accounts-billing/new-relic-one-pricing-billing/new-relic-one-pricing-billing/",
+      "section": "Monthly UTC peak user privilege billing rule",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "nr-user-billing-2026-12-23",
+      "diffNotes": "Each user is billed once per UTC calendar month at the highest privilege level held during that month."
+    },
+    "GF_PRICING": {
+      "vendor": "Grafana Cloud",
+      "url": "https://grafana.com/pricing/",
+      "section": "Pro plan metrics allowance (10k active series included, $6.50 per 1k series starting tier, $19 platform fee)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "gf-pricing-2026-12-23-pro-metrics",
+      "diffNotes": "Verified 10k included series and $6.50/1k illustrative starting tier rate."
+    },
+    "GF_METRICS_DOCS": {
+      "vendor": "Grafana Cloud",
+      "url": "https://grafana.com/docs/grafana-cloud/platform/pricing-and-usage/metrics/",
+      "section": "Billable series formula: max(P95 active series, P95 total DPM / included DPM per series)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "gf-metrics-docs-2026-12-23",
+      "diffNotes": "Verified two separate P95 terms with 1 DPM included per series on Pro."
+    },
+    "BS_PRICING": {
+      "vendor": "Better Stack",
+      "url": "https://betterstack.com/pricing",
+      "section": "Telemetry pay-as-you-go regional ingest ($0.15 US / $0.10 EU / $0.35 SG), retention rates, and 3 GB / 3-day free allowance",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "bs-pricing-2026-12-23-telemetry",
+      "diffNotes": "Regional ingest verified; retention rollover and first-month ramp billing remain unverified."
+    },
+    "BS_API": {
+      "vendor": "Better Stack",
+      "url": "https://betterstack.com/api/v2/pricing?category=observability",
+      "section": "Public observability pricing JSON endpoint (HTTP 200)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "bs-api-2026-12-23-http200",
+      "diffNotes": "Corroborated US/EU/SG ingest and retention list prices via public API."
+    },
+    "BS_API_DOCS": {
+      "vendor": "Better Stack",
+      "url": "https://betterstack.com/docs/uptime/api/usage/pricing/",
+      "section": "Public pricing API field definitions",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "bs-api-docs-2026-12-23",
+      "diffNotes": "Documents field semantics for Better Stack pricing responses."
+    },
+    "HC_PRICING": {
+      "vendor": "Honeycomb",
+      "url": "https://www.honeycomb.io/pricing",
+      "section": "Free (20M events) and Pro (starts at $150/mo for 50M events up to 750M events)",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "hc-pricing-2026-12-23",
+      "diffNotes": "Intermediate Pro tiers and overage terms are not fully published; linear $3/M extrapolation prohibited."
+    },
+    "HC_THROTTLE": {
+      "vendor": "Honeycomb",
+      "url": "https://support.honeycomb.io/articles/9982379308-i-got-a-message-saying-my-events-are-being-throttled-what-gives",
+      "section": "Event throttling after two consecutive months over plan limit",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "hc-throttle-2026-12-23",
+      "diffNotes": "Quota risk notice only; no dollar comparison."
+    },
+    "AX_PRICING": {
+      "vendor": "Axiom",
+      "url": "https://axiom.co/pricing",
+      "section": "Cloud $25 platform fee, 1,000 GB ingest included, 100 GB-hours query included, tiered compressed storage",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "ax-pricing-2026-12-23",
+      "diffNotes": "Query metering is compute GB-hours, not derivable from scanned GB or ingest volume."
+    },
+    "CH_PRICING": {
+      "vendor": "ClickHouse Observability",
+      "url": "https://clickhouse.com/pricing/observability",
+      "section": "Managed Scale beta 50% discount pricing ($0.20/GB uncompressed logs list) and standard search boundaries",
+      "checkedAt": "2026-12-23",
+      "effectiveAt": null,
+      "verifiedBy": "OverageIndex Audit",
+      "contentDigest": "ch-pricing-2026-12-23",
+      "diffNotes": "Deferred until post-beta GA pricing and search quota definitions are finalized."
+    }
+  },
+  "plans": [
+    {
+      "id": "dd.logs.standard.monthly",
+      "vendor": "Datadog",
+      "displayName": "Datadog Standard Logs (30d)",
+      "contractBasis": "Month-to-month commitment + on-demand overage (explicitly assumed combination; commitment locked against slider changes)",
+      "defaultStatus": "conditional",
+      "requires": ["ingestedGB", "indexedM", "committedM"],
+      "lines": [
+        {
+          "id": "ingest",
+          "label": "Log Ingestion",
+          "op": "linear",
+          "qty": "ingestedGB",
+          "unit": "GB",
+          "rate": "0.10",
+          "refs": ["DD_LIST"]
+        },
+        {
+          "id": "index",
+          "label": "Indexed Log Events (30d)",
+          "op": "commitOverage",
+          "qty": "indexedM",
+          "commit": "committedM",
+          "unit": "millionEvents",
+          "committedRate": "3.00",
+          "excessRate": "3.75",
+          "refs": ["DD_LIST", "DD_LOG_BILLING"]
+        }
+      ],
+      "total": {
+        "op": "sum",
+        "lines": ["ingest", "index"],
+        "refs": ["DD_LIST", "DD_LOG_BILLING"]
+      }
+    },
+    {
+      "id": "oo.cloud.ondemand",
+      "vendor": "OpenObserve",
+      "displayName": "OpenObserve Cloud (30d, On-Demand)",
+      "contractBasis": "On-Demand monthly list rates ($0.70/GB ingest + $0.01/GB scanned query; 12-month $0.50/GB contract noted separately)",
+      "defaultStatus": "reproducible",
+      "requires": ["ingestedGB", "queryGB"],
+      "partialWhenMissing": ["queryGB"],
+      "lines": [
+        {
+          "id": "ingest",
+          "label": "Log Ingestion (30d default retention)",
+          "op": "linear",
+          "qty": "ingestedGB",
+          "unit": "GB",
+          "rate": "0.70",
+          "refs": ["OO_PRICING", "OO_MODELS"]
+        },
+        {
+          "id": "query",
+          "label": "Query Data Scanned",
+          "op": "linear",
+          "qty": "queryGB",
+          "unit": "GB",
+          "rate": "0.01",
+          "refs": ["OO_PRICING", "OO_MODELS"]
+        }
+      ],
+      "total": {
+        "op": "sum",
+        "lines": ["ingest", "query"],
+        "refs": ["OO_PRICING", "OO_MODELS"]
+      }
+    },
+    {
+      "id": "signoz.teams.monthly.logsOnly",
+      "vendor": "SigNoz",
+      "displayName": "SigNoz Cloud Teams (30d)",
+      "contractBasis": "Standalone logs-only account ($49/mo minimum spend applies across account usage; incremental cost differs for existing accounts)",
+      "defaultStatus": "reproducible",
+      "requires": ["ingestedGB"],
+      "lines": [
+        {
+          "id": "ingest",
+          "label": "Log Ingestion & 30d Retention",
+          "op": "linear",
+          "qty": "ingestedGB",
+          "unit": "GB",
+          "rate": "0.40",
+          "refs": ["SZ_PRICING"]
+        }
+      ],
+      "total": {
+        "op": "floorSpend",
+        "lines": ["ingest"],
+        "minimumUSD": "49.00",
+        "refs": ["SZ_PRICING"]
+      }
+    }
+  ],
+  "drills": {
+    "newRelicSeats": {
+      "id": "drill.newrelic.seats",
+      "vendor": "New Relic",
+      "title": "New Relic Full User Seat Cliff (5 -> 6 Seats)",
+      "standard": {
+        "maxFullUsers": 5,
+        "firstFullUSD": "10.00",
+        "additionalFullUSD": "99.00",
+        "coreUserUSD": "49.00",
+        "basicUserUSD": "0.00",
+        "refs": ["NR_PRICING", "NR_USAGE_PLAN", "NR_USER_BILLING"]
+      },
+      "pro": {
+        "annualMonthlyEquivUSD": "349.00",
+        "monthlyBillingUSD": "390.88",
+        "payAsYouGoUSD": "418.80",
+        "coreUserUSD": "49.00",
+        "basicUserUSD": "0.00",
+        "refs": ["NR_PRICING", "NR_USAGE_PLAN", "NR_USER_BILLING"]
+      }
+    },
+    "grafanaDpm": {
+      "id": "drill.grafana.dpm",
+      "vendor": "Grafana Cloud",
+      "title": "Grafana Cloud Scrape Interval Amplification (60s -> 15s)",
+      "includedSeries": "10000",
+      "includedDpmPerSeries": "1",
+      "firstTierRatePerThousandUSD": "6.50",
+      "proPlatformFeeUSD": "19.00",
+      "refs": ["GF_PRICING", "GF_METRICS_DOCS"]
+    }
+  },
+  "regionalReferences": {
+    "betterStackTelemetry": {
+      "id": "ref.betterstack.telemetry",
+      "vendor": "Better Stack",
+      "title": "Better Stack Telemetry (Regional Ingest Reference)",
+      "freeIngestGB": "3",
+      "freeRetentionDays": 3,
+      "retentionVerified": false,
+      "regions": [
+        {
+          "code": "US",
+          "label": "United States",
+          "ingestPerGB": "0.15",
+          "retentionPerGBMonth": "0.08",
+          "refs": ["BS_PRICING", "BS_API", "BS_API_DOCS"]
+        },
+        {
+          "code": "EU",
+          "label": "Europe",
+          "ingestPerGB": "0.10",
+          "retentionPerGBMonth": "0.05",
+          "refs": ["BS_PRICING", "BS_API", "BS_API_DOCS"]
+        },
+        {
+          "code": "SG",
+          "label": "Singapore",
+          "ingestPerGB": "0.35",
+          "retentionPerGBMonth": "0.18",
+          "refs": ["BS_PRICING", "BS_API", "BS_API_DOCS"]
+        }
+      ],
+      "refs": ["BS_PRICING", "BS_API", "BS_API_DOCS"]
+    }
+  },
+  "coverageBoundaries": [
+    {
+      "vendor": "Datadog",
+      "placement": "Main Table (30d Hot Logs)",
+      "status": "conditional",
+      "included": "Standard Log Ingestion ($0.10/GB) + 30d Indexed Events (month-to-month commitment $3.00/M + on-demand overage $3.75/M).",
+      "excluded": "Hosts (HWMP/MHP), containers, custom metrics, APM spans, Flex Logs, 3/7/15d retention buckets, private discounts.",
+      "refs": ["DD_LIST", "DD_LOG_BILLING"]
+    },
+    {
+      "vendor": "OpenObserve",
+      "placement": "Main Table (30d Hot Logs)",
+      "status": "reproducible",
+      "included": "Cloud On-Demand log ingestion ($0.70/GB, 30d default retention) + explicit query scan volume ($0.01/GB). Refuses total if query GB is unknown.",
+      "excluded": "12-month contract ($0.50/GB noted separately), extended retention beyond 30d (+$0.02/GB per 30d), self-hosted enterprise.",
+      "refs": ["OO_PRICING", "OO_MODELS"]
+    },
+    {
+      "vendor": "SigNoz",
+      "placement": "Main Table (30d Hot Logs)",
+      "status": "reproducible",
+      "included": "Cloud Teams standalone logs-only account: max($49.00, $0.40/GB) for 30d retention.",
+      "excluded": "Shared multi-signal minimum spend allocation (incremental formula shown separately), metrics samples, traces, startup/enterprise plans.",
+      "refs": ["SZ_PRICING"]
+    },
+    {
+      "vendor": "New Relic",
+      "placement": "Standalone Drill A (Seats Only)",
+      "status": "over_limit",
+      "included": "Standard 5 Full User ceiling ($406), explicit Pro upgrade options ($2,094 / $2,345.28 / $2,512.80), and 5 Full + 1 Core ($455) comparison.",
+      "excluded": "Data ingest fees ($0.40 Original / $0.60 Data Plus beyond 100 GB free), EU surcharge, extended retention, Compute pricing.",
+      "refs": ["NR_PRICING", "NR_USAGE_PLAN", "NR_USER_BILLING"]
+    },
+    {
+      "vendor": "Grafana Cloud",
+      "placement": "Standalone Drill B (Metrics DPM)",
+      "status": "conditional",
+      "included": "Steady active series billable formula max(P95 active, P95 DPM / included DPM) - 10k and illustrative first-tier rate ($6.50/1k).",
+      "excluded": "Volume tier discounts, $19 Pro platform fee, active user seats, Grafana Logs processing/write/retention/query overage, traces.",
+      "refs": ["GF_PRICING", "GF_METRICS_DOCS"]
+    },
+    {
+      "vendor": "Better Stack",
+      "placement": "Regional Reference Table (Ingest Only)",
+      "status": "partial_only",
+      "included": "US ($0.15/GB), EU ($0.10/GB), and SG ($0.35/GB) pay-as-you-go ingest after 3 GB free allowance.",
+      "excluded": "30-day retention fee and 30-day total are marked Unverified and refused pending invoice proof of cross-month rollover and first-month ramp.",
+      "refs": ["BS_PRICING", "BS_API", "BS_API_DOCS"]
+    },
+    {
+      "vendor": "Honeycomb",
+      "placement": "Excluded from Dollar Comparison",
+      "status": "over_limit",
+      "included": "Quota risk disclosure only: Free caps at 20M events/mo; Pro starts at $150 (50M) up to 750M events/mo with throttling risk after 2 consecutive over-limit months.",
+      "excluded": "No dollar estimate. Intermediate Pro tiers and overage billing are unpublished; linear $3/M extrapolation is strictly prohibited.",
+      "refs": ["HC_PRICING", "HC_THROTTLE"]
+    },
+    {
+      "vendor": "Axiom",
+      "placement": "Excluded from Main Table",
+      "status": "partial_only",
+      "included": "Published Cloud structure ($25 platform fee, 1,000 GB ingest, 100 GB-hours query, tiered compressed storage) documented for transparency.",
+      "excluded": "Excluded from 30d log comparison because query metering uses compute GB-hours, which cannot be derived from scanned GB or ingest volume.",
+      "refs": ["AX_PRICING"]
+    },
+    {
+      "vendor": "ClickHouse Observability",
+      "placement": "Deferred (Beta)",
+      "status": "partial_only",
+      "included": "Managed Scale lists $0.20/GB uncompressed logs with temporary 50% beta pricing.",
+      "excluded": "Deferred from modeling until post-beta GA list rates and standard search quota boundaries are finalized.",
+      "refs": ["CH_PRICING"]
+    }
+  ],
+  "revisionLog": [
+    {
+      "revision": "2026-12-23.v1",
+      "discoveredAt": "2026-12-23",
+      "verifiedAt": "2026-12-23",
+      "vendorEffectiveAt": null,
+      "siteUpdatedAt": "2026-12-23",
+      "vendors": ["Datadog", "OpenObserve", "SigNoz", "New Relic", "Grafana Cloud", "Better Stack", "Honeycomb", "Axiom", "ClickHouse Observability"],
+      "changeType": "initial_verification",
+      "summary": "Initial public rate card capture and verification for three 30-day hot log plans, two standalone metering drills, one regional ingest reference table, and three excluded/deferred vendor boundary notes."
+    }
+  ]
+}

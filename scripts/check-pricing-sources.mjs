@@ -1,0 +1,537 @@
+#!/usr/bin/env node
+// Daily conditional GET pricing source monitor for OverageIndex.
+// Strictly read-only against pricing-schemas.json: NEVER overwrites live rates.
+// Supports ETag / Last-Modified, structural digest diffing, nav-change silencing,
+// missing-unit quarantine, footnote review, deduplication, 429 Retry-After backoff,
+// 403 manual pause, and recovery tracking.
+
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { assertValidPricingSchema } from '../src/schema/validate.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_SCHEMA_PATH = resolve(__dirname, '../data/pricing-schemas.json');
+const DEFAULT_STATE_PATH = resolve(__dirname, '../.monitor-state.json');
+
+const USER_AGENT = 'OverageIndex-RateCheck/1.0 (+mailto:audit@overageindex.com)';
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const TIMEOUT_MS = 15_000;
+const STALE_MS = 48 * 60 * 60 * 1000;
+
+const CHALLENGE_PATTERNS = [
+  /just a moment/i,
+  /verify you are human/i,
+  /cf-browser-verification/i,
+  /captcha/i,
+  /access denied/i,
+  /please sign in/i
+];
+
+function sha256(str) {
+  return createHash('sha256').update(str).digest('hex');
+}
+
+function isPrivateOrLoopbackHost(hostname) {
+  const h = hostname.toLowerCase();
+  if (h === 'localhost' || h === '::1' || h === '[::1]') return true;
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
+  return false;
+}
+
+function stripChromeHtml(html) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|nav|header|footer)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+}
+
+function htmlToPlainText(fragment) {
+  return fragment
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractStructuralSnapshot(body, contentType = 'text/html') {
+  const raw = String(body || '');
+  if (!raw.trim()) {
+    return { ok: false, reason: 'empty_body' };
+  }
+
+  for (const pat of CHALLENGE_PATTERNS) {
+    if (pat.test(raw)) {
+      return { ok: false, reason: 'challenge_or_login_wall' };
+    }
+  }
+
+  // Handle JSON API responses (e.g., Better Stack public pricing API)
+  if (/application\/json/i.test(contentType) || raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      const canonical = JSON.stringify(parsed);
+      return {
+        ok: true,
+        kind: 'json',
+        currency: 'USD',
+        units: ['GB'],
+        rates: [{ key: 'json_payload', value: sha256(canonical) }],
+        struckRates: [],
+        footnotes: [],
+        structuralDigest: sha256(canonical),
+        ratesDigest: sha256(canonical),
+        footnotesDigest: sha256('')
+      };
+    } catch {
+      return { ok: false, reason: 'invalid_json' };
+    }
+  }
+
+  const stripped = stripChromeHtml(raw);
+
+  // Extract struck-through (<del>/<s>) prices separately so old vs new prices are never conflated
+  const struckRates = [];
+  const withoutDel = stripped.replace(/<(del|s)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _tag, inner) => {
+    const t = htmlToPlainText(inner);
+    if (t) struckRates.push(t);
+    return ' ';
+  });
+
+  // Extract footnotes (<aside>, <small>, or elements with data-footnote / class="footnote")
+  const footnotes = [];
+  const mainNoFootnotes = withoutDel.replace(
+    /<(?:aside|small|p|div)\b[^>]*(?:data-footnote|class=["'][^"']*footnote[^"']*["'])[^>]*>([\s\S]*?)<\/(?:aside|small|p|div)>/gi,
+    (_, inner) => {
+      const t = htmlToPlainText(inner);
+      if (t) footnotes.push(t);
+      return ' ';
+    }
+  );
+
+  // Detect currency drift (must be USD / $)
+  const hasUsd = /\$|\bUSD\b/i.test(mainNoFootnotes);
+  const hasForeignOnly = !hasUsd && /€|£|¥|\bEUR\b|\bGBP\b|\bJPY\b/i.test(mainNoFootnotes);
+  if (hasForeignOnly) {
+    return { ok: false, reason: 'currency_drift' };
+  }
+
+  // Extract pricing rows with explicit rate + unit (e.g. "$0.10 / GB", "$3.75 per million events", "$49 minimum")
+  const text = htmlToPlainText(mainNoFootnotes);
+  const rateUnitMatches = [];
+  const rateUnitRe = /\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:(?:\/\s*|per\s+)(GB|million\s+events|M\s+events|M|1k\s+series|thousand\s+series|user|seat|month|mo)|\s+(monthly\s+minimum|minimum|platform\s+fee))/gi;
+  let m;
+  while ((m = rateUnitRe.exec(text)) !== null) {
+    const val = m[1].replace(/,/g, '');
+    const unit = (m[2] || m[3] || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    rateUnitMatches.push({ value: val, unit });
+  }
+
+  if (rateUnitMatches.length === 0) {
+    return { ok: false, reason: 'missing_rates_or_units' };
+  }
+
+  const units = [...new Set(rateUnitMatches.map((r) => r.unit))].sort();
+  const rates = rateUnitMatches
+    .map((r) => ({ unit: r.unit, value: r.value }))
+    .sort((a, b) => `${a.unit}:${a.value}`.localeCompare(`${b.unit}:${b.value}`));
+  const sortedFootnotes = [...new Set(footnotes)].sort();
+  const sortedStruck = [...new Set(struckRates)].sort();
+
+  const ratesCanonical = JSON.stringify({ currency: 'USD', units, rates, struckRates: sortedStruck });
+  const footnotesCanonical = JSON.stringify(sortedFootnotes);
+  const fullCanonical = JSON.stringify({ currency: 'USD', units, rates, struckRates: sortedStruck, footnotes: sortedFootnotes });
+
+  return {
+    ok: true,
+    kind: 'html',
+    currency: 'USD',
+    units,
+    rates,
+    struckRates: sortedStruck,
+    footnotes: sortedFootnotes,
+    ratesDigest: sha256(ratesCanonical),
+    footnotesDigest: sha256(footnotesCanonical),
+    structuralDigest: sha256(fullCanonical)
+  };
+}
+
+function parseRetryAfterMs(headerVal, nowMs) {
+  if (!headerVal) return 3600_000;
+  const secs = Number(headerVal);
+  if (Number.isFinite(secs) && secs >= 0) {
+    return secs * 1000;
+  }
+  const dateMs = Date.parse(headerVal);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(0, dateMs - nowMs);
+  }
+  return 3600_000;
+}
+
+export async function checkSources({
+  sources,
+  state = {},
+  nowMs = Date.now(),
+  allowLocal = false,
+  resumeIds = [],
+  fetchImpl = globalThis.fetch
+}) {
+  const nextState = JSON.parse(JSON.stringify(state));
+  const allowedHosts = new Set(sources.map((s) => new URL(s.url).host));
+  const resumeSet = new Set(resumeIds);
+  const results = [];
+
+  // Group by host and process sequentially per host
+  for (const src of sources) {
+    const prev = nextState[src.id] || {};
+    const entry = { ...prev };
+    const urlObj = new URL(src.url);
+
+    if (resumeSet.has(src.id) && entry.pausedManual) {
+      entry.pausedManual = false;
+      entry.pauseReason = null;
+    }
+
+    if (!allowLocal && isPrivateOrLoopbackHost(urlObj.hostname)) {
+      results.push({ id: src.id, status: 'blocked_host', liveRatesPreserved: true });
+      continue;
+    }
+
+    if (entry.pausedManual) {
+      results.push({
+        id: src.id,
+        status: 'skipped_paused',
+        reason: entry.pauseReason || 'manual_review_required',
+        liveRatesPreserved: true,
+        freezeComparison: true
+      });
+      nextState[src.id] = entry;
+      continue;
+    }
+
+    if (entry.backoffUntilMs && nowMs < entry.backoffUntilMs) {
+      results.push({
+        id: src.id,
+        status: 'skipped_backoff',
+        backoffUntil: new Date(entry.backoffUntilMs).toISOString(),
+        liveRatesPreserved: true
+      });
+      nextState[src.id] = entry;
+      continue;
+    }
+
+    const headers = { 'User-Agent': USER_AGENT };
+    if (entry.etag) headers['If-None-Match'] = entry.etag;
+    if (entry.lastModified) headers['If-Modified-Since'] = entry.lastModified;
+
+    let res;
+    try {
+      res = await fetchImpl(src.url, {
+        method: 'GET',
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      });
+    } catch (err) {
+      entry.lastError = err.message;
+      entry.inIncident = true;
+      entry.stale = entry.lastCheckedAtMs ? nowMs - entry.lastCheckedAtMs > STALE_MS : true;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        status: 'network_error',
+        error: err.message,
+        stale: entry.stale,
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    // Reject redirects to unregistered or private hosts
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location') || '';
+      let targetHost = '';
+      try {
+        const targetUrl = new URL(loc, src.url);
+        targetHost = targetUrl.host;
+        if (!allowedHosts.has(targetHost) || (!allowLocal && isPrivateOrLoopbackHost(targetUrl.hostname))) {
+          entry.inIncident = true;
+          nextState[src.id] = entry;
+          results.push({
+            id: src.id,
+            status: 'blocked_redirect',
+            location: loc,
+            liveRatesPreserved: true
+          });
+          continue;
+        }
+      } catch {
+        entry.inIncident = true;
+        nextState[src.id] = entry;
+        results.push({ id: src.id, status: 'blocked_redirect', location: loc, liveRatesPreserved: true });
+        continue;
+      }
+    }
+
+    if (res.status === 304) {
+      const wasIncident = Boolean(entry.inIncident || entry.backoffUntilMs);
+      entry.lastCheckedAtMs = nowMs;
+      entry.lastCheckedAt = new Date(nowMs).toISOString();
+      entry.backoffUntilMs = null;
+      entry.inIncident = false;
+      entry.stale = false;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 304,
+        status: wasIncident ? 'recovered' : 'not_modified',
+        liveRatesPreserved: true,
+        alert: false
+      });
+      continue;
+    }
+
+    if (res.status === 429) {
+      const retryMs = parseRetryAfterMs(res.headers.get('retry-after'), nowMs);
+      entry.backoffUntilMs = nowMs + retryMs;
+      entry.inIncident = true;
+      entry.stale = entry.lastCheckedAtMs ? nowMs - entry.lastCheckedAtMs > STALE_MS : false;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 429,
+        status: 'backoff',
+        retryAfterMs: retryMs,
+        backoffUntil: new Date(entry.backoffUntilMs).toISOString(),
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    if (res.status === 403 || res.status === 401) {
+      entry.pausedManual = true;
+      entry.pauseReason = `http_${res.status}`;
+      entry.inIncident = true;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: res.status,
+        status: 'paused_manual',
+        reason: entry.pauseReason,
+        freezeComparison: true,
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    if (res.status >= 500) {
+      entry.inIncident = true;
+      entry.lastError = `http_${res.status}`;
+      entry.stale = entry.lastCheckedAtMs ? nowMs - entry.lastCheckedAtMs > STALE_MS : false;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: res.status,
+        status: 'transient_error',
+        stale: entry.stale,
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    if (res.status !== 200) {
+      entry.inIncident = true;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: res.status,
+        status: 'unexpected_status',
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    // 200 OK — enforce body size cap
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > MAX_BODY_BYTES) {
+      entry.inIncident = true;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: 'quarantined',
+        reason: 'response_too_large',
+        freezeComparison: true,
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    const bodyText = buf.toString('utf8');
+    const contentType = res.headers.get('content-type') || 'text/html';
+    const snap = extractStructuralSnapshot(bodyText, contentType);
+
+    if (!snap.ok) {
+      entry.inIncident = true;
+      entry.lastQuarantineReason = snap.reason;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: 'quarantined',
+        reason: snap.reason,
+        freezeComparison: true,
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    const etag = res.headers.get('etag');
+    const lastMod = res.headers.get('last-modified');
+    if (etag) entry.etag = etag;
+    if (lastMod) entry.lastModified = lastMod;
+
+    const wasIncident = Boolean(entry.inIncident || entry.backoffUntilMs);
+    entry.lastCheckedAtMs = nowMs;
+    entry.lastCheckedAt = new Date(nowMs).toISOString();
+    entry.backoffUntilMs = null;
+    entry.inIncident = false;
+    entry.stale = false;
+
+    // First baseline capture
+    if (!entry.structuralDigest) {
+      entry.structuralDigest = snap.structuralDigest;
+      entry.ratesDigest = snap.ratesDigest;
+      entry.footnotesDigest = snap.footnotesDigest;
+      entry.rates = snap.rates;
+      entry.footnotes = snap.footnotes;
+      entry.dedupKeys = entry.dedupKeys || [];
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: wasIncident ? 'recovered' : 'baseline_captured',
+        structuralDigest: snap.structuralDigest,
+        liveRatesPreserved: true,
+        alert: false
+      });
+      continue;
+    }
+
+    // Structural digest unchanged (e.g. nav/chrome-only change) -> silent!
+    if (entry.structuralDigest === snap.structuralDigest) {
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: wasIncident ? 'recovered' : 'no_change',
+        structuralDigest: snap.structuralDigest,
+        liveRatesPreserved: true,
+        alert: false
+      });
+      continue;
+    }
+
+    // Rates unchanged, footnotes changed -> pending_review
+    if (entry.ratesDigest === snap.ratesDigest && entry.footnotesDigest !== snap.footnotesDigest) {
+      entry.pendingFootnotesDigest = snap.footnotesDigest;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: 'pending_review',
+        reason: 'footnote_text_changed',
+        oldFootnotes: entry.footnotes,
+        newFootnotes: snap.footnotes,
+        liveRatesPreserved: true,
+        alert: true
+      });
+      continue;
+    }
+
+    // Numeric rate changed -> deduplicate by (sourceId, oldRatesDigest, newRatesDigest)
+    const dedupKey = `${src.id}|${entry.ratesDigest}|${snap.ratesDigest}`;
+    const seenKeys = new Set(entry.dedupKeys || []);
+    if (seenKeys.has(dedupKey)) {
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: 'duplicate_suppressed',
+        dedupKey,
+        freezeComparison: true,
+        liveRatesPreserved: true,
+        alert: false
+      });
+      continue;
+    }
+
+    seenKeys.add(dedupKey);
+    entry.dedupKeys = [...seenKeys];
+    nextState[src.id] = entry;
+    results.push({
+      id: src.id,
+      httpStatus: 200,
+      status: 'price_changed',
+      dedupKey,
+      oldRates: entry.rates,
+      newRates: snap.rates,
+      freezeComparison: true,
+      liveRatesPreserved: true,
+      alert: true
+    });
+  }
+
+  return { results, state: nextState };
+}
+
+async function runCli() {
+  const argv = process.argv.slice(2);
+  const getOpt = (f, fb) => {
+    const i = argv.indexOf(f);
+    return i >= 0 && argv[i + 1] ? argv[i + 1] : fb;
+  };
+  const schemaPath = getOpt('--schema', DEFAULT_SCHEMA_PATH);
+  const statePath = getOpt('--state', DEFAULT_STATE_PATH);
+  const manifestPath = getOpt('--manifest', '');
+  const allowLocal = argv.includes('--allow-local');
+  const dryRun = argv.includes('--dry-run');
+  const resumeArg = getOpt('--resume', '');
+  const resumeIds = resumeArg ? resumeArg.split(',').map((s) => s.trim()).filter(Boolean) : [];
+
+  let sources;
+  if (manifestPath) {
+    sources = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } else {
+    const schema = assertValidPricingSchema(JSON.parse(readFileSync(schemaPath, 'utf8')));
+    // Default monitor targets the three primary main-table official sources (Astra R1 Section 5)
+    const primaryIds = ['DD_LIST', 'DD_LOG_BILLING', 'SZ_PRICING', 'OO_PRICING'];
+    sources = primaryIds
+      .filter((id) => schema.sources[id])
+      .map((id) => ({ id, vendor: schema.sources[id].vendor, url: schema.sources[id].url }));
+  }
+
+  if (dryRun) {
+    console.log(JSON.stringify({ dryRun: true, count: sources.length, sources }, null, 2));
+    return;
+  }
+
+  const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+  const outcome = await checkSources({ sources, state, allowLocal, resumeIds });
+  writeFileSync(statePath, JSON.stringify(outcome.state, null, 2) + '\n', 'utf8');
+  console.log(JSON.stringify(outcome.results, null, 2));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  runCli().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

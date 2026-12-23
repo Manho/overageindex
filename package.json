@@ -1,0 +1,17 @@
+{
+  "name": "overageindex",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "30-Day Hot Log Bill & Incident Spike Simulator with deterministic fixed-point arithmetic and offline CLI recomputation.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "recompute": "node scripts/recompute.mjs",
+    "preview": "node scripts/preview-server.mjs",
+    "check:sources": "node scripts/check-pricing-sources.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
