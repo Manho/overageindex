@@ -2,42 +2,79 @@
 // Daily conditional GET pricing source monitor for OverageIndex.
 // Strictly read-only against pricing-schemas.json: NEVER overwrites live rates.
 // Supports ETag / Last-Modified, structural digest diffing, nav-change silencing,
-// missing-unit quarantine, footnote review, deduplication, 429 Retry-After backoff,
-// 403 manual pause, and recovery tracking.
+// missing-unit quarantine, footnote & policy_doc review, deduplication,
+// stream-bounded body caps, 429 Retry-After backoff, 403 manual pause, and recovery tracking.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { assertValidPricingSchema } from '../src/schema/validate.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SCHEMA_PATH = resolve(__dirname, '../data/pricing-schemas.json');
-const DEFAULT_STATE_PATH = resolve(tmpdir(), 'overageindex-monitor-state.json');
+export const DEFAULT_STATE_PATH = resolve(__dirname, '../.monitor-state.json');
 
 const USER_AGENT = 'OverageIndex-RateCheck/1.0 (+mailto:audit@overageindex.com)';
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 const STALE_MS = 48 * 60 * 60 * 1000;
 
-export const POLICY_DOC_SOURCE_IDS = new Set([
-  'DD_LOG_BILLING',
-  'NR_USER_BILLING',
-  'GF_METRICS_DOCS',
-  'BS_API_DOCS',
-  'HC_THROTTLE'
-]);
+export const POLICY_DOC_CONFIGS = {
+  DD_LOG_BILLING: {
+    mode: 'policy_doc',
+    anchors: ['commitment', 'on demand', '50% premium'],
+    articleRegion: {
+      startMarker: 'Log Management Billing',
+      endMarkers: ['Request a personalized demo', 'Ask AI']
+    }
+  },
+  NR_USER_BILLING: {
+    mode: 'policy_doc',
+    anchors: ['highest user type', 'calendar month', 'UTC'],
+    articleRegion: null
+  },
+  GF_METRICS_DOCS: {
+    mode: 'policy_doc',
+    anchors: ['billable_series', 'active_series', 'included_dpm', '95th percentile'],
+    articleRegion: {
+      startMarker: 'Metrics pricing',
+      endMarkers: ['Was this page helpful?']
+    }
+  },
+  BS_API_DOCS: {
+    mode: 'policy_doc',
+    anchors: ['/api/v2/pricing', 'pay-as-you-go', 'included'],
+    articleRegion: null
+  },
+  HC_THROTTLE: {
+    mode: 'policy_doc',
+    anchors: ['throttling', 'two months in a row', '72 consecutive hours'],
+    articleRegion: {
+      startMarker: 'I got a message saying my events are being',
+      endMarkers: ['Related Articles']
+    }
+  }
+};
+
+export const POLICY_DOC_SOURCE_IDS = new Set(Object.keys(POLICY_DOC_CONFIGS));
 
 const CHALLENGE_PATTERNS = [
   /\bjust a moment\b/i,
-  /\bverify you are human\b/i,
+  /\bverif(?:y|ying) you are human\b/i,
   /\bcf-browser-verification\b/i,
   /\bchecking your browser\b/i,
   /\battention required\b/i,
   /\b(?:solve|complete|pass)\s+(?:the\s+|this\s+)?captcha\b/i,
   /\baccess denied\b/i,
-  /\bplease sign in\b/i
+  /\bplease sign in\b/i,
+  /\bsign in to continue\b/i,
+  /\blog in to continue\b/i,
+  /\brequest unsuccessful\.?\s+incapsula\b/i,
+  /\bincident id\b[\s\S]{0,80}\b(?:imperva|incapsula|access denied|blocked)\b/i,
+  /\bpress\s*(?:&|and)\s*hold\b[\s\S]{0,80}\bhuman\b/i,
+  /\bperimeterx\b/i,
+  /\benable javascript and cookies to continue\b/i
 ];
 
 const SHORT_BODY_CHALLENGE_PATTERNS = [
@@ -45,7 +82,23 @@ const SHORT_BODY_CHALLENGE_PATTERNS = [
   /\bcloudflare\b[\s\S]{0,120}\b(?:ray id|security check)\b/i
 ];
 
+const JSON_CHALLENGE_PATTERNS = [
+  /\baccess denied\b/i,
+  /\bunauthorized\b/i,
+  /\bforbidden\b/i,
+  /\bverif(?:y|ying) you are human\b/i,
+  /\bjust a moment\b/i,
+  /\bplease sign in\b/i,
+  /\bcaptcha\b/i,
+  /\bcf-browser-verification\b/i,
+  /\bperimeterx\b/i,
+  /\bincapsula\b/i
+];
+
 const SHORT_CHALLENGE_TEXT_MAX = 4000;
+
+const RELATIVE_UPDATED_RE =
+  /\b(?:last\s+)?updated\s+\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago\b/gi;
 
 const TABLE_UNIT_HINT_RE =
   /\b(gb(?:-?hours?|-?hrs?)?|tb|mb|1m\b|million|events?|logs?|samples?|data\s+points?|series|users?|seats?|hosts?|containers?|spans?|traces?|monitors?|checks?|month|mo|year|yr|day|hour|hr|ingest(?:ed|ion)?|retention|storage|compute|query|queries|per\s+unit|per\s+gb|billed\s+(?:annually|month-to-month|on-demand))\b/i;
@@ -62,10 +115,227 @@ function isPrivateOrLoopbackHost(hostname) {
   return false;
 }
 
+// ============================================================================
+// Linear-time O(n) HTML scanners (zero catastrophic backtracking on malformed markup)
+// ============================================================================
+
+function isTagNameChar(ch) {
+  return (
+    (ch >= 'a' && ch <= 'z') ||
+    (ch >= 'A' && ch <= 'Z') ||
+    (ch >= '0' && ch <= '9') ||
+    ch === '-'
+  );
+}
+
+function isTagBoundary(ch) {
+  return !ch || ch === '>' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f';
+}
+
+function findTagOpenEnd(html, from) {
+  let quote = '';
+  for (let i = from; i < html.length; i++) {
+    const ch = html[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function stripHtmlCommentsLinear(html) {
+  if (!html.includes('<!--')) return html;
+  const parts = [];
+  let pos = 0;
+  while (pos < html.length) {
+    const start = html.indexOf('<!--', pos);
+    if (start === -1) {
+      parts.push(html.slice(pos));
+      break;
+    }
+    const end = html.indexOf('-->', start + 4);
+    if (end === -1) {
+      // Unclosed comment: keep remaining text without quadratic rescan
+      parts.push(html.slice(pos));
+      break;
+    }
+    parts.push(html.slice(pos, start), ' ');
+    pos = end + 3;
+  }
+  return parts.join('');
+}
+
+function createCloseTagFinder(lower) {
+  const cache = new Map();
+  return function findNextClose(tagName, from) {
+    const cached = cache.get(tagName);
+    if (cached === -1) return -1;
+    if (cached !== undefined && cached >= from) return cached;
+    const needle = `</${tagName}`;
+    let search = from;
+    while (search < lower.length) {
+      const idx = lower.indexOf(needle, search);
+      if (idx === -1) {
+        cache.set(tagName, -1);
+        return -1;
+      }
+      const after = lower[idx + needle.length];
+      if (after === '>' || after === ' ' || after === '\t' || after === '\n' || after === '\r' || after === '\f') {
+        cache.set(tagName, idx);
+        return idx;
+      }
+      search = idx + 2;
+    }
+    cache.set(tagName, -1);
+    return -1;
+  };
+}
+
+function createOpenTagFinder(lower) {
+  const cache = new Map();
+  return function findNextOpen(tagName, from) {
+    const cached = cache.get(tagName);
+    if (cached === -1) return -1;
+    if (cached !== undefined && cached >= from) return cached;
+    const needle = `<${tagName}`;
+    let search = from;
+    while (search < lower.length) {
+      const idx = lower.indexOf(needle, search);
+      if (idx === -1) {
+        cache.set(tagName, -1);
+        return -1;
+      }
+      const after = lower[idx + needle.length];
+      if (isTagBoundary(after)) {
+        cache.set(tagName, idx);
+        return idx;
+      }
+      search = idx + 1;
+    }
+    cache.set(tagName, -1);
+    return -1;
+  };
+}
+
+function findTagBlocks(html, tagNames, { nested = false, attrPredicate = null } = {}) {
+  const tagSet = new Set(tagNames.map((t) => t.toLowerCase()));
+  const lower = html.toLowerCase();
+  const findNextClose = createCloseTagFinder(lower);
+  const findNextOpen = nested ? createOpenTagFinder(lower) : null;
+  const blocks = [];
+  let pos = 0;
+
+  while (pos < html.length) {
+    const lt = lower.indexOf('<', pos);
+    if (lt === -1) break;
+    let nameEnd = lt + 1;
+    while (nameEnd < lower.length && isTagNameChar(lower[nameEnd])) {
+      nameEnd++;
+    }
+    const tag = lower.slice(lt + 1, nameEnd);
+    if (!tag || !tagSet.has(tag) || !isTagBoundary(lower[nameEnd])) {
+      pos = lt + 1;
+      continue;
+    }
+
+    const openEnd = findTagOpenEnd(html, nameEnd);
+    if (openEnd === -1) break;
+
+    const attrs = html.slice(nameEnd, openEnd);
+    if (attrs.trimEnd().endsWith('/')) {
+      pos = openEnd + 1;
+      continue;
+    }
+
+    if (attrPredicate && !attrPredicate(attrs)) {
+      pos = openEnd + 1;
+      continue;
+    }
+
+    let closeStart = findNextClose(tag, openEnd + 1);
+    if (closeStart === -1) {
+      pos = openEnd + 1;
+      continue;
+    }
+
+    if (nested) {
+      let scan = openEnd + 1;
+      let depth = 1;
+      while (depth > 0) {
+        const nextClose = findNextClose(tag, scan);
+        if (nextClose === -1) {
+          closeStart = -1;
+          break;
+        }
+        const nextOpen = findNextOpen(tag, scan);
+        if (nextOpen !== -1 && nextOpen < nextClose) {
+          const nestedOpenEnd = findTagOpenEnd(html, nextOpen + 1 + tag.length);
+          if (nestedOpenEnd === -1) {
+            closeStart = -1;
+            break;
+          }
+          const nestedAttrs = html.slice(nextOpen + 1 + tag.length, nestedOpenEnd);
+          if (!nestedAttrs.trimEnd().endsWith('/')) {
+            depth++;
+          }
+          scan = nestedOpenEnd + 1;
+        } else {
+          depth--;
+          closeStart = nextClose;
+          const closeEndTmp = lower.indexOf('>', nextClose + 2 + tag.length);
+          if (closeEndTmp === -1) {
+            closeStart = -1;
+            break;
+          }
+          scan = closeEndTmp + 1;
+        }
+      }
+      if (closeStart === -1) {
+        pos = openEnd + 1;
+        continue;
+      }
+    }
+
+    const closeEnd = lower.indexOf('>', closeStart + 2 + tag.length);
+    if (closeEnd === -1) break;
+
+    blocks.push({
+      tag,
+      attrs,
+      start: lt,
+      end: closeEnd + 1,
+      inner: html.slice(openEnd + 1, closeStart)
+    });
+    pos = closeEnd + 1;
+  }
+
+  return blocks;
+}
+
+function stripTagBlocks(html, tagNames, options = {}) {
+  const blocks = findTagBlocks(html, tagNames, options);
+  if (blocks.length === 0) return html;
+  const parts = [];
+  let pos = 0;
+  for (const b of blocks) {
+    if (b.start >= pos) {
+      parts.push(html.slice(pos, b.start), ' ');
+      pos = b.end;
+    }
+  }
+  parts.push(html.slice(pos));
+  return parts.join('');
+}
+
 function stripChromeHtml(html) {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|svg|nav|header|footer)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  const noComments = stripHtmlCommentsLinear(html);
+  return stripTagBlocks(noComments, ['script', 'style', 'noscript', 'svg', 'nav', 'header', 'footer'], {
+    nested: true
+  });
 }
 
 function decodeHtmlEntities(str) {
@@ -75,18 +345,33 @@ function decodeHtmlEntities(str) {
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;|&#34;/gi, '"')
-    .replace(/&#39;|&#x27;|&apos;/gi, "'");
+    .replace(/&#39;|&#x27;|&apos;/gi, "'")
+    .replace(/&rsquo;|&lsquo;/gi, "'")
+    .replace(/&rdquo;|&ldquo;/gi, '"');
 }
 
 function htmlToPlainText(fragment) {
-  return decodeHtmlEntities(fragment.replace(/<[^>]+>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Linear-time tag stripping (avoids any regex issues on malformed unclosed '<')
+  let out = '';
+  let inTag = false;
+  for (let i = 0; i < fragment.length; i++) {
+    const ch = fragment[i];
+    if (ch === '<') {
+      inTag = true;
+      out += ' ';
+    } else if (ch === '>') {
+      inTag = false;
+      out += ' ';
+    } else if (!inTag) {
+      out += ch;
+    }
+  }
+  return decodeHtmlEntities(out).replace(/\s+/g, ' ').trim();
 }
 
 function extractTitleText(rawHtml) {
-  const m = rawHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  return m ? htmlToPlainText(m[1]) : '';
+  const blocks = findTagBlocks(rawHtml, ['title']);
+  return blocks.length > 0 ? htmlToPlainText(blocks[0].inner) : '';
 }
 
 function isChallengeOrLoginWall(titleText, plainText) {
@@ -129,11 +414,23 @@ function unwrapAstroValue(node) {
 function extractAstroPricingOptions(rawHtml) {
   const matches = [];
   const seen = new Set();
-  const islandRe = /<astro-island\b[^>]*\bprops=(?:"([^"]+)"|'([^']+)')[^>]*>/gi;
-  let im;
-  while ((im = islandRe.exec(rawHtml)) !== null) {
-    const encoded = im[1] || im[2] || '';
-    if (!encoded || !/pricingOptions/i.test(encoded)) continue;
+  const lower = rawHtml.toLowerCase();
+  let pos = 0;
+
+  while (pos < rawHtml.length) {
+    const idx = lower.indexOf('<astro-island', pos);
+    if (idx === -1) break;
+    const openEnd = findTagOpenEnd(rawHtml, idx + 13);
+    if (openEnd === -1) break;
+    pos = openEnd + 1;
+
+    const attrs = rawHtml.slice(idx + 13, openEnd);
+    if (!/pricingOptions/i.test(attrs)) continue;
+    const pm = attrs.match(/\bprops\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+    if (!pm) continue;
+    const encoded = pm[1] || pm[2] || '';
+    if (!encoded) continue;
+
     let parsed;
     try {
       parsed = JSON.parse(decodeHtmlEntities(encoded));
@@ -153,9 +450,9 @@ function extractAstroPricingOptions(rawHtml) {
         for (const opt of cur.pricingOptions) {
           if (!opt || typeof opt !== 'object') continue;
           const priceStr = String(opt.price || '');
-          const pm = priceStr.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)/);
-          if (!pm) continue;
-          const val = pm[1].replace(/,/g, '');
+          const priceMatch = priceStr.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)/);
+          if (!priceMatch) continue;
+          const val = priceMatch[1].replace(/,/g, '');
           const periodClean = String(opt.period || '')
             .replace(/^\s*(?:\/\s*|per\s+)/i, '')
             .replace(/\s+/g, ' ')
@@ -187,43 +484,39 @@ function extractColNameAttr(attrs) {
 }
 
 function extractTableCells(trInner) {
-  const cells = [];
-  const cellRe = /<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
-  let cm;
-  while ((cm = cellRe.exec(trInner)) !== null) {
-    cells.push({
-      tag: cm[1].toLowerCase(),
-      colName: extractColNameAttr(cm[2]),
-      text: htmlToPlainText(cm[3])
-    });
-  }
-  return cells;
+  return findTagBlocks(trInner, ['td', 'th']).map((b) => ({
+    tag: b.tag,
+    colName: extractColNameAttr(b.attrs),
+    text: htmlToPlainText(b.inner)
+  }));
 }
 
 function extractTableRates(htmlFragment) {
   const results = [];
-  const tableRe = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
-  let tm;
-  while ((tm = tableRe.exec(htmlFragment)) !== null) {
-    const tableInner = tm[1];
+  const tables = findTagBlocks(htmlFragment, ['table']);
+  for (const table of tables) {
+    const tableInner = table.inner;
     const headers = [];
-    const theadMatch = tableInner.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i);
-    if (theadMatch) {
-      const firstHeaderRow = theadMatch[1].match(/<tr\b[^>]*>([\s\S]*?)<\/tr>/i);
-      if (firstHeaderRow) {
-        for (const c of extractTableCells(firstHeaderRow[1])) {
+    const theads = findTagBlocks(tableInner, ['thead']);
+    if (theads.length > 0) {
+      const headerRows = findTagBlocks(theads[0].inner, ['tr']);
+      if (headerRows.length > 0) {
+        for (const c of extractTableCells(headerRows[0].inner)) {
           headers.push(c.text || c.colName || '');
         }
       }
     }
 
-    const tbodyMatch = tableInner.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i);
-    const bodyRegion = tbodyMatch ? tbodyMatch[1] : tableInner.replace(/<thead\b[^>]*>[\s\S]*?<\/thead>/gi, '');
-    const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-    let rm;
+    const tbodies = findTagBlocks(tableInner, ['tbody']);
+    const bodyRegion =
+      tbodies.length > 0
+        ? tbodies.map((b) => b.inner).join(' ')
+        : stripTagBlocks(tableInner, ['thead']);
+    const rows = findTagBlocks(bodyRegion, ['tr']);
+
     let rowIndex = 0;
-    while ((rm = trRe.exec(bodyRegion)) !== null) {
-      const cells = extractTableCells(rm[1]);
+    for (const row of rows) {
+      const cells = extractTableCells(row.inner);
       if (cells.length === 0) continue;
 
       if (headers.length === 0 && rowIndex === 0 && cells.every((c) => c.tag === 'th')) {
@@ -241,7 +534,6 @@ function extractTableRates(htmlFragment) {
         if (/\$\s*\d/.test(t)) {
           priceCellIndices.push(idx);
         } else {
-          // Avoid duplicating mobile-inlined sibling text (e.g. DD_LIST td[0] includes td[1])
           const lowerT = t.toLowerCase();
           const isDuplicate = descriptiveTexts.some((prev) => prev.toLowerCase().includes(lowerT));
           if (!isDuplicate) {
@@ -277,22 +569,126 @@ function extractTableRates(htmlFragment) {
   return results;
 }
 
-function extractPolicyDocText(strippedHtml) {
-  const mainMatch = strippedHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
-  if (mainMatch) {
-    const mainText = htmlToPlainText(mainMatch[1]);
-    if (mainText.length >= 200) return mainText;
+function sliceArticleRegion(plainText, articleRegion) {
+  if (!articleRegion || typeof articleRegion !== 'object') return plainText;
+  let sliced = plainText;
+  if (typeof articleRegion.startMarker === 'string' && articleRegion.startMarker.trim()) {
+    const startIdx = sliced.toLowerCase().indexOf(articleRegion.startMarker.toLowerCase());
+    if (startIdx >= 0) {
+      sliced = sliced.slice(startIdx);
+    }
   }
-  const articleMatch = strippedHtml.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
-  if (articleMatch) {
-    const articleText = htmlToPlainText(articleMatch[1]);
-    if (articleText.length >= 200) return articleText;
+  if (Array.isArray(articleRegion.endMarkers) && articleRegion.endMarkers.length > 0) {
+    const lowerSliced = sliced.toLowerCase();
+    let earliestEnd = -1;
+    for (const marker of articleRegion.endMarkers) {
+      if (typeof marker !== 'string' || !marker.trim()) continue;
+      const idx = lowerSliced.indexOf(marker.toLowerCase());
+      if (idx > 0 && (earliestEnd === -1 || idx < earliestEnd)) {
+        earliestEnd = idx;
+      }
+    }
+    if (earliestEnd > 0) {
+      sliced = sliced.slice(0, earliestEnd);
+    }
   }
-  const bodyMatch = strippedHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
-  if (bodyMatch) {
-    return htmlToPlainText(bodyMatch[1]);
+  return sliced.trim();
+}
+
+function extractPolicyDocText(strippedHtml, articleRegion = null) {
+  // Strip <aside> sidebars/callouts inside <main>/<body>
+  const noAside = stripTagBlocks(strippedHtml, ['aside'], { nested: true });
+
+  // Prefer the largest substantial <article> first (avoids <main> sidebars like BS_API_DOCS
+  // while skipping tiny widget <article> tags like GF_METRICS_DOCS's 40-char Assistant card).
+  let chosenText = '';
+  const articles = findTagBlocks(noAside, ['article'], { nested: true });
+  for (const a of articles) {
+    const t = htmlToPlainText(a.inner);
+    if (t.length >= 200 && t.length > chosenText.length) {
+      chosenText = t;
+    }
   }
-  return htmlToPlainText(strippedHtml);
+
+  if (!chosenText) {
+    const mains = findTagBlocks(noAside, ['main'], { nested: true });
+    for (const m of mains) {
+      const t = htmlToPlainText(m.inner);
+      if (t.length >= 200 && t.length > chosenText.length) {
+        chosenText = t;
+      }
+    }
+  }
+
+  if (!chosenText) {
+    const bodies = findTagBlocks(noAside, ['body']);
+    chosenText = bodies.length > 0 ? htmlToPlainText(bodies[0].inner) : htmlToPlainText(noAside);
+  }
+
+  const regional = sliceArticleRegion(chosenText, articleRegion);
+  return regional.replace(RELATIVE_UPDATED_RE, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function validateJsonPricingPayload(raw) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: 'invalid_json' };
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, reason: 'invalid_json_payload' };
+  }
+
+  const canonical = JSON.stringify(parsed);
+
+  if (!Array.isArray(parsed)) {
+    const hasExplicitError =
+      'error' in parsed ||
+      'errors' in parsed ||
+      (typeof parsed.message === 'string' && !('data' in parsed) && !('prices' in parsed) && !('items' in parsed));
+    if (hasExplicitError) {
+      for (const pat of JSON_CHALLENGE_PATTERNS) {
+        if (pat.test(canonical)) {
+          return { ok: false, reason: 'challenge_or_login_wall' };
+        }
+      }
+      return { ok: false, reason: 'json_error_response' };
+    }
+
+    if ('data' in parsed) {
+      if (!Array.isArray(parsed.data) || parsed.data.length === 0) {
+        return { ok: false, reason: 'empty_json_payload' };
+      }
+    } else {
+      if (Object.keys(parsed).length === 0) {
+        return { ok: false, reason: 'empty_json_payload' };
+      }
+      if (canonical.length < SHORT_CHALLENGE_TEXT_MAX) {
+        for (const pat of JSON_CHALLENGE_PATTERNS) {
+          if (pat.test(canonical)) {
+            return { ok: false, reason: 'challenge_or_login_wall' };
+          }
+        }
+      }
+    }
+  } else if (parsed.length === 0) {
+    return { ok: false, reason: 'empty_json_payload' };
+  }
+
+  return {
+    ok: true,
+    kind: 'json',
+    currency: 'USD',
+    units: ['GB'],
+    rates: [{ key: 'json_payload', value: sha256(canonical) }],
+    struckRates: [],
+    footnotes: [],
+    structuralDigest: sha256(canonical),
+    ratesDigest: sha256(canonical),
+    footnotesDigest: sha256('')
+  };
 }
 
 export function extractStructuralSnapshot(body, contentType = 'text/html', options = {}) {
@@ -303,27 +699,11 @@ export function extractStructuralSnapshot(body, contentType = 'text/html', optio
 
   const mode = options.mode || 'pricing';
   const anchors = Array.isArray(options.anchors) ? options.anchors : [];
+  const articleRegion = options.articleRegion || null;
 
-  // Handle JSON API responses (e.g., Better Stack public pricing API)
+  // Handle JSON API responses (e.g., Better Stack public pricing API) with error/challenge guard
   if (/application\/json/i.test(contentType) || raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
-    try {
-      const parsed = JSON.parse(raw);
-      const canonical = JSON.stringify(parsed);
-      return {
-        ok: true,
-        kind: 'json',
-        currency: 'USD',
-        units: ['GB'],
-        rates: [{ key: 'json_payload', value: sha256(canonical) }],
-        struckRates: [],
-        footnotes: [],
-        structuralDigest: sha256(canonical),
-        ratesDigest: sha256(canonical),
-        footnotesDigest: sha256('')
-      };
-    } catch {
-      return { ok: false, reason: 'invalid_json' };
-    }
+    return validateJsonPricingPayload(raw);
   }
 
   const stripped = stripChromeHtml(raw);
@@ -335,9 +715,9 @@ export function extractStructuralSnapshot(body, contentType = 'text/html', optio
     return { ok: false, reason: 'challenge_or_login_wall' };
   }
 
-  // Policy/billing-mechanics/formula/API docs: normalize primary plain text & optional anchors
+  // Policy/billing-mechanics/formula/API docs: normalize primary article text & verify required anchors
   if (mode === 'policy_doc') {
-    const docText = extractPolicyDocText(stripped);
+    const docText = extractPolicyDocText(stripped, articleRegion);
     if (docText.length < 80) {
       return { ok: false, reason: 'empty_policy_doc' };
     }
@@ -367,22 +747,45 @@ export function extractStructuralSnapshot(body, contentType = 'text/html', optio
 
   // Extract struck-through (<del>/<s>) prices separately so old vs new prices are never conflated
   const struckRates = [];
-  const withoutDel = stripped.replace(/<(del|s)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _tag, inner) => {
-    const t = htmlToPlainText(inner);
-    if (t) struckRates.push(t);
-    return ' ';
-  });
-
-  // Extract footnotes (<aside>, <small>, or elements with data-footnote / class="footnote")
-  const footnotes = [];
-  const mainNoFootnotes = withoutDel.replace(
-    /<(?:aside|small|p|div)\b[^>]*(?:data-footnote|class=["'][^"']*footnote[^"']*["'])[^>]*>([\s\S]*?)<\/(?:aside|small|p|div)>/gi,
-    (_, inner) => {
-      const t = htmlToPlainText(inner);
-      if (t) footnotes.push(t);
-      return ' ';
+  const delBlocks = findTagBlocks(stripped, ['del', 's']);
+  let withoutDel = stripped;
+  if (delBlocks.length > 0) {
+    const parts = [];
+    let pos = 0;
+    for (const b of delBlocks) {
+      const t = htmlToPlainText(b.inner);
+      if (t) struckRates.push(t);
+      if (b.start >= pos) {
+        parts.push(stripped.slice(pos, b.start), ' ');
+        pos = b.end;
+      }
     }
-  );
+    parts.push(stripped.slice(pos));
+    withoutDel = parts.join('');
+  }
+
+  // Extract footnotes (<aside>, <small>, <p>, <div> with data-footnote or class="...footnote...")
+  const footnotes = [];
+  const fnAttrRe = /(?:data-footnote|class\s*=\s*["'][^"']*footnote[^"']*["'])/i;
+  const fnBlocks = findTagBlocks(withoutDel, ['aside', 'small', 'p', 'div'], {
+    nested: true,
+    attrPredicate: (attrs) => fnAttrRe.test(attrs)
+  });
+  let mainNoFootnotes = withoutDel;
+  if (fnBlocks.length > 0) {
+    const parts = [];
+    let pos = 0;
+    for (const b of fnBlocks) {
+      const t = htmlToPlainText(b.inner);
+      if (t) footnotes.push(t);
+      if (b.start >= pos) {
+        parts.push(withoutDel.slice(pos, b.start), ' ');
+        pos = b.end;
+      }
+    }
+    parts.push(withoutDel.slice(pos));
+    mainNoFootnotes = parts.join('');
+  }
 
   // Detect currency drift (must be USD / $)
   const astroRates = extractAstroPricingOptions(raw);
@@ -442,6 +845,45 @@ export function extractStructuralSnapshot(body, contentType = 'text/html', optio
     footnotesDigest: sha256(footnotesCanonical),
     structuralDigest: sha256(fullCanonical)
   };
+}
+
+async function readBodyBounded(res, maxBytes) {
+  const clHeader = res.headers?.get?.('content-length');
+  if (clHeader !== null && clHeader !== undefined && clHeader !== '') {
+    const declared = Number(clHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await res.body?.cancel?.('response_too_large').catch(() => {});
+      return { tooLarge: true, bytes: declared, buffer: null };
+    }
+  }
+
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel('response_too_large').catch(() => {});
+          return { tooLarge: true, bytes: totalBytes, buffer: null };
+        }
+        chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return { tooLarge: false, bytes: totalBytes, buffer: Buffer.concat(chunks, totalBytes) };
+  }
+
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > maxBytes) {
+    return { tooLarge: true, bytes: buf.byteLength, buffer: null };
+  }
+  return { tooLarge: false, bytes: buf.byteLength, buffer: buf };
 }
 
 function parseRetryAfterMs(headerVal, nowMs) {
@@ -644,9 +1086,27 @@ export async function checkSources({
       continue;
     }
 
-    // 200 OK — enforce body size cap
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength > MAX_BODY_BYTES) {
+    // 200 OK — stream-bounded body read inside per-source try/catch so mid-body resets/timeouts
+    // never abort remaining sources or drop state persistence.
+    let bodyRead;
+    try {
+      bodyRead = await readBodyBounded(res, MAX_BODY_BYTES);
+    } catch (err) {
+      entry.lastError = err.message;
+      entry.inIncident = true;
+      entry.stale = entry.lastCheckedAtMs ? nowMs - entry.lastCheckedAtMs > STALE_MS : true;
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        status: 'network_error',
+        error: err.message,
+        stale: entry.stale,
+        liveRatesPreserved: true
+      });
+      continue;
+    }
+
+    if (bodyRead.tooLarge) {
       entry.inIncident = true;
       nextState[src.id] = entry;
       results.push({
@@ -660,11 +1120,12 @@ export async function checkSources({
       continue;
     }
 
-    const bodyText = buf.toString('utf8');
+    const bodyText = bodyRead.buffer.toString('utf8');
     const contentType = res.headers.get('content-type') || 'text/html';
     const snap = extractStructuralSnapshot(bodyText, contentType, {
       mode: src.mode || 'pricing',
-      anchors: src.anchors
+      anchors: src.anchors,
+      articleRegion: src.articleRegion
     });
 
     if (!snap.ok) {
@@ -737,6 +1198,44 @@ export async function checkSources({
       continue;
     }
 
+    // Policy/mechanics doc changed -> pending_review (alert: true, do NOT advance ETag,
+    // and do NOT trigger irreversible pricing freezeComparison: true).
+    if (snap.mode === 'policy_doc') {
+      const dedupKey = `${src.id}|policy|${entry.structuralDigest}|${snap.structuralDigest}`;
+      const seenKeys = new Set(entry.dedupKeys || []);
+      entry.pendingPolicyDigest = snap.structuralDigest;
+      if (seenKeys.has(dedupKey)) {
+        nextState[src.id] = entry;
+        results.push({
+          id: src.id,
+          httpStatus: 200,
+          status: 'duplicate_suppressed',
+          reason: 'policy_doc_changed',
+          dedupKey,
+          freezeComparison: Boolean(entry.freezeComparison),
+          liveRatesPreserved: true,
+          alert: false
+        });
+        continue;
+      }
+      seenKeys.add(dedupKey);
+      entry.dedupKeys = [...seenKeys];
+      nextState[src.id] = entry;
+      results.push({
+        id: src.id,
+        httpStatus: 200,
+        status: 'pending_review',
+        reason: 'policy_doc_changed',
+        dedupKey,
+        oldDigest: entry.structuralDigest,
+        newDigest: snap.structuralDigest,
+        freezeComparison: Boolean(entry.freezeComparison),
+        liveRatesPreserved: true,
+        alert: true
+      });
+      continue;
+    }
+
     // Rates unchanged, footnotes changed -> pending_review (do NOT advance ETag past unreviewed change)
     if (entry.ratesDigest === snap.ratesDigest && entry.footnotesDigest !== snap.footnotesDigest) {
       entry.pendingFootnotesDigest = snap.footnotesDigest;
@@ -796,6 +1295,19 @@ export async function checkSources({
   return { results, state: nextState };
 }
 
+function enrichSourceConfig(src) {
+  const defaults = POLICY_DOC_CONFIGS[src.id];
+  if (!defaults) {
+    return { ...src, mode: src.mode || 'pricing' };
+  }
+  return {
+    ...src,
+    mode: src.mode || defaults.mode,
+    anchors: src.anchors ?? defaults.anchors,
+    articleRegion: src.articleRegion !== undefined ? src.articleRegion : defaults.articleRegion
+  };
+}
+
 async function runCli() {
   const argv = process.argv.slice(2);
   const getOpt = (f, fb) => {
@@ -814,18 +1326,16 @@ async function runCli() {
 
   let sources;
   if (manifestPath) {
-    sources = JSON.parse(readFileSync(manifestPath, 'utf8')).map((s) => ({
-      ...s,
-      mode: s.mode || (POLICY_DOC_SOURCE_IDS.has(s.id) ? 'policy_doc' : 'pricing')
-    }));
+    sources = JSON.parse(readFileSync(manifestPath, 'utf8')).map(enrichSourceConfig);
   } else {
     const schema = assertValidPricingSchema(JSON.parse(readFileSync(schemaPath, 'utf8')));
-    sources = Object.entries(schema.sources).map(([id, src]) => ({
-      id,
-      vendor: src.vendor,
-      url: src.url,
-      mode: POLICY_DOC_SOURCE_IDS.has(id) ? 'policy_doc' : 'pricing'
-    }));
+    sources = Object.entries(schema.sources).map(([id, src]) =>
+      enrichSourceConfig({
+        id,
+        vendor: src.vendor,
+        url: src.url
+      })
+    );
   }
   if (filterIds) {
     sources = sources.filter((s) => filterIds.has(s.id));

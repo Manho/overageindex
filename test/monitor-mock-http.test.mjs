@@ -11,7 +11,13 @@ import { createHash } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkSources, extractStructuralSnapshot, MAX_BODY_BYTES } from '../scripts/check-pricing-sources.mjs';
+import {
+  checkSources,
+  extractStructuralSnapshot,
+  MAX_BODY_BYTES,
+  DEFAULT_STATE_PATH,
+  POLICY_DOC_CONFIGS
+} from '../scripts/check-pricing-sources.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const liveSchemaPath = resolve(__dirname, '../data/pricing-schemas.json');
@@ -481,16 +487,282 @@ test('Regression [R2-e]: policy_doc mode captures baseline, ignores chrome chang
     assert.equal(out.results[0].status, 'no_change');
     assert.equal(out.results[0].alert, false);
 
-    // 3. Policy body changed (50% -> 75%) -> price_changed + freezeComparison + ETag NOT overwritten
+    // 3. Policy body changed (50% -> 75%) -> pending_review (alert: true, freezeComparison stays false, ETag NOT overwritten)
     const etagBefore = state.MOCK_POLICY.etag;
     stage = 'v2';
     out = await checkSources({ sources, state, allowLocal: true });
     state = out.state;
-    assert.equal(out.results[0].status, 'price_changed');
+    assert.equal(out.results[0].status, 'pending_review');
+    assert.equal(out.results[0].reason, 'policy_doc_changed');
     assert.equal(out.results[0].alert, true);
-    assert.equal(out.results[0].freezeComparison, true);
+    assert.equal(out.results[0].freezeComparison, false);
     assert.equal(state.MOCK_POLICY.etag, etagBefore);
+
+    // 4. Repeated identical policy diff -> duplicate_suppressed (alert: false)
+    out = await checkSources({ sources, state, allowLocal: true });
+    state = out.state;
+    assert.equal(out.results[0].status, 'duplicate_suppressed');
+    assert.equal(out.results[0].alert, false);
   } finally {
     await new Promise((r) => server.close(r));
   }
+});
+
+test('Regression [P1-1]: policy_doc strips HC_THROTTLE timestamps, DD_LOG_BILLING sidebar, and BS_API_DOCS <main> sidebar while detecting real billing-rule edits', async () => {
+  let variant = 'v1';
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.url === '/hc') {
+      const updatedAgo = variant === 'noise' ? 'Last updated 10 months ago' : 'Last updated 9 months ago';
+      const related = variant === 'noise' ? 'Brand New Related Article Link' : 'How do I delete a team?';
+      const rule =
+        variant === 'rule_change'
+          ? 'exceeded its events per month (EPM) limit for one month (throttling after 30 days).'
+          : 'exceeded its events per month (EPM) limit for two months in a row.';
+      res.end(`<html><body>
+        <div class="top-nav">Platform Solutions Pricing ${variant === 'noise' ? 'NEW BANNER' : ''}</div>
+        <div class="kb-article">
+          <h1>I got a message saying my events are being "throttled." What gives?</h1>
+          <div class="kb-article-meta">${updatedAgo}</div>
+          <p>For Honeycomb Free and Honeycomb Pro plans, Honeycomb engages event throttling as a last resort when an account has ${rule} Throttling is automatically removed after 72 consecutive hours under the daily target.</p>
+        </div>
+        <div class="related"><h3>Related Articles</h3><p>${related}</p></div>
+      </body></html>`);
+      return;
+    }
+
+    if (req.url === '/dd') {
+      const sidebar = variant === 'noise' ? 'Renamed Sidebar Section New Product Link' : 'Original Sidebar Docs Tree';
+      const aiFooter = variant === 'noise' ? 'Ask AI Updated Prompt v2' : 'Ask AI Original Prompt v1';
+      const premium = variant === 'rule_change' ? '75% premium' : '50% premium';
+      res.end(`<html><body>
+        <div class="docs-sidebar">${sidebar}</div>
+        <div id="mainContent">
+          <h1 id="pagetitle">Log Management Billing</h1>
+          <p>If you are below commitment, your bill stays the same. If you over-consume, the committed amount is subtracted and on demand usage is charged with a ${premium}. Commitments are monthly across indexed log events.</p>
+        </div>
+        <div class="demo-modal">Request a personalized demo</div>
+        <div class="ai-widget">${aiFooter}</div>
+      </body></html>`);
+      return;
+    }
+
+    if (req.url === '/bs') {
+      const sidebar = variant === 'noise' ? 'Search docs New Sidebar Menu Item 2027' : 'Search docs Original Sidebar Menu';
+      const endpointBody =
+        variant === 'rule_change'
+          ? 'GET https://betterstack.com/api/v2/pricing now requires paid auth token for pay-as-you-go rates and included quotas.'
+          : 'A request without a token returns the public prices of the pay-as-you-go plan for GET https://betterstack.com/api/v2/pricing with included usage units.';
+      res.end(`<html><body><main>
+        <div class="sidebar-inside-main">${sidebar}</div>
+        <article class="outer-doc">
+          <h1>Get pricing</h1>
+          <article data-api="endpoint"><p>${endpointBody}</p></article>
+          <article data-api="responses"><p>200 OK returns list of regional pricing items for logs ingestion and retention.</p></article>
+        </article>
+      </main></body></html>`);
+      return;
+    }
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const sources = [
+    { id: 'HC_THROTTLE', vendor: 'Honeycomb', url: `http://127.0.0.1:${port}/hc`, ...POLICY_DOC_CONFIGS.HC_THROTTLE },
+    { id: 'DD_LOG_BILLING', vendor: 'Datadog', url: `http://127.0.0.1:${port}/dd`, ...POLICY_DOC_CONFIGS.DD_LOG_BILLING },
+    { id: 'BS_API_DOCS', vendor: 'Better Stack', url: `http://127.0.0.1:${port}/bs`, ...POLICY_DOC_CONFIGS.BS_API_DOCS }
+  ];
+
+  try {
+    variant = 'v1';
+    let out = await checkSources({ sources, state: {}, allowLocal: true });
+    let state = out.state;
+    assert.deepEqual(
+      out.results.map((r) => r.status),
+      ['baseline_captured', 'baseline_captured', 'baseline_captured']
+    );
+
+    // Relative timestamp tick + sidebar/footer churn -> ALL 3 must be silent no_change!
+    variant = 'noise';
+    out = await checkSources({ sources, state, allowLocal: true });
+    state = out.state;
+    assert.deepEqual(
+      out.results.map((r) => r.status),
+      ['no_change', 'no_change', 'no_change']
+    );
+    assert.deepEqual(
+      out.results.map((r) => r.alert),
+      [false, false, false]
+    );
+
+    // Real billing-rule edits -> detected cleanly (HC missing anchor quarantined OR DD/BS pending_review)
+    variant = 'rule_change';
+    out = await checkSources({ sources, state, allowLocal: true });
+    // HC_THROTTLE changed "two months in a row" -> quarantined on missing_policy_anchors (or pending_review if anchor kept)
+    assert.equal(out.results[0].id, 'HC_THROTTLE');
+    assert.equal(out.results[0].status, 'quarantined');
+    assert.equal(out.results[0].reason, 'missing_policy_anchors');
+    // DD_LOG_BILLING changed "50% premium" -> quarantined on missing_policy_anchors
+    assert.equal(out.results[1].id, 'DD_LOG_BILLING');
+    assert.equal(out.results[1].status, 'quarantined');
+    assert.equal(out.results[1].reason, 'missing_policy_anchors');
+    // BS_API_DOCS kept anchors but changed auth requirement -> pending_review (alert: true, freezeComparison: false)
+    assert.equal(out.results[2].id, 'BS_API_DOCS');
+    assert.equal(out.results[2].status, 'pending_review');
+    assert.equal(out.results[2].reason, 'policy_doc_changed');
+    assert.equal(out.results[2].alert, true);
+    assert.equal(out.results[2].freezeComparison, false);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('Regression [P1-2]: mid-body TCP reset records network_error for failing source and completes remaining sources', async () => {
+  const server = createServer((req, res) => {
+    if (req.url === '/reset-mid-body') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': '50000'
+      });
+      res.write('<html><body><main><p>Partial pricing...');
+      setTimeout(() => req.socket.destroy(), 15);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ETag: '"ok-v1"' });
+    res.end('<html><body><main><p>Logs: $0.40 / GB</p></main></body></html>');
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const out = await checkSources({
+      sources: [
+        { id: 'FLAKY_1', vendor: 'Flaky', url: `http://127.0.0.1:${port}/reset-mid-body` },
+        { id: 'HEALTHY_2', vendor: 'Healthy', url: `http://127.0.0.1:${port}/healthy` }
+      ],
+      state: {},
+      allowLocal: true
+    });
+    assert.equal(out.results.length, 2);
+    assert.equal(out.results[0].id, 'FLAKY_1');
+    assert.equal(out.results[0].status, 'network_error');
+    assert.equal(out.results[0].liveRatesPreserved, true);
+    assert.equal(out.results[1].id, 'HEALTHY_2');
+    assert.equal(out.results[1].status, 'baseline_captured');
+    assert.equal(out.state.HEALTHY_2.etag, '"ok-v1"');
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('Regression [P2-3]: stream-bounded body cap aborts chunked >5 MiB stream without buffering entire response', async () => {
+  const chunk = Buffer.alloc(256 * 1024, 'x'); // 256 KiB
+  const totalChunksToAttempt = 80; // 20 MiB if uncancelled
+  let chunksWritten = 0;
+
+  const server = createServer((req, res) => {
+    // Chunked transfer (no Content-Length) to force streaming reader enforcement
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    let closed = false;
+    res.on('close', () => {
+      closed = true;
+    });
+    const sendNext = () => {
+      if (closed || chunksWritten >= totalChunksToAttempt) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
+      chunksWritten++;
+      res.write(chunk, () => {
+        setImmediate(sendNext);
+      });
+    };
+    sendNext();
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const out = await checkSources({
+      sources: [{ id: 'STREAM_BIG', vendor: 'BigVendor', url: `http://127.0.0.1:${port}/stream` }],
+      state: {},
+      allowLocal: true
+    });
+    assert.equal(out.results[0].status, 'quarantined');
+    assert.equal(out.results[0].reason, 'response_too_large');
+    assert.ok(
+      chunksWritten < totalChunksToAttempt,
+      `Expected streaming abort before all ${totalChunksToAttempt} chunks (wrote ${chunksWritten})`
+    );
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('Regression [P2-4]: JSON pricing endpoints quarantine error/challenge/empty payloads and accept valid data arrays', () => {
+  const denied = extractStructuralSnapshot('{"error":"Access denied"}', 'application/json');
+  assert.equal(denied.ok, false);
+  assert.equal(denied.reason, 'challenge_or_login_wall');
+
+  const apiErr = extractStructuralSnapshot('{"error":"Service unavailable"}', 'application/json');
+  assert.equal(apiErr.ok, false);
+  assert.equal(apiErr.reason, 'json_error_response');
+
+  const emptyData = extractStructuralSnapshot('{"data":[]}', 'application/json');
+  assert.equal(emptyData.ok, false);
+  assert.equal(emptyData.reason, 'empty_json_payload');
+
+  const validBsApi = extractStructuralSnapshot(
+    JSON.stringify({
+      data: [{ id: 'logs:ingestion:us', type: 'price', attributes: { price: 0.15, unit: 'GB' } }]
+    }),
+    'application/json; charset=utf-8'
+  );
+  assert.equal(validBsApi.ok, true);
+  assert.equal(validBsApi.kind, 'json');
+});
+
+test('Regression [P2-5]: all 5 policy_doc configs define anchors and quarantine Imperva/PerimeterX/login/soft-404 pages', () => {
+  for (const id of ['DD_LOG_BILLING', 'NR_USER_BILLING', 'GF_METRICS_DOCS', 'BS_API_DOCS', 'HC_THROTTLE']) {
+    const cfg = POLICY_DOC_CONFIGS[id];
+    assert.ok(cfg && cfg.mode === 'policy_doc', `Expected policy_doc config for ${id}`);
+    assert.ok(Array.isArray(cfg.anchors) && cfg.anchors.length >= 3, `Expected >=3 required anchors for ${id}`);
+  }
+
+  const walls = [
+    '<html><head><title>Blocked</title></head><body><main><p>Request unsuccessful. Incapsula incident ID: 1234567890.</p></main></body></html>',
+    '<html><head><title>Human Verification</title></head><body><main><p>Press &amp; Hold to confirm you are a human (PerimeterX).</p></main></body></html>',
+    '<html><head><title>Security</title></head><body><main><p>Verifying you are human. This may take a few seconds.</p></main></body></html>',
+    '<html><head><title>Sign in</title></head><body><main><p>Please sign in to continue viewing documentation.</p></main></body></html>'
+  ];
+  for (const html of walls) {
+    const snap = extractStructuralSnapshot(html, 'text/html', POLICY_DOC_CONFIGS.DD_LOG_BILLING);
+    assert.equal(snap.ok, false);
+    assert.equal(snap.reason, 'challenge_or_login_wall');
+  }
+
+  // Soft-404 / marketing landing page without challenge keywords -> quarantined by missing_policy_anchors
+  const soft404 =
+    '<html><head><title>Page Not Found</title></head><body><main><h1>We moved this page</h1><p>Explore our observability platform documentation and customer stories to learn more about monitoring modern cloud infrastructure at scale.</p></main></body></html>';
+  const softSnap = extractStructuralSnapshot(soft404, 'text/html', POLICY_DOC_CONFIGS.GF_METRICS_DOCS);
+  assert.equal(softSnap.ok, false);
+  assert.equal(softSnap.reason, 'missing_policy_anchors');
+});
+
+test('Regression [P2-6]: default state path stays repo-local gitignored .monitor-state.json (not OS tmpdir)', () => {
+  const expectedPath = resolve(__dirname, '../.monitor-state.json');
+  assert.equal(DEFAULT_STATE_PATH, expectedPath);
+});
+
+test('Regression [P2-7]: malformed 400KB+ unclosed HTML completes in linear time (<200ms)', () => {
+  const malformed = '<table><tr><td><title><div class="footnote"><article><main>'.repeat(8000);
+  assert.ok(malformed.length > 400_000);
+
+  const t0 = performance.now();
+  const snap = extractStructuralSnapshot(malformed, 'text/html');
+  const elapsedMs = performance.now() - t0;
+
+  assert.equal(snap.ok, false);
+  assert.equal(snap.reason, 'missing_rates_or_units');
+  assert.ok(elapsedMs < 200, `Expected linear-time parsing <200ms on malformed HTML, took ${elapsedMs.toFixed(1)}ms`);
 });
