@@ -129,6 +129,11 @@ h3 {
   letter-spacing: 0;
 }
 
+/* Compounds that must not split across lines in CJK headings */
+.nb {
+  white-space: nowrap;
+}
+
 p {
   text-wrap: pretty;
 }
@@ -355,6 +360,7 @@ code {
   max-width: 24em;
   font-size: 17px;
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 .vbox-ratio {
@@ -1906,7 +1912,7 @@ a[href^="mailto"] {
 }
 
 @media (min-width: 641px) and (max-width: 1180px) {
-  .table-wrap:has(> .is-prose) {
+  .table-wrap {
     overflow-x: auto;
   }
 }
@@ -1997,6 +2003,12 @@ a[href^="mailto"] {
 
   .vbox-label {
     font-size: 16px;
+  }
+
+  .vbox-label:lang(zh),
+  .vbox-label:lang(ja) {
+    font-size: 15px;
+    text-wrap: wrap;
   }
 
   .vbox-ratio {

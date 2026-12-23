@@ -89,6 +89,25 @@ function renderSourceListHtml(dict, refIds) {
     .join('');
 }
 
+// Browsers may break a CJK line between any two characters. These compounds stay whole in headings.
+const UNBROKEN = {
+  'zh-CN': '不清楚”时， 用来算什么 云日志 日志 月账单 总账单 账单 故障 流量 暴增 试算器 可检索 对比 多少 数据 反超 另外 两个 容易 踩坑 计费点 计费 席位 跳档 高频 抓取 翻倍 权限 指标 间隔 陷阱 地区 写入费 写入 单价 参考 仅列 常见 问题 细节 说明 用来 什么 使用 收费 为什么 测试 线上 包月 额度 锁定 不变的 查询 扫描量 不清楚 显示 总价 只算 存储费 留空 填进去 用量 上传 你们的 服务器 怎么 本地 自己 验算 一遍 或者 反馈 某家 官网 改价了 厂商 范围 价格表 价格 更新 记录 精确 算费 逻辑 状态 标签 含义 观测 哪些 没算 公开 链接 清单 独立性 原则 纠错 方式',
+  'zh-TW': '不清楚」時， 用來算什麼 席次懸崖 涵蓋範圍 資料匯入費 雲端 日誌 月帳單 總帳單 帳單 突發 流量 試算器 可搜尋 比較 多少 資料 掃過 反超 另外 兩個 常見 地雷 席次 懸崖 高頻 抓取 翻倍 指標 間隔 陷阱 區域 匯入費 匯入 單價 參考 僅列 問題 計費 細節 說明 用來 什麼 使用 需要 付費 為什麼 測試 承諾量 鎖定 不變 查詢 掃描量 不清楚 顯示 總額 只算 儲存費 留白 輸入的 容量 筆數 傳送 你們的 伺服器 如何 本機 離線 自己 驗算 回報 原廠 牌價 更新 廠商 涵蓋 範圍 紀錄 精確 十進位 運算 狀態 標籤 觀測 哪些 沒算 公開 連結 清冊 獨立性 原則 勘誤',
+  ja: '30日間 30日 対象範囲・ 対象範囲 計算できますか ポリシーと 価格改定を クラウドログ 月額・ 月額 障害 スパイク 試算 ツール 検索 可能 ログ 比較 スキャン 増えると 上回る ライン 以外で よく踏む 課金 トラップ シート 上限と メトリクス 高頻度 収集 フル 権限 跳ね上がり スクレイプ リージョン別 取り込み費 取り込み 単価 質問と 対象 範囲・ 範囲 何が 計算 できますか 無料 ですか 試すとき 月間 契約枠が 固定 される なぜ 不明 すると 合計が 合計 非表示 なる 理由は 保存費 空欄 入力した 容量や 利用 状況が サーバーへ 送信 される ことは ありますか ローカルで 検算 したり 価格 改定を 知らせる 方法は 仕組み・ 更新 履歴 正確な 小数 ステータス 表示の 意味 掲載 算出 する もの・ もの 推測 しない 公開 定価の 公式 料金 ページ 一覧 独立性 ポリシー 訂正の 連絡先',
+  ko: '요금· 방식· 범위·'
+};
+const unbrokenPattern = Object.fromEntries(
+  Object.entries(UNBROKEN).map(([lang, words]) => [
+    lang,
+    new RegExp([...new Set(words.split(' '))].sort((a, b) => b.length - a.length).join('|'), 'g')
+  ])
+);
+
+function headingHtml(dict, text) {
+  const pattern = unbrokenPattern[dict.meta.hreflang];
+  return pattern ? esc(text).replace(pattern, '<span class="nb">$&</span>') : esc(text);
+}
+
 function buildJsonLd(dict) {
   const pageUrl = `${SITE.origin}${dict.meta.homePath}`;
   const graph = {
@@ -292,7 +311,7 @@ function buildHomeHtml(dict) {
   const faqHtml = dict.faq.items
     .map(
       (item) => `<div class="faq-item">
-      <h3>${esc(item.name)}</h3>
+      <h3>${headingHtml(dict, item.name)}</h3>
       <p>${wrapEmailOff(esc(item.answer))}</p>
     </div>`
     )
@@ -322,7 +341,7 @@ function buildHomeHtml(dict) {
     <div id="global-error-banner" class="banner-error is-hidden" role="alert"></div>
 
     <section class="hero">
-      <h1>${esc(dict.meta.h1)}</h1>
+      <h1>${headingHtml(dict, dict.meta.h1)}</h1>
       <p class="deck-line">${esc(dict.nav.deck)}</p>
     </section>
 
@@ -452,7 +471,7 @@ function buildHomeHtml(dict) {
 
       <section class="broadsheet-section" id="schedule-a" aria-label="${esc(L.sectionAria)}">
         <div class="sec-head">
-          <h2>${esc(L.heading)}</h2>
+          <h2>${headingHtml(dict, L.heading)}</h2>
           <span class="sec-meta" id="ledger-scope-readout">${esc(scopeReadoutText)}</span>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(L.tableAria)}">
@@ -515,7 +534,7 @@ function buildHomeHtml(dict) {
 
     <section class="broadsheet-section" id="crossover-section" aria-label="${esc(C.sectionAria)}">
       <div class="sec-head">
-        <h2>${esc(C.heading)}</h2>
+        <h2>${headingHtml(dict, C.heading)}</h2>
         <div class="sec-side">
           <p class="sec-intro">${esc(C.intro)}</p>
           <p class="sec-meta">${esc(C.meta)}</p>
@@ -537,14 +556,14 @@ function buildHomeHtml(dict) {
 
     <section class="broadsheet-section" id="drills-section" aria-label="${esc(dict.drills.sectionAria)}">
       <div class="sec-head">
-        <h2>${esc(dict.drills.heading)}</h2>
+        <h2>${headingHtml(dict, dict.drills.heading)}</h2>
         <span class="sec-meta">${esc(dict.drills.meta)}</span>
       </div>
 
       <div class="broadsheet-columns">
         <article class="b-col" id="drill-newrelic">
           <div class="b-col-head">
-            <h3>${esc(N.title)}</h3>
+            <h3>${headingHtml(dict, N.title)}</h3>
             <div class="b-col-head-meta">
               <span class="status-mark" id="nr-status-label" data-status="reproducible">${esc(statusLabel(dict, 'reproducible'))}</span>
               <button type="button" id="btn-share-nr" class="ink-link">${esc(N.shareBtn)}</button>
@@ -599,7 +618,7 @@ function buildHomeHtml(dict) {
 
         <article class="b-col" id="drill-grafana">
           <div class="b-col-head">
-            <h3>${esc(G.title)}</h3>
+            <h3>${headingHtml(dict, G.title)}</h3>
             <div class="b-col-head-meta">
               <span class="status-mark" data-status="conditional">${esc(statusLabel(dict, 'conditional'))}</span>
               <button type="button" id="btn-share-gf" class="ink-link">${esc(G.shareBtn)}</button>
@@ -671,7 +690,7 @@ function buildHomeHtml(dict) {
 
     <section class="broadsheet-section" id="ref-betterstack" aria-label="${esc(B.sectionAria)}">
       <div class="sec-head">
-        <h2>${esc(B.heading)}</h2>
+        <h2>${headingHtml(dict, B.heading)}</h2>
         <div class="sec-side">
           <p class="sec-intro">${esc(B.intro)}</p>
           <p class="sec-meta" id="bs-scope-meta">${esc(bsMetaText)}</p>
@@ -695,7 +714,7 @@ function buildHomeHtml(dict) {
 
     <section class="broadsheet-section is-split" id="faq" aria-label="${esc(dict.faq.sectionAria)}">
       <div class="sec-head">
-        <h2>${esc(dict.faq.heading)}</h2>
+        <h2>${headingHtml(dict, dict.faq.heading)}</h2>
         <span class="sec-meta">${esc(dict.faq.meta)}</span>
       </div>
       <div class="faq-list">
@@ -784,7 +803,7 @@ function buildMethodologyHtml(dict) {
 
   const bodyHtml = `
     <section class="method-hero">
-      <h1>${esc(M.heroH1)}</h1>
+      <h1>${headingHtml(dict, M.heroH1)}</h1>
       <p>${esc(M.heroDesc)}</p>
     </section>
 
@@ -799,7 +818,7 @@ function buildMethodologyHtml(dict) {
       <div class="method-main">
         <section class="method-section" id="calc-basis">
           <div class="sec-head">
-            <h2>${esc(M.s1Title)}</h2>
+            <h2>${headingHtml(dict, M.s1Title)}</h2>
             <span class="sec-meta">${esc(fmt(M.s1Meta, { engine: schema.engine, rev: schema.revision }))}</span>
           </div>
           <div class="editorial-prose">
@@ -817,7 +836,7 @@ function buildMethodologyHtml(dict) {
 
         <section class="method-section" id="coverage-table">
           <div class="sec-head">
-            <h2>${esc(M.s2Title)}</h2>
+            <h2>${headingHtml(dict, M.s2Title)}</h2>
             <span class="sec-meta">${esc(fmt(M.s2Meta, { verifiedAt: schema.verifiedAt }))}</span>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s2TableAria)}">
@@ -827,7 +846,7 @@ function buildMethodologyHtml(dict) {
 
         <section class="method-section" id="revision-log">
           <div class="sec-head">
-            <h2>${esc(M.s3Title)}</h2>
+            <h2>${headingHtml(dict, M.s3Title)}</h2>
             <span class="sec-meta">${esc(M.s3Meta)}</span>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s3TableAria)}">
@@ -837,7 +856,7 @@ function buildMethodologyHtml(dict) {
 
         <section class="method-section" id="sources-registry">
           <div class="sec-head">
-            <h2>${esc(M.s4Title)}</h2>
+            <h2>${headingHtml(dict, M.s4Title)}</h2>
             <span class="sec-meta">${esc(fmt(M.s4Meta, { count: Object.keys(schema.sources).length }))}</span>
           </div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(M.s4TableAria)}">
@@ -847,7 +866,7 @@ function buildMethodologyHtml(dict) {
 
         <section class="method-section" id="independence-charter">
           <div class="sec-head">
-            <h2>${esc(M.s5Title)}</h2>
+            <h2>${headingHtml(dict, M.s5Title)}</h2>
             <span class="sec-meta">${esc(M.s5Meta)}</span>
           </div>
           <div class="editorial-prose">
@@ -877,7 +896,7 @@ function build404Html() {
   const bodyHtml = `
     <section class="notfound-sheet">
       <p class="notfound-kicker">${esc(NF.kicker)}</p>
-      <h1>${esc(NF.h1)}</h1>
+      <h1>${headingHtml(dict, NF.h1)}</h1>
       <div class="editorial-prose">
         <p>${esc(NF.body)}</p>
       </div>
