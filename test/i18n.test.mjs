@@ -539,12 +539,59 @@ test('i18n(c): Reciprocal hreflang on all 16 pages, 16-URL sitemap.xml with xhtm
   const xhtmlLinks = [...sitemap.matchAll(/<xhtml:link\s+rel="alternate"\s+hreflang="[^"]+"\s+href="[^"]+"\/>/g)];
   assert.equal(xhtmlLinks.length, 16 * 9, `Expected ${16 * 9} xhtml:link entries in sitemap.xml, got ${xhtmlLinks.length}`);
 
-  // llms.txt lists all 16 canonical URLs cleanly
+  // llms.txt lists all 16 canonical URLs cleanly + documents CLI & Local MCP
   const llms = readFileSync(resolve(dist, 'llms.txt'), 'utf8');
   for (const loc of EXPECTED_LOCALES) {
     assert.ok(llms.includes(`${CANONICAL_ORIGIN}${loc.home}`), `Missing ${loc.home} in llms.txt`);
     assert.ok(llms.includes(`${CANONICAL_ORIGIN}${loc.method}`), `Missing ${loc.method} in llms.txt`);
   }
+  for (const token of [
+    'npx overageindex',
+    'npx overageindex mcp',
+    'audit_log_overage',
+    'drill_new_relic_seat_cliff',
+    'drill_grafana_metrics_dpm',
+    'get_pricing_schemas',
+    'overageindex://pricing-schemas/v1'
+  ]) {
+    assert.ok(llms.includes(token), `Missing CLI/MCP documentation token "${token}" in dist/llms.txt`);
+  }
+});
+
+test('i18n(p2): Design Bot 5 Web P2 polishes & methodology CLI/MCP section verified across all 8 locales', () => {
+  // 1. Scenario <select> includes localized disabled "custom" option in all 8 locales
+  for (const loc of EXPECTED_LOCALES) {
+    const homeHtml = readFileSync(resolve(dist, loc.homeFile), 'utf8');
+    const methodHtml = readFileSync(resolve(dist, loc.methodFile), 'utf8');
+    assert.ok(homeHtml.includes('<option value="custom" disabled>'), `Missing custom option in ${loc.homeFile}`);
+    // 6. Methodology CLI & Local MCP section present in all 8 locales
+    assert.ok(methodHtml.includes('id="cli-mcp"'), `Missing #cli-mcp section in ${loc.methodFile}`);
+    assert.ok(methodHtml.includes('npx overageindex audit --json'), `Missing CLI snippet in ${loc.methodFile}`);
+    assert.ok(methodHtml.includes('"overageindex", "mcp"'), `Missing MCP config snippet in ${loc.methodFile}`);
+  }
+
+  // 2. Shortened New Relic button 2 labels in zh-CN & zh-TW + text-wrap: balance on .tab-key
+  assert.equal(zhCnDict.drills.nr.p6Std, '加第 6 人（触顶）');
+  assert.equal(zhTwDict.drills.nr.p6Std, '加第 6 席（觸頂）');
+  const css = readFileSync(resolve(dist, 'assets/styles.css'), 'utf8');
+  assert.ok(css.includes('text-wrap: balance'), 'Missing text-wrap: balance on segmented buttons');
+
+  // 3. Localized thousands separators in Grafana formula caption (de: 8.000/10.000, fr: 8\u202f000/10\u202f000)
+  const deHome = readFileSync(resolve(dist, 'de/index.html'), 'utf8');
+  const frHome = readFileSync(resolve(dist, 'fr/index.html'), 'utf8');
+  assert.ok(deHome.includes('max(8.000, 8.000 / 1) − 10.000 = 0'), 'de Grafana formula must use German thousands separators');
+  assert.ok(frHome.includes('max(8\u202f000, 8\u202f000 / 1) − 10\u202f000 = 0'), 'fr Grafana formula must use French narrow no-break spaces');
+
+  // 4. Zero half-width question marks in visible Chinese text (zh-CN & zh-TW)
+  for (const rel of ['zh-cn/index.html', 'zh-cn/methodology/index.html', 'zh-tw/index.html', 'zh-tw/methodology/index.html']) {
+    const visible = stripTagsToText(readFileSync(resolve(dist, rel), 'utf8'));
+    assert.equal(visible.includes('?'), false, `Half-width "?" found in visible Chinese text of ${rel}`);
+  }
+
+  // 5. 404.html eyebrow omits "noindex" while <head> keeps <meta name="robots" content="noindex, nofollow">
+  const html404 = readFileSync(resolve(dist, '404.html'), 'utf8');
+  assert.ok(html404.includes('<meta name="robots" content="noindex, nofollow">'));
+  assert.equal(stripTagsToText(html404).includes('noindex'), false, '404.html visible text must not include "noindex"');
 });
 
 test('i18n(d): Cross-locale Markdown export & canonical #fragment invariance across all 8 locales', () => {

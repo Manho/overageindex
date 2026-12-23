@@ -59,6 +59,7 @@ const en = {
     preset72Sync: '72h · 5× Weekend Loop',
     presetBase: 'Normal Month',
     scenariosAria: '12 real-world workload presets',
+    scenarioCustom: 'Custom parameters — choose a preset',
     resetBtn: 'Reset',
     scenarios: {
       'retry-storm-24h-sync': '01 · API Retry Storm: 24h, 5× more log lines',
@@ -415,7 +416,8 @@ const en = {
       '2. Vendor Scope & Limits',
       '3. Price Change Log',
       '4. Official Pricing Links',
-      '5. Independence & Corrections'
+      '5. Independence & Corrections',
+      '6. CLI & Local MCP'
     ],
     s1Title: '1. Exact Decimal Math & Status Badges Explained',
     s1Meta: 'Engine v{engine} · rates {rev}',
@@ -527,7 +529,15 @@ const en = {
     s5IndepAfter: ', never appear in Markdown exports, and run zero tracking scripts.',
     s5IntakeStrong: 'Spot an outdated price or formula bug?',
     s5IntakeText:
-      ' Email the official public pricing URL, region, plan tier, date checked, and a small redacted numeric example (never send real invoices, API keys, or company identifiers) to {email}.'
+      ' Email the official public pricing URL, region, plan tier, date checked, and a small redacted numeric example (never send real invoices, API keys, or company identifiers) to {email}.',
+    s6Title: '6. Offline CLI & Local MCP Server',
+    s6Meta: 'Node >= 18 · Zero dependencies · 100% offline stdio',
+    s6Intro:
+      'Run the identical locked BigInt billing engine and pricing-schemas.json from your terminal or connect it to an MCP-compatible coding agent with zero outbound network calls and zero telemetry.',
+    s6CliLabel: 'CLI quick start (JSON, Markdown, or text):',
+    s6McpLabel: 'Local Stdio MCP server (4 read-only tools + schema resource):',
+    s6McpNote:
+      'Exposes audit_log_overage, drill_new_relic_seat_cliff, drill_grafana_metrics_dpm, get_pricing_schemas, and overageindex://pricing-schemas/v1 over newline-delimited stdio.'
   },
   footer: {
     scopeLabel: 'Scope & Offline Verification:',
@@ -542,7 +552,7 @@ const en = {
     linkMethodology: 'How It’s Calculated & Price Log'
   },
   notFound: {
-    kicker: 'HTTP 404 · Not Found · noindex',
+    kicker: 'HTTP 404 · Not Found',
     h1: '404 — Page Not Found',
     body: 'That URL does not exist on OverageIndex. Head back to the Cloud Log Bill & Incident Spike Calculator or check How It’s Calculated.',
     btnSimulator: 'Open Calculator',

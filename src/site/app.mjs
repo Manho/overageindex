@@ -30,7 +30,8 @@ import {
   crossoverTable,
   recommitTable,
   betterStackTable,
-  grafanaGeometry
+  grafanaGeometry,
+  grafanaFormulaText
 } from './render.mjs';
 
 const DEFAULT_STATE = {
@@ -129,6 +130,49 @@ function syncInputsFromState() {
   updateTabulatorStates();
 }
 
+function normFieldVal(v) {
+  if (isBlank(v)) return null;
+  const s = String(v).trim();
+  const n = Number(s);
+  return Number.isFinite(n) ? String(n) : s;
+}
+
+function findMatchingScenarioIndex() {
+  const curGb = normFieldVal(state.ingestedGB);
+  const curEv = normFieldVal(state.indexedM);
+  const curCm = normFieldVal(state.committedM);
+  const curQ = normFieldVal(state.queryGB);
+  const curIq = normFieldVal(state.incidentQueryGB);
+  const curMode = state.spikeMode || 'baseline';
+  const curWin = normFieldVal(state.spikeWindowHours);
+  const curFac = normFieldVal(state.spikeFactor);
+
+  for (let i = 0; i < WORKLOAD_SCENARIOS.length; i++) {
+    const sc = WORKLOAD_SCENARIOS[i];
+    if (
+      curGb === normFieldVal(sc.ingestedGB) &&
+      curEv === normFieldVal(sc.indexedM) &&
+      curCm === normFieldVal(sc.committedM) &&
+      curQ === normFieldVal(sc.queryGB) &&
+      curIq === normFieldVal(sc.incidentQueryGB) &&
+      curMode === sc.spikeMode
+    ) {
+      if (curMode === 'baseline') return i;
+      if (curWin === normFieldVal(sc.spikeWindowHours) && curFac === normFieldVal(sc.spikeFactor)) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
+function syncScenarioSelect() {
+  const sel = $('sel-demo-workload');
+  if (!sel) return;
+  const matchIdx = findMatchingScenarioIndex();
+  sel.value = matchIdx >= 0 ? String(matchIdx) : 'custom';
+}
+
 function updateTabulatorStates() {
   const win = String(state.spikeWindowHours).trim();
   const fac = String(state.spikeFactor).trim();
@@ -146,6 +190,8 @@ function updateTabulatorStates() {
 
   setPressed('pod-sync', mode === 'sync');
   setPressed('pod-payload', mode === 'payload');
+
+  syncScenarioSelect();
 }
 
 function renderVerdictBox(sim) {
@@ -481,10 +527,7 @@ function renderGrafanaDrill() {
       : G.svgWithinFree;
   }
 
-  const gfMathFormula =
-    dict.meta.code === 'en'
-      ? res.formulaText
-      : `max(${res.activeSeries.formatNumber(0)}, ${res.totalDpm.formatNumber(0)} / ${PRICING_SCHEMA.drills.grafanaDpm.includedDpmPerSeries}) − ${res.includedSeries.formatNumber(0)} = ${res.excessSeries.formatNumber(0)}`;
+  const gfMathFormula = grafanaFormulaText(dict, res, PRICING_SCHEMA.drills.grafanaDpm.includedDpmPerSeries);
 
   out.innerHTML = `<div class="dpm-grid">
     <div class="dpm-cell">
@@ -746,6 +789,7 @@ function bindEvents() {
   });
 
   $('sel-demo-workload')?.addEventListener('change', (e) => {
+    if (e.target.value === 'custom') return;
     const sc = WORKLOAD_SCENARIOS[Number(e.target.value)] || WORKLOAD_SCENARIOS[0];
     state.ingestedGB = sc.ingestedGB;
     state.indexedM = sc.indexedM;

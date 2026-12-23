@@ -37,6 +37,7 @@ import {
   crossoverChart,
   newRelicChart,
   grafanaGeometry,
+  grafanaFormulaText,
   grafanaChart
 } from '../src/site/render.mjs';
 import { LOCALE_META } from '../src/i18n/locales.mjs';
@@ -91,9 +92,9 @@ function renderSourceListHtml(dict, refIds) {
 
 // Browsers may break a CJK line between any two characters. These compounds stay whole in headings.
 const UNBROKEN = {
-  'zh-CN': '不清楚”时， 用来算什么 云日志 日志 月账单 总账单 账单 故障 流量 暴增 试算器 可检索 对比 多少 数据 反超 另外 两个 容易 踩坑 计费点 计费 席位 跳档 高频 抓取 翻倍 权限 指标 间隔 陷阱 地区 写入费 写入 单价 参考 仅列 常见 问题 细节 说明 用来 什么 使用 收费 为什么 测试 线上 包月 额度 锁定 不变的 查询 扫描量 不清楚 显示 总价 只算 存储费 留空 填进去 用量 上传 你们的 服务器 怎么 本地 自己 验算 一遍 或者 反馈 某家 官网 改价了 厂商 范围 价格表 价格 更新 记录 精确 算费 逻辑 状态 标签 含义 观测 哪些 没算 公开 链接 清单 独立性 原则 纠错 方式',
-  'zh-TW': '不清楚」時， 用來算什麼 席次懸崖 涵蓋範圍 資料匯入費 雲端 日誌 月帳單 總帳單 帳單 突發 流量 試算器 可搜尋 比較 多少 資料 掃過 反超 另外 兩個 常見 地雷 席次 懸崖 高頻 抓取 翻倍 指標 間隔 陷阱 區域 匯入費 匯入 單價 參考 僅列 問題 計費 細節 說明 用來 什麼 使用 需要 付費 為什麼 測試 承諾量 鎖定 不變 查詢 掃描量 不清楚 顯示 總額 只算 儲存費 留白 輸入的 容量 筆數 傳送 你們的 伺服器 如何 本機 離線 自己 驗算 回報 原廠 牌價 更新 廠商 涵蓋 範圍 紀錄 精確 十進位 運算 狀態 標籤 觀測 哪些 沒算 公開 連結 清冊 獨立性 原則 勘誤',
-  ja: '30日間 30日 対象範囲・ 対象範囲 計算できますか ポリシーと 価格改定を クラウドログ 月額・ 月額 障害 スパイク 試算 ツール 検索 可能 ログ 比較 スキャン 増えると 上回る ライン 以外で よく踏む 課金 トラップ シート 上限と メトリクス 高頻度 収集 フル 権限 跳ね上がり スクレイプ リージョン別 取り込み費 取り込み 単価 質問と 対象 範囲・ 範囲 何が 計算 できますか 無料 ですか 試すとき 月間 契約枠が 固定 される なぜ 不明 すると 合計が 合計 非表示 なる 理由は 保存費 空欄 入力した 容量や 利用 状況が サーバーへ 送信 される ことは ありますか ローカルで 検算 したり 価格 改定を 知らせる 方法は 仕組み・ 更新 履歴 正確な 小数 ステータス 表示の 意味 掲載 算出 する もの・ もの 推測 しない 公開 定価の 公式 料金 ページ 一覧 独立性 ポリシー 訂正の 連絡先',
+  'zh-CN': '不清楚”时， 用来算什么 云日志 日志 月账单 总账单 账单 故障 流量 暴增 试算器 可检索 对比 多少 数据 反超 另外 两个 容易 踩坑 计费点 计费 席位 跳档 高频 抓取 翻倍 权限 指标 间隔 陷阱 地区 写入费 写入 单价 参考 仅列 常见 问题 细节 说明 用来 什么 使用 收费 为什么 测试 线上 包月 额度 锁定 不变的 查询 扫描量 不清楚 显示 总价 只算 存储费 留空 填进去 用量 上传 你们的 服务器 怎么 本地 自己 验算 一遍 或者 反馈 某家 官网 改价了 厂商 范围 价格表 价格 更新 记录 精确 算费 逻辑 状态 标签 含义 观测 哪些 没算 公开 链接 清单 独立性 原则 纠错 方式 离线 命令行 服务',
+  'zh-TW': '不清楚」時， 用來算什麼 席次懸崖 涵蓋範圍 資料匯入費 雲端 日誌 月帳單 總帳單 帳單 突發 流量 試算器 可搜尋 比較 多少 資料 掃過 反超 另外 兩個 常見 地雷 席次 懸崖 高頻 抓取 翻倍 指標 間隔 陷阱 區域 匯入費 匯入 單價 參考 僅列 問題 計費 細節 說明 用來 什麼 使用 需要 付費 為什麼 測試 承諾量 鎖定 不變 查詢 掃描量 不清楚 顯示 總額 只算 儲存費 留白 輸入的 容量 筆數 傳送 你們的 伺服器 如何 本機 離線 自己 驗算 回報 原廠 牌價 更新 廠商 涵蓋 範圍 紀錄 精確 十進位 運算 狀態 標籤 觀測 哪些 沒算 公開 連結 清冊 獨立性 原則 勘誤 服務',
+  ja: '30日間 30日 対象範囲・ 対象範囲 計算できますか ポリシーと 価格改定を クラウドログ 月額・ 月額 障害 スパイク 試算 ツール 検索 可能 ログ 比較 スキャン 増えると 上回る ライン 以外で よく踏む 課金 トラップ シート 上限と メトリクス 高頻度 収集 フル 権限 跳ね上がり スクレイプ リージョン別 取り込み費 取り込み 単価 質問と 対象 範囲・ 範囲 何が 計算 できますか 無料 ですか 試すとき 月間 契約枠が 固定 される なぜ 不明 すると 合計が 合計 非表示 なる 理由は 保存費 空欄 入力した 容量や 利用 状況が サーバーへ 送信 される ことは ありますか ローカルで 検算 したり 価格 改定を 知らせる 方法は 仕組み・ 更新 履歴 正確な 小数 ステータス 表示の 意味 掲載 算出 する もの・ もの 推測 しない 公開 定価の 公式 料金 ページ 一覧 独立性 ポリシー 訂正の 連絡先 オフライン ローカル サーバー',
   ko: '요금· 방식· 범위·'
 };
 const unbrokenPattern = Object.fromEntries(
@@ -138,7 +139,7 @@ function buildJsonLd(dict) {
         url: pageUrl,
         downloadUrl: `${SITE.origin}/pricing-schemas.json`,
         applicationCategory: 'FinanceApplication',
-        operatingSystem: 'Web, CLI',
+        operatingSystem: 'Web, CLI, MCP',
         softwareVersion: schema.revision,
         sameAs: [pageUrl],
         offers: {
@@ -228,7 +229,7 @@ function renderLayout({
   <link rel="icon" href="data:,">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
-  ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(canonicalUrl)}">`}
+  ${noindex ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${esc(canonicalUrl)}">`}
 ${hreflangHtml ? `${hreflangHtml}\n` : ''}  <link rel="stylesheet" href="/assets/styles.css">
   ${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}
 </head>
@@ -303,10 +304,12 @@ function buildHomeHtml(dict) {
   const gf15 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '15' });
   const bs303 = evaluateBetterStackRegional(schema, { ingestedGB: '303' });
 
-  const scenarioOptionsHtml = WORKLOAD_SCENARIOS.map((sc, idx) => {
-    const label = (H.scenarios && H.scenarios[sc.id]) || sc.label;
-    return `<option value="${idx}"${idx === 0 ? ' selected' : ''}>${esc(label)}</option>`;
-  }).join('');
+  const scenarioOptionsHtml =
+    `<option value="custom" disabled>${esc(H.scenarioCustom)}</option>` +
+    WORKLOAD_SCENARIOS.map((sc, idx) => {
+      const label = (H.scenarios && H.scenarios[sc.id]) || sc.label;
+      return `<option value="${idx}"${idx === 0 ? ' selected' : ''}>${esc(label)}</option>`;
+    }).join('');
 
   const faqHtml = dict.faq.items
     .map(
@@ -667,13 +670,10 @@ function buildHomeHtml(dict) {
             <div class="readout-note" id="gf-formula-note">
               ${esc(
                 fmt(G.formulaNoteSSR, {
-                  formula:
-                    dict.meta.code === 'en'
-                      ? gf60.formulaText
-                      : `max(${gf60.activeSeries.formatNumber(0)}, ${gf60.totalDpm.formatNumber(0)} / ${schema.drills.grafanaDpm.includedDpmPerSeries}) − ${gf60.includedSeries.formatNumber(0)} = ${gf60.excessSeries.formatNumber(0)}`,
+                  formula: grafanaFormulaText(dict, gf60, schema.drills.grafanaDpm.includedDpmPerSeries),
                   cost: gf60.illustrativeFirstTierUSD.formatUSD(),
-                  bill15: gf15.billableSeries.formatNumber(0),
-                  exc15: gf15.excessSeries.formatNumber(0),
+                  bill15: num(dict, gf15.billableSeries.formatNumber(0)),
+                  exc15: num(dict, gf15.excessSeries.formatNumber(0)),
                   cost15: gf15.illustrativeFirstTierUSD.formatUSD()
                 })
               )}
@@ -797,7 +797,7 @@ function buildMethodologyHtml(dict) {
     )
     .join('');
 
-  const tocIds = ['#calc-basis', '#coverage-table', '#revision-log', '#sources-registry', '#independence-charter'];
+  const tocIds = ['#calc-basis', '#coverage-table', '#revision-log', '#sources-registry', '#independence-charter', '#cli-mcp'];
   const tocHtml = M.toc.map((label, i) => `<li><a href="${tocIds[i]}">${esc(label)}</a></li>`).join('');
   const intakeHtml = wrapEmailOff(esc(fmt(M.s5IntakeText, { email: SITE.contactEmail })));
 
@@ -874,6 +874,35 @@ function buildMethodologyHtml(dict) {
             <p><strong>${esc(M.s5IntakeStrong)}</strong>${intakeHtml}</p>
           </div>
         </section>
+
+        <section class="method-section" id="cli-mcp">
+          <div class="sec-head">
+            <h2>${headingHtml(dict, M.s6Title)}</h2>
+            <span class="sec-meta">${esc(M.s6Meta)}</span>
+          </div>
+          <div class="editorial-prose">
+            <p>${esc(M.s6Intro)}</p>
+            <p><strong>${esc(M.s6CliLabel)}</strong></p>
+          </div>
+          <pre class="archival-code"><code>npx overageindex audit --json
+npx overageindex drill new-relic --full-users 6 --json
+npx overageindex drill grafana --active-series 8000 --scrape-interval 15 --json
+npx overageindex schemas --json</code></pre>
+          <div class="editorial-prose">
+            <p><strong>${esc(M.s6McpLabel)}</strong></p>
+          </div>
+          <pre class="archival-code"><code>{
+  "mcpServers": {
+    "overageindex": {
+      "command": "npx",
+      "args": ["-y", "overageindex", "mcp"]
+    }
+  }
+}</code></pre>
+          <div class="editorial-prose">
+            <p>${esc(M.s6McpNote)}</p>
+          </div>
+        </section>
       </div>
     </div>
   `;
@@ -933,7 +962,7 @@ function buildLlmsTxt() {
 
 ## Key Facts
 
-- Platforms: Static Web (no JS required for baseline ledger) and Offline Node CLI (\`node scripts/recompute.mjs\`)
+- Platforms: Static Web (no JS required for baseline ledger), Offline Agent-Aware CLI (\`npx overageindex\` / \`node scripts/recompute.mjs\`), and 100% Offline Local Stdio MCP Server (\`npx overageindex mcp\`)
 - Tool Pricing: Free ($0), no login, no database, no paywall
 - Languages: 8 static localized editions (${LOCALE_META.map((l) => l.hreflang).join(', ')}) sharing identical deterministic USD math and canonical #fragment state keys
 - Verified Rate Card Revision: ${schema.revision} (Verified ${schema.verifiedAt}, US direct public list prices, USD)
@@ -962,6 +991,20 @@ function buildLlmsTxt() {
 - Excludes Axiom from the main table (100 GB-hours compute query unit cannot be derived from scanned GB)
 - Defers ClickHouse Observability until post-beta GA rates and search limits are finalized
 - Does NOT model a zero-labor self-hosted baseline
+
+## CLI & Local MCP Server
+
+- Package: \`overageindex\` (Node >= 18 ESM, zero external runtime dependencies, 100% offline, zero telemetry)
+- CLI commands:
+  - \`npx overageindex audit [--scenario 01..12] [--baseline-gb <n>] [--baseline-events-m <n>] [--commit-m <n>] [--query-gb <n> | --query-unknown] [--spike-hours <n>] [--spike-multiplier <n>] [--spike-mode sync|payload|baseline] [--json | --markdown | --text] [--share-url]\`
+  - \`npx overageindex drill new-relic [--edition standard|pro] [--full-users <n>] [--core-users <n>] [--billing annual|monthly|payg] [--json]\`
+  - \`npx overageindex drill grafana [--active-series <n>] [--scrape-interval <n>] [--json]\`
+  - \`npx overageindex drill better-stack [--monthly-gb <n>] [--json]\`
+  - \`npx overageindex schemas [--json]\`
+- Local Stdio MCP Server (\`npx overageindex mcp\`):
+  - Transport: newline-delimited JSON-RPC 2.0 over stdio (protocol versions \`2024-11-05\` and \`2025-03-26\`)
+  - Read-only deterministic tools: \`audit_log_overage\`, \`drill_new_relic_seat_cliff\`, \`drill_grafana_metrics_dpm\`, \`get_pricing_schemas\`
+  - Read-only resource: \`overageindex://pricing-schemas/v1\` (\`application/json\`)
 
 ## Canonical Pages
 

@@ -1,9 +1,37 @@
 {
   "name": "overageindex",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
-  "description": "30-Day Hot Log Bill & Incident Spike Simulator with deterministic fixed-point arithmetic and offline CLI recomputation.",
+  "description": "Deterministic 30-day cloud log bill & incident spike simulator, zero-dependency offline CLI, and local stdio MCP server.",
+  "license": "MIT",
+  "bin": {
+    "overageindex": "./bin/overageindex.mjs"
+  },
+  "files": [
+    "bin/",
+    "data/pricing-schemas.json",
+    "src/cli/",
+    "src/engine/",
+    "src/mcp/",
+    "src/schema/",
+    "src/site/scenarios.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "observability",
+    "finops",
+    "cloud-logs",
+    "datadog",
+    "openobserve",
+    "signoz",
+    "new-relic",
+    "grafana",
+    "better-stack",
+    "cli",
+    "mcp"
+  ],
+  "homepage": "https://overageindex.com/",
   "scripts": {
     "build": "node scripts/build.mjs",
     "recompute": "node scripts/recompute.mjs",
@@ -12,6 +40,6 @@
     "test": "node --test test/*.test.mjs"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=18"
   }
 }

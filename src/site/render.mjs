@@ -319,6 +319,15 @@ export function newRelicChart(dict) {
 
 /* ---------- Grafana scrape multiplier ---------- */
 
+export function grafanaFormulaText(dict, res, includedDpmPerSeries) {
+  const a = num(dict, res.activeSeries.formatNumber(0));
+  const d = num(dict, res.totalDpm.formatNumber(0));
+  const inc = num(dict, res.includedSeries.formatNumber(0));
+  const exc = num(dict, res.excessSeries.formatNumber(0));
+  const base = `max(${a}, ${d} / ${includedDpmPerSeries}) − ${inc} = ${exc}`;
+  return dict.meta.code === 'en' ? `${base} excess series` : base;
+}
+
 export function grafanaGeometry(billable, excess) {
   const px = (n) => Math.round((n / GF_MAX_SERIES) * GF_W);
   const cap = px(10000);

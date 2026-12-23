@@ -55,6 +55,7 @@ const ja = {
     preset72Sync: '72h · 週末ループ 5×',
     presetBase: '通常月（障害なし）',
     scenariosAria: '12種類の実務ワークロード例',
+    scenarioCustom: 'カスタム条件（プリセット選択）',
     resetBtn: 'リセット',
     scenarios: {
       'retry-storm-24h-sync': '01 · APIリトライ嵐：24時間、ログ行数 5倍',
@@ -403,7 +404,7 @@ const ja = {
     heroDesc: 'セント単位まで正確な計算ルール、クラウド監視9社の掲載範囲と除外理由、公開定価の更新履歴、独立性ポリシー。',
     tocAria: 'このページの目次',
     tocTitle: '目次',
-    toc: ['1. 計算の仕組み', '2. 9社の対象範囲', '3. 価格更新履歴', '4. 公式料金リンク', '5. 独立性と訂正'],
+    toc: ['1. 計算の仕組み', '2. 9社の対象範囲', '3. 価格更新履歴', '4. 公式料金リンク', '5. 独立性と訂正', '6. CLI とローカル MCP'],
     s1Title: '1. 正確な小数計算とステータス表示の意味',
     s1Meta: 'エンジン v{engine} · 定価版 {rev}',
     s1ProseBefore:
@@ -498,7 +499,15 @@ const ja = {
     s5IndepAfter: ' と明示したうえで Markdown 出力から除外し、追跡スクリプトも入れません。',
     s5IntakeStrong: '価格改定や計算ミスを見つけたら：',
     s5IntakeText:
-      ' 公式料金ページのURL、リージョン、プラン名、確認日、匿名化した最小限の数値例（実際の請求書・APIキー・顧客名は厳禁）を {email} までお送りください。'
+      ' 公式料金ページのURL、リージョン、プラン名、確認日、匿名化した最小限の数値例（実際の請求書・APIキー・顧客名は厳禁）を {email} までお送りください。',
+    s6Title: '6. オフライン CLI とローカル MCP サーバー',
+    s6Meta: 'Node >= 18 · 依存パッケージ 0 · 100% オフライン stdio',
+    s6Intro:
+      'Web とまったく同じ BigInt 計算エンジンと pricing-schemas.json をターミナルや MCP 対応コーディングエージェントから実行できます。外部通信もテレメトリも一切行いません。',
+    s6CliLabel: 'CLI クイックスタート（JSON・Markdown・テキスト対応）：',
+    s6McpLabel: 'ローカル Stdio MCP サーバー（読み取り専用ツール 4 種＋スキーマ資源）：',
+    s6McpNote:
+      '標準入出力（stdio）経由で audit_log_overage、drill_new_relic_seat_cliff、drill_grafana_metrics_dpm、get_pricing_schemas および overageindex://pricing-schemas/v1 を提供します。'
   },
   footer: {
     scopeLabel: '計算条件とローカル検算：',
@@ -514,7 +523,7 @@ const ja = {
     linkMethodology: '計算方法と価格履歴'
   },
   notFound: {
-    kicker: 'HTTP 404 · ページ未検出 · noindex',
+    kicker: 'HTTP 404 · ページ未検出',
     h1: '404 — ページが見つかりません',
     body: '指定された URL は OverageIndex に存在しません。クラウドログ月額・障害スパイク試算ツール、または計算方法と出典へ戻ってください。',
     btnSimulator: '試算ツールを開く',

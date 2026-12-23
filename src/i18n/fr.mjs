@@ -55,6 +55,7 @@ const fr = {
     preset72Sync: '72h · 5× Week-end',
     presetBase: 'Mois normal',
     scenariosAria: '12 scénarios réels prédéfinis',
+    scenarioCustom: 'Paramètres personnalisés — choisir',
     resetBtn: 'Réinitialiser',
     scenarios: {
       'retry-storm-24h-sync': '01 · Tempête retries : 24h, 5× + lignes',
@@ -404,7 +405,7 @@ const fr = {
       'Règles exactes de calcul décimal, ce qui est inclus ou volontairement omis pour neuf fournisseurs d’observabilité, liens officiels et politique d’indépendance.',
     tocAria: 'Sections de cette page',
     tocTitle: 'Sur cette page',
-    toc: ['1. Fonctionnement du calcul', '2. Périmètre sur 9 fournisseurs', '3. Suivi des tarifs', '4. Liens officiels', '5. Indépendance et corrections'],
+    toc: ['1. Fonctionnement du calcul', '2. Périmètre sur 9 fournisseurs', '3. Suivi des tarifs', '4. Liens officiels', '5. Indépendance et corrections', '6. CLI et MCP local'],
     s1Title: '1. Calcul décimal exact et sens des statuts',
     s1Meta: 'Moteur v{engine} · tarifs {rev}',
     s1ProseBefore:
@@ -499,7 +500,15 @@ const fr = {
     s5IndepAfter: ', absent des exports Markdown et sans script de suivi.',
     s5IntakeStrong: 'Tarif obsolète ou erreur de formule ?',
     s5IntakeText:
-      ' Envoyez l’URL tarifaire officielle, la région, l’offre, la date de vérification et un petit exemple chiffré anonymisé (jamais de vraie facture, clé API ni nom de client) à {email}.'
+      ' Envoyez l’URL tarifaire officielle, la région, l’offre, la date de vérification et un petit exemple chiffré anonymisé (jamais de vraie facture, clé API ni nom de client) à {email}.',
+    s6Title: '6. CLI hors ligne et serveur MCP local',
+    s6Meta: 'Node >= 18 · Zéro dépendance · 100 % hors ligne via stdio',
+    s6Intro:
+      'Exécutez le même moteur BigInt verrouillé et pricing-schemas.json depuis votre terminal ou connectez-le à un agent compatible MCP sans aucun appel réseau sortant ni télémétrie.',
+    s6CliLabel: 'Démarrage rapide CLI (JSON, Markdown ou texte) :',
+    s6McpLabel: 'Serveur MCP local stdio (4 outils en lecture seule + ressource schéma) :',
+    s6McpNote:
+      'Expose audit_log_overage, drill_new_relic_seat_cliff, drill_grafana_metrics_dpm, get_pricing_schemas et overageindex://pricing-schemas/v1 sur stdio.'
   },
   footer: {
     scopeLabel: 'Périmètre et vérification hors ligne :',
@@ -515,7 +524,7 @@ const fr = {
     linkMethodology: 'Calcul et suivi des tarifs'
   },
   notFound: {
-    kicker: 'HTTP 404 · Introuvable · noindex',
+    kicker: 'HTTP 404 · Introuvable',
     h1: '404 — Page introuvable',
     body: 'Cette URL n’existe pas sur OverageIndex. Revenez au Calculateur de facture logs cloud et pics ou consultez Calcul et sources.',
     btnSimulator: 'Ouvrir le calculateur',

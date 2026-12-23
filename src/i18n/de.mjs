@@ -55,6 +55,7 @@ const de = {
     preset72Sync: '72h · 5× Wochenende',
     presetBase: 'Normalmonat',
     scenariosAria: '12 praxisnahe Workload-Beispiele',
+    scenarioCustom: 'Eigene Werte — Beispiel wählen',
     resetBtn: 'Zurücksetzen',
     scenarios: {
       'retry-storm-24h-sync': '01 · API-Retry-Sturm: 24h, 5× mehr Log-Zeilen',
@@ -404,7 +405,7 @@ const de = {
       'Exakte Festkomma-Regeln, was bei neun Observability-Anbietern enthalten oder bewusst ausgelassen ist, offizielle Links und unsere Unabhängigkeitsregeln.',
     tocAria: 'Abschnitte',
     tocTitle: 'Auf dieser Seite',
-    toc: ['1. Wie gerechnet wird', '2. Umfang über 9 Anbieter', '3. Preis-Änderungslog', '4. Offizielle Preislinks', '5. Unabhängigkeit & Korrekturen'],
+    toc: ['1. Wie gerechnet wird', '2. Umfang über 9 Anbieter', '3. Preis-Änderungslog', '4. Offizielle Preislinks', '5. Unabhängigkeit & Korrekturen', '6. CLI & Lokaler MCP'],
     s1Title: '1. Exakte Dezimal-Arithmetik & Status-Markierungen',
     s1Meta: 'Engine v{engine} · Stand {rev}',
     s1ProseBefore:
@@ -499,7 +500,15 @@ const de = {
     s5IndepAfter: ' markiert, nie in Markdown-Exporten und ohne Tracking-Skripte.',
     s5IntakeStrong: 'Veralteten Preis oder Rechenfehler entdeckt?',
     s5IntakeText:
-      ' Sende die offizielle Preis-URL, Region, Tarifstufe, Prüfdatum und ein kleines anonymisiertes Rechenbeispiel (niemals echte Rechnungen, API-Keys oder Kundendaten) an {email}.'
+      ' Sende die offizielle Preis-URL, Region, Tarifstufe, Prüfdatum und ein kleines anonymisiertes Rechenbeispiel (niemals echte Rechnungen, API-Keys oder Kundendaten) an {email}.',
+    s6Title: '6. Offline-CLI & Lokaler MCP-Server',
+    s6Meta: 'Node >= 18 · Null Abhängigkeiten · 100 % offline über stdio',
+    s6Intro:
+      'Führe exakt dieselbe BigInt-Rechenengine und pricing-schemas.json im Terminal aus oder binde sie als lokalen MCP-Server an kompatible Coding-Agenten an — ohne Netzwerkzugriff und ohne Telemetrie.',
+    s6CliLabel: 'CLI-Schnellstart (JSON, Markdown oder Text):',
+    s6McpLabel: 'Lokaler Stdio-MCP-Server (4 schreibgeschützte Tools + Schema-Ressource):',
+    s6McpNote:
+      'Stellt audit_log_overage, drill_new_relic_seat_cliff, drill_grafana_metrics_dpm, get_pricing_schemas sowie overageindex://pricing-schemas/v1 über zeilengetrenntes stdio bereit.'
   },
   footer: {
     scopeLabel: 'Rahmen & Offline-Prüfung:',
@@ -515,7 +524,7 @@ const de = {
     linkMethodology: 'Rechenweg & Preis-Log'
   },
   notFound: {
-    kicker: 'HTTP 404 · Nicht gefunden · noindex',
+    kicker: 'HTTP 404 · Nicht gefunden',
     h1: '404 — Seite nicht gefunden',
     body: 'Diese URL existiert auf OverageIndex nicht. Kehre zum Cloud-Log-Rechner zurück oder lies den Rechenweg.',
     btnSimulator: 'Rechner öffnen',

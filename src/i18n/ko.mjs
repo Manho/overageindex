@@ -55,6 +55,7 @@ const ko = {
     preset72Sync: '72h · 주말 루프 5×',
     presetBase: '평소 정상월 (급증 없음)',
     scenariosAria: '12가지 실무 워크로드 예시',
+    scenarioCustom: '사용자 지정 값 (프리셋 선택)',
     resetBtn: '초기화',
     scenarios: {
       'retry-storm-24h-sync': '01 · API 재시도 폭주: 24시간, 로그 줄 수 5배',
@@ -403,7 +404,7 @@ const ko = {
     heroDesc: '센트 단위까지 정확한 계산 규칙, 관측 벤더 9곳의 포함·제외 기준, 공식 정가 변경 이력과 독립성 원칙.',
     tocAria: '이 페이지 목차',
     tocTitle: '목차',
-    toc: ['1. 계산 방식', '2. 9개 벤더 범위', '3. 가격 변경 이력', '4. 공식 가격 출처', '5. 독립성과 제보'],
+    toc: ['1. 계산 방식', '2. 9개 벤더 범위', '3. 가격 변경 이력', '4. 공식 가격 출처', '5. 독립성과 제보', '6. CLI 및 로컬 MCP'],
     s1Title: '1. 정확한 소수 계산과 상태 표시 안내',
     s1Meta: '엔진 v{engine} · 정가 {rev}',
     s1ProseBefore:
@@ -498,7 +499,15 @@ const ko = {
     s5IndepAfter: '로 명확히 표시하며, Markdown 내보내기에서 제외하고 추적 스크립트를 넣지 않습니다.',
     s5IntakeStrong: '바뀐 가격이나 계산 오류를 찾으셨나요?',
     s5IntakeText:
-      ' 공식 가격 페이지 URL, 리전, 플랜 등급, 확인일과 비식별 최소 숫자 예시(실제 청구서·API 키·회사 식별자 금지)를 {email}로 보내주세요.'
+      ' 공식 가격 페이지 URL, 리전, 플랜 등급, 확인일과 비식별 최소 숫자 예시(실제 청구서·API 키·회사 식별자 금지)를 {email}로 보내주세요.',
+    s6Title: '6. 오프라인 CLI 및 로컬 MCP 서버',
+    s6Meta: 'Node >= 18 · 외부 의존성 0개 · 100% 오프라인 stdio',
+    s6Intro:
+      '웹과 동일한 잠금 BigInt 계산 엔진 및 pricing-schemas.json을 터미널에서 실행하거나 MCP 호환 코딩 에이전트에 연결할 수 있습니다. 외부 네트워크 호출과 원격 수집이 전혀 없습니다.',
+    s6CliLabel: 'CLI 빠른 시작 (JSON, Markdown, 텍스트 지원):',
+    s6McpLabel: '로컬 Stdio MCP 서버 (읽기 전용 도구 4개 + 스키마 리소스):',
+    s6McpNote:
+      '표준 입출력(stdio)으로 audit_log_overage, drill_new_relic_seat_cliff, drill_grafana_metrics_dpm, get_pricing_schemas 및 overageindex://pricing-schemas/v1을 제공합니다.'
   },
   footer: {
     scopeLabel: '계산 범위 및 오프라인 검증:',
@@ -514,7 +523,7 @@ const ko = {
     linkMethodology: '계산 방식 및 가격 이력'
   },
   notFound: {
-    kicker: 'HTTP 404 · 페이지 없음 · noindex',
+    kicker: 'HTTP 404 · 페이지 없음',
     h1: '404 — 페이지를 찾을 수 없습니다',
     body: '요청하신 주소는 OverageIndex에 존재하지 않습니다. 클라우드 로그 월 요금·장애 급증 계산기 또는 계산 방식 페이지로 이동하세요.',
     btnSimulator: '요금 계산기 열기',

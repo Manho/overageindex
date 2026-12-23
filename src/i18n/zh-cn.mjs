@@ -55,6 +55,7 @@ const zhCN = {
     preset72Sync: '故障 72h · 周末连爆 5×',
     presetBase: '正常月份（无故障）',
     scenariosAria: '12 组常见真实场景预设',
+    scenarioCustom: '自定义参数（可选下方预设）',
     resetBtn: '恢复默认',
     scenarios: {
       'retry-storm-24h-sync': '01 · 接口重试风暴：24 小时日志条数暴增 5 倍',
@@ -233,7 +234,7 @@ const zhCN = {
       svgProFoot: '6 人 Pro 版：年付折月 $2,094 · 月付 $2,345.28 · 按需 $2,512.80',
       presetsAria: 'New Relic 团队人数预设',
       p5: '5 人 Std ($406)',
-      p6Std: '加第 6 人（撞上限）',
+      p6Std: '加第 6 人（触顶）',
       p5Core: '5 Full + 1 Core ($455)',
       p6Pro: '6 人全升 Pro ($2,094+)',
       editionLabel: '套餐版本',
@@ -403,7 +404,7 @@ const zhCN = {
     heroDesc: '精确到美分的算费逻辑、9 家云观测厂商哪些算哪些不算、官网公开价变更记录以及独立性原则。',
     tocAria: '本页章节导航',
     tocTitle: '本页内容',
-    toc: ['1. 账单怎么算的', '2. 9 家厂商纳入范围', '3. 价格表更新记录', '4. 官网价格出处', '5. 独立性与纠错'],
+    toc: ['1. 账单怎么算的', '2. 9 家厂商纳入范围', '3. 价格表更新记录', '4. 官网价格出处', '5. 独立性与纠错', '6. CLI 与本地 MCP'],
     s1Title: '1. 精确算费逻辑与状态标签含义',
     s1Meta: '计算引擎 v{engine} · 价格表 {rev}',
     s1ProseBefore:
@@ -498,7 +499,15 @@ const zhCN = {
     s5IndepAfter: '，绝不放进 Markdown 导出结果，也绝不挂任何追踪代码。',
     s5IntakeStrong: '发现官网改价或公式算错了？',
     s5IntakeText:
-      ' 欢迎把厂商官网公开价格链接、所在区域、套餐档位、查看日期以及脱敏后的最小数字例子发到 {email}（请千万不要发送真实公司账单、API 密钥或客户名称）。'
+      ' 欢迎把厂商官网公开价格链接、所在区域、套餐档位、查看日期以及脱敏后的最小数字例子发到 {email}（请千万不要发送真实公司账单、API 密钥或客户名称）。',
+    s6Title: '6. 离线命令行 CLI 与本地 MCP 服务',
+    s6Meta: 'Node >= 18 · 零外部依赖 · 100% 离线 stdio',
+    s6Intro:
+      '可以直接在终端运行，或作为本地 MCP 服务接入支持 MCP 的编程助手。CLI 与 MCP 共用同一套锁定 BigInt 计费引擎与 pricing-schemas.json，全程无任何联网请求、零遥测。',
+    s6CliLabel: 'CLI 快速上手（支持 JSON、Markdown 与纯文本）：',
+    s6McpLabel: '本地 Stdio MCP 服务（4 个只读工具 + 价格表资源）：',
+    s6McpNote:
+      '通过标准输入输出（stdio）提供 audit_log_overage、drill_new_relic_seat_cliff、drill_grafana_metrics_dpm、get_pricing_schemas 及只读资源 overageindex://pricing-schemas/v1。'
   },
   footer: {
     scopeLabel: '计算范围与离线复算：',
@@ -514,7 +523,7 @@ const zhCN = {
     linkMethodology: '计费说明与价格更新记录'
   },
   notFound: {
-    kicker: 'HTTP 404 · 页面不存在 · noindex',
+    kicker: 'HTTP 404 · 页面不存在',
     h1: '404 — 找不到这个页面',
     body: '你访问的地址在 OverageIndex 上不存在。可以回到云日志月账单与故障流量暴增试算器，或查看计费说明。',
     btnSimulator: '回到账单试算器',

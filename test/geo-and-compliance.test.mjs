@@ -207,7 +207,8 @@ test('JSON-LD @graph entity isolation, 1:1 FAQ match, no aggregateRating, indepe
 
 test('404.html noindex, sitemap.xml direct 200 paths, robots.txt repeated Disallow, _headers & wrangler.jsonc', () => {
   const html404 = readFileSync(resolve(dist, '404.html'), 'utf8');
-  assert.ok(/<meta\s+name="robots"\s+content="noindex"/i.test(html404));
+  assert.ok(/<meta\s+name="robots"\s+content="noindex,\s*nofollow"/i.test(html404));
+  assert.equal(stripTagsToText(html404).includes('noindex'), false, '404.html visible eyebrow must not display noindex');
 
   const sitemap = readFileSync(resolve(dist, 'sitemap.xml'), 'utf8');
   assert.equal(sitemap.includes('404'), false);

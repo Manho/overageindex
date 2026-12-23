@@ -55,6 +55,7 @@ const zhTW = {
     preset72Sync: '事故 72h · 週末連爆 5×',
     presetBase: '平時正常月（無事故）',
     scenariosAria: '12 組常見真實工作負載情境',
+    scenarioCustom: '自訂參數（可選下方情境）',
     resetBtn: '重設預設值',
     scenarios: {
       'retry-storm-24h-sync': '01 · API 重試風暴：24 小時日誌筆數暴增 5 倍',
@@ -233,7 +234,7 @@ const zhTW = {
       svgProFoot: '6 席 Pro 方案：年繳折月 $2,094 · 月繳 $2,345.28 · 隨選 $2,512.80',
       presetsAria: 'New Relic 團隊席次預設',
       p5: '5 席 Std ($406)',
-      p6Std: '加第 6 席（席次懸崖）',
+      p6Std: '加第 6 席（觸頂）',
       p5Core: '5 Full + 1 Core ($455)',
       p6Pro: '6 席全升 Pro ($2,094+)',
       editionLabel: '方案版本',
@@ -403,7 +404,7 @@ const zhTW = {
     heroDesc: '精確至美分的運算邏輯、9 家雲端觀測廠商哪些算哪些不算、公開牌價異動紀錄與獨立性原則。',
     tocAria: '本頁章節導覽',
     tocTitle: '本頁內容',
-    toc: ['1. 帳單怎麼算的', '2. 9 家廠商涵蓋範圍', '3. 牌價更新紀錄', '4. 原廠公開出處', '5. 獨立性與勘誤'],
+    toc: ['1. 帳單怎麼算的', '2. 9 家廠商涵蓋範圍', '3. 牌價更新紀錄', '4. 原廠公開出處', '5. 獨立性與勘誤', '6. CLI 與本機 MCP'],
     s1Title: '1. 精確十進位運算與狀態標籤說明',
     s1Meta: '運算引擎 v{engine} · 牌價表 {rev}',
     s1ProseBefore:
@@ -498,7 +499,15 @@ const zhTW = {
     s5IndepAfter: '，絕不進入 Markdown 匯出內容，且零追蹤碼。',
     s5IntakeStrong: '發現原廠改價或算式有誤？',
     s5IntakeText:
-      ' 歡迎檢附官方公開牌價網址、區域、方案級距、查看日期與去識別化之最小數值範例寄至 {email}（嚴禁寄送真實帳單、API 金鑰或客戶識別碼）。'
+      ' 歡迎檢附官方公開牌價網址、區域、方案級距、查看日期與去識別化之最小數值範例寄至 {email}（嚴禁寄送真實帳單、API 金鑰或客戶識別碼）。',
+    s6Title: '6. 本機離線 CLI 與 MCP 服務',
+    s6Meta: 'Node >= 18 · 零外部相依 · 100% 本機離線 stdio',
+    s6Intro:
+      '可直接在終端機執行，或以本機 MCP 服務接上支援 MCP 的開發助手。CLI 與 MCP 共用同一套鎖定 BigInt 計費引擎與 pricing-schemas.json，全程零對外連線、零遙測。',
+    s6CliLabel: 'CLI 快速上手（支援 JSON、Markdown 與純文字）：',
+    s6McpLabel: '本機 Stdio MCP 服務（4 個唯讀工具 + 牌價表資源）：',
+    s6McpNote:
+      '透過標準輸入輸出（stdio）提供 audit_log_overage、drill_new_relic_seat_cliff、drill_grafana_metrics_dpm、get_pricing_schemas 與唯讀資源 overageindex://pricing-schemas/v1。'
   },
   footer: {
     scopeLabel: '計算範圍與本機離線重算：',
@@ -514,7 +523,7 @@ const zhTW = {
     linkMethodology: '計費說明與牌價紀錄'
   },
   notFound: {
-    kicker: 'HTTP 404 · 找不到頁面 · noindex',
+    kicker: 'HTTP 404 · 找不到頁面',
     h1: '404 — 找不到這個頁面',
     body: '你造訪的網址在 OverageIndex 上不存在。請回到雲端日誌月帳單與突發流量試算器，或檢視計費說明。',
     btnSimulator: '開啟帳單試算器',
