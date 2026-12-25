@@ -19,6 +19,7 @@ import { buildLocalizedMarkdown } from './markdown-i18n.mjs';
 import { WORKLOAD_SCENARIOS } from './scenarios.mjs';
 import { fmt, localizeEngineError } from './i18n/format.mjs';
 import { initLangSwitcher } from './lang-switch.mjs';
+import { bindPromoVideoDialog } from './promo-video.mjs';
 import {
   esc as escapeHtml,
   escText,
@@ -980,8 +981,17 @@ function bindEvents() {
   window.addEventListener('hashchange', applyHashFromLocation);
 }
 
+function initPromoVideoDialog() {
+  bindPromoVideoDialog({
+    trigger: $('btn-watch-film'),
+    dialog: $('promo-video-dialog'),
+    video: $('promo-video-player')
+  });
+}
+
 function init() {
   initLangSwitcher();
+  initPromoVideoDialog();
   if (!$('main-ledger-body')) return;
   syncInputsFromState();
   bindEvents();

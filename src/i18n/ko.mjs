@@ -28,6 +28,16 @@ const ko = {
     edition: '예시 시나리오 · 공식 공개 정가 · {verifiedAt} 확인',
     deck: '하루짜리 재시도 폭주나 비대한 JSON 버그가 30일 검색 가능 로그 요금을 Datadog·OpenObserve·SigNoz에서 얼마나 늘리는지 바로 확인하세요.'
   },
+  film: {
+    triggerLabel: '33초 요금 급증 데모 보기',
+    triggerNote: '동일 출처 MP4 · 클릭 시에만 로드',
+    dialogTitle: '33초 만에 보는 로그 요금 급증 원리',
+    dialogMeta: '시나리오 01 · 38.5× 격차 · 동일 출처 재생 · 외부 전송 없음',
+    closeLabel: '닫기',
+    closeAria: '데모 영상 창 닫기',
+    videoAria: 'OverageIndex 33초 요금 급증 데모 영상',
+    noSupport: '현재 브라우저는 인라인 MP4 재생을 지원하지 않습니다.'
+  },
   hero: {
     inputs: {
       gbLabel: '평소 월간 로그 용량',

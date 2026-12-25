@@ -32,6 +32,16 @@ const en = {
     edition: 'Sample Scenario · Official Public Prices · Checked {verifiedAt}',
     deck: 'See what one bad deploy or retry storm adds to a 30-day searchable cloud log bill across Datadog, OpenObserve, and SigNoz.'
   },
+  film: {
+    triggerLabel: 'Watch 33s audit film',
+    triggerNote: 'Same-origin MP4 · loads only on click',
+    dialogTitle: '33-Second Billing Spike Walkthrough',
+    dialogMeta: 'Scenario 01 · 38.5× divergence · loaded locally with zero telemetry',
+    closeLabel: 'Close',
+    closeAria: 'Close audit film dialog',
+    videoAria: 'OverageIndex 33-second audit walkthrough video',
+    noSupport: 'Your browser cannot play inline MP4 video.'
+  },
   hero: {
     inputs: {
       gbLabel: 'Normal monthly log volume',

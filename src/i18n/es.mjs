@@ -28,6 +28,16 @@ const es = {
     edition: 'Escenario de ejemplo · Tarifas públicas oficiales · Revisado {verifiedAt}',
     deck: 'Cuánto añade un mal despliegue o una tormenta de reintentos a una factura de logs buscables a 30 días en Datadog, OpenObserve y SigNoz.'
   },
+  film: {
+    triggerLabel: 'Ver demo de 33 s',
+    triggerNote: 'MP4 local · solo carga al pulsar',
+    dialogTitle: 'Recorrido de 33 segundos sobre el pico de factura',
+    dialogMeta: 'Escenario 01 · 38,5× de diferencia · carga local sin telemetría',
+    closeLabel: 'Cerrar',
+    closeAria: 'Cerrar ventana del vídeo de demostración',
+    videoAria: 'Vídeo de demostración de 33 segundos de OverageIndex',
+    noSupport: 'Tu navegador no puede reproducir vídeo MP4 integrado.'
+  },
   hero: {
     inputs: {
       gbLabel: 'Volumen mensual normal de logs',
