@@ -1,3 +1,10 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/logo-lockup-dark.svg">
+    <img src="./assets/brand/logo-lockup.svg" alt="OverageIndex" width="260">
+  </picture>
+</p>
+
 # OverageIndex
 
 Deterministic 30-day cloud log bill & incident spike simulator across three offline-verifiable surfaces — Static Web, Agent-Aware CLI (`npx overageindex`), and Local Stdio MCP Server (`npx overageindex mcp`) — powered by one locked BigInt rational engine and `data/pricing-schemas.json`.

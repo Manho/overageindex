@@ -5,6 +5,7 @@
 // reciprocal hreflang + x-default, per-locale JSON-LD @graph, sitemap.xml with xhtml:link,
 // llms.txt, robots.txt, _headers, IndexNow key, and zero-fetch local ES modules.
 
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -265,7 +266,9 @@ function renderLayout({
   <meta name="theme-color" content="#F6F4EE">
   <meta http-equiv="Content-Security-Policy" content="${cspMeta}">
   <meta name="referrer" content="no-referrer">
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   ${noindex ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${esc(canonicalUrl)}">`}
@@ -275,7 +278,7 @@ ${hreflangHtml ? `${hreflangHtml}\n` : ''}${noindex ? '' : `${renderSocialMeta({
 <body>
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="masthead-brand" href="${esc(dict.meta.homePath)}">${esc(SITE.brand)}</a>
+      <a class="masthead-brand" href="${esc(dict.meta.homePath)}"><span class="masthead-lockup"><svg class="masthead-mark" viewBox="4 4 56 56" width="19" height="19" aria-hidden="true" focusable="false"><path class="mark-ink" d="M4 44h32L20 60H4z"/><path class="mark-cliff" d="M44 44V20L60 4v56H28z"/></svg><span>${esc(SITE.brand)}</span></span></a>
       <div class="masthead-edition">${editionHtml}</div>
       <nav class="masthead-nav" aria-label="${esc(dict.nav.primaryAria)}">
         <a class="nav-item${activeNav === 'home' ? ' is-active' : ''}" href="${esc(dict.meta.homePath)}"${activeNav === 'home' ? ' aria-current="page"' : ''}>${esc(dict.nav.simulator)}</a>
@@ -1195,6 +1198,13 @@ ${urlEntries.join('\n')}
 }
 
 function buildHeadersFile() {
+  const faviconSvg = readFileSync(resolve(root, 'assets/favicon.svg'), 'utf8');
+  const styleMatch = faviconSvg.match(/<style>([\s\S]*?)<\/style>/);
+  const styleHash = styleMatch ? createHash('sha256').update(styleMatch[1], 'utf8').digest('base64') : '';
+  const faviconCsp = styleHash
+    ? `default-src 'none'; style-src 'sha256-${styleHash}'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`
+    : "default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+
   return `/llms.txt
   Content-Type: text/plain; charset=utf-8
 
@@ -1205,6 +1215,11 @@ function buildHeadersFile() {
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+
+/favicon.svg
+  ! Content-Security-Policy
+  Content-Type: image/svg+xml; charset=utf-8
+  Content-Security-Policy: ${faviconCsp}
 `;
 }
 
@@ -1260,9 +1275,12 @@ writeFileSync(resolve(dist, '_headers'), buildHeadersFile(), 'utf8');
 writeFileSync(resolve(dist, `${SITE.indexNowKey}.txt`), `${SITE.indexNowKey}\n`, 'utf8');
 writeFileSync(resolve(dist, 'pricing-schemas.json'), JSON.stringify(schema, null, 2) + '\n', 'utf8');
 
-// Copy CSS & client-side engine modules + embedded schema constant + per-locale i18n bundles (zero runtime fetch!)
+// Copy CSS, icons & client-side engine modules + embedded schema constant + per-locale i18n bundles (zero runtime fetch!)
 copyFileSync(resolve(root, 'src/site/styles.css'), resolve(dist, 'assets/styles.css'));
 copyFileSync(resolve(root, 'assets/og-card.png'), resolve(dist, 'assets/og-card.png'));
+copyFileSync(resolve(root, 'assets/favicon.svg'), resolve(dist, 'favicon.svg'));
+copyFileSync(resolve(root, 'assets/favicon-32x32.png'), resolve(dist, 'favicon-32x32.png'));
+copyFileSync(resolve(root, 'assets/apple-touch-icon.png'), resolve(dist, 'apple-touch-icon.png'));
 for (const mod of ['decimal.mjs', 'core.mjs', 'drills.mjs', 'fragment.mjs', 'markdown.mjs']) {
   copyFileSync(resolve(root, `src/engine/${mod}`), resolve(dist, `assets/js/${mod}`));
 }

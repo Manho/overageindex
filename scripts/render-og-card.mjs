@@ -52,7 +52,8 @@ export function cardHtml(schema, { width, height }) {
 html,body{width:${width}px;height:${height}px;overflow:hidden;background:#F6F4EE}
 body{display:flex;flex-direction:column;padding:44px 64px 40px;color:#1C1917;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .mast{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:16px;border-bottom:2px solid #231F1B}
-.brand{font:600 32px "New York",ui-serif,"Iowan Old Style","Times New Roman",serif;letter-spacing:-.01em}
+.brand{display:inline-flex;align-items:baseline;gap:11px;font:600 32px "New York",ui-serif,"Iowan Old Style","Times New Roman",serif;letter-spacing:-.01em}
+.brand-mark{display:block;flex:none}
 .sub{color:#57534E;font-size:22px}
 .main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) ${barW}px;gap:56px;align-items:center}
 .ratio{margin-left:-.04em;color:#B92B1E;font:400 ${width > 1200 ? 262 : 244}px/.86 "New York",ui-serif,"Iowan Old Style","Times New Roman",serif;font-variant-numeric:lining-nums;letter-spacing:-.055em;white-space:nowrap}
@@ -65,7 +66,7 @@ svg{display:block}
 .colo{display:flex;justify-content:space-between;padding-top:16px;border-top:1px solid #D8D2C5;color:#57534E;font-size:22px}
 .colo b{color:#1C1917;font-weight:600}
 </style></head><body>
-<div class="mast"><span class="brand">OverageIndex</span><span class="sub">30-day hot log bills and incident spikes</span></div>
+<div class="mast"><span class="brand"><svg class="brand-mark" width="29" height="29" viewBox="4 4 56 56" aria-hidden="true"><path fill="#1C1917" d="M4 44h32L20 60H4z"/><path fill="#B92B1E" d="M44 44V20L60 4v56H28z"/></svg><span>OverageIndex</span></span><span class="sub">30-day hot log bills and incident spikes</span></div>
 <div class="main">
 <div><p class="kick">${esc(f.extraGB)} GB of extra Datadog logs.<br>Same volume, two bills.</p><p class="ratio">${esc(f.ratio)}</p></div>
 <div><div class="row"><p class="lab">More log lines</p><p class="num red">${esc(f.sync)}</p>${bar(ingest, barW - ingest)}</div>

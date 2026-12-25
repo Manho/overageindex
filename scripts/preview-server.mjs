@@ -2,6 +2,7 @@
 // Lightweight zero-dependency local static preview server honoring dist/_headers and real 404.html.
 // Supports optional --host, --port, and --access-log <path> for zero-leak E2E verification.
 
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +29,8 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
-  '.png': 'image/png'
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml'
 };
 
 const COMMON_HEADERS = {
@@ -75,9 +77,20 @@ export function createPreviewServer({ rootDir = distDir, logFile = '' } = {}) {
     }
 
     const ext = extname(filePath);
+    const body = readFileSync(filePath);
     const contentType = MIME[ext] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': contentType, ...COMMON_HEADERS });
-    res.end(readFileSync(filePath));
+    const headers = { 'Content-Type': contentType, ...COMMON_HEADERS };
+    if (pathname === '/favicon.svg') {
+      const m = body.toString('utf8').match(/<style>([\s\S]*?)<\/style>/);
+      if (m) {
+        const hash = createHash('sha256').update(m[1], 'utf8').digest('base64');
+        headers['Content-Type'] = 'image/svg+xml; charset=utf-8';
+        headers['Content-Security-Policy'] =
+          `default-src 'none'; style-src 'sha256-${hash}'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`;
+      }
+    }
+    res.writeHead(200, headers);
+    res.end(body);
   });
 }
 

@@ -221,6 +221,26 @@ code {
   text-decoration: none;
 }
 
+.masthead-lockup {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1;
+}
+
+.masthead-mark {
+  display: block;
+  flex: none;
+}
+
+.mark-ink {
+  fill: var(--ink-primary);
+}
+
+.mark-cliff {
+  fill: var(--ink-vermilion);
+}
+
 .masthead-edition {
   color: var(--ink-secondary);
   font-size: 13px;
