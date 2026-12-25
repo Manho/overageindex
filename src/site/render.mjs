@@ -19,6 +19,19 @@ export function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
+// Keep numeric+unit pairs bound across line wraps in HTML/DOM prose while leaving raw dicts,
+// Markdown, CLI, MCP, and JSON-LD exports pure plain text.
+const NUMERIC_UNIT_RE =
+  /(?<![$\w.,\u202f-])(\d+(?:[.,\u202f]\d+)*(?:[kM])?) (GB(?:-hours)?|MB|KB|TB|PB|B(?![A-Za-z])|Go|Ko|Mo|To|octets?|bytes?|ms|days?|hours?|mins?|minutes?|secs?|seconds?|months?|mo(?![A-Za-z])|lines?|events?|seats?|users?|series|Tage?n?|Stunden?|Sekunden?|Monate?n?|Zeilen?|d[ií]as?|horas?|segundos?|meses?|l[ií]neas?|jours?|heures?|secondes?|mois|lignes?|%|天|小时|小時|秒|分钟|分鐘|倍|人|席|个|個|条(?!数)|條(?!數)|万条?|萬條?|亿条?|億條?|日(?:間)?|時間|分|件|行|名|(?:초|분|시간|일|건|명|줄|배)(?![가-힣]))(?![A-Za-z0-9\u00C0-\u024F])/g;
+
+export function bindUnits(str) {
+  return String(str).replace(NUMERIC_UNIT_RE, '$1\u00A0$2');
+}
+
+export function escText(str) {
+  return esc(str).replace(NUMERIC_UNIT_RE, '$1&nbsp;$2');
+}
+
 // The dictionaries carry a leading text triangle on disclosure labels; the redesign draws a
 // real, rotating chevron in CSS instead.
 export function bare(label) {
@@ -96,12 +109,12 @@ export function ledgerRows({ sim, dict, sources }) {
     .map((row) => {
       const key = row.vendor === 'Datadog' ? 'dd' : row.vendor === 'OpenObserve' ? 'oo' : 'sz';
       const amount = (phase, id = '') =>
-        `<div class="${row[phase].total !== null ? 'amt-ink' : 'amt-refused'}"${id}>${esc(row[phase].total !== null ? row[phase].total.formatUSD() : L.totalRefused)}</div><div class="amt-sub">${esc(sub(row, phase))}</div>`;
+        `<div class="${row[phase].total !== null ? 'amt-ink' : 'amt-refused'}"${id}>${escText(row[phase].total !== null ? row[phase].total.formatUSD() : L.totalRefused)}</div><div class="amt-sub">${escText(sub(row, phase))}</div>`;
 
       let delta;
       if (row.delta === null) {
         const ing = row.incident.lines[0].amount.sub(row.baseline.lines[0].amount);
-        delta = `<span class="amt-refused" id="val-${key}-delta">${esc(L.refusedQUnknown)}</span><div class="delta-caption">${esc(fmt(L.ingestDeltaOnly, { amount: ing.formatUSD({ signed: true }) }))}</div>`;
+        delta = `<span class="amt-refused" id="val-${key}-delta">${escText(L.refusedQUnknown)}</span><div class="delta-caption">${escText(fmt(L.ingestDeltaOnly, { amount: ing.formatUSD({ signed: true }) }))}</div>`;
       } else {
         const val = Number(row.delta.toFixed(2));
         const ovg = row.indexOverageDelta ? Number(row.indexOverageDelta.toFixed(2)) : 0;
@@ -119,13 +132,13 @@ export function ledgerRows({ sim, dict, sources }) {
               : row.vendor === 'SigNoz' && row.incident.floorApplied
                 ? L.captionFloorAbsorbed
                 : L.captionNoSpike;
-        delta = `<span class="delta-num${over ? ' is-vermilion' : ''}" id="val-${key}-delta">${esc(row.delta.formatUSD({ signed: true }))}</span><svg class="delta-svg" viewBox="0 0 ${W} 10" aria-hidden="true"><line x1="0" y1="9.5" x2="${W}" y2="9.5" class="bar-track"></line><rect class="bar-ink" x="0" y="0" width="${ingW}" height="10"></rect>${ovgW > 0 ? `<rect class="bar-over" x="${ingW}" y="0" width="${ovgW}" height="10" fill="url(#hatch-vermilion)"></rect>` : ''}</svg><div class="delta-caption${over ? ' is-red' : ''}">${esc(caption)}</div>`;
+        delta = `<span class="delta-num${over ? ' is-vermilion' : ''}" id="val-${key}-delta">${esc(row.delta.formatUSD({ signed: true }))}</span><svg class="delta-svg" viewBox="0 0 ${W} 10" aria-hidden="true"><line x1="0" y1="9.5" x2="${W}" y2="9.5" class="bar-track"></line><rect class="bar-ink" x="0" y="0" width="${ingW}" height="10"></rect>${ovgW > 0 ? `<rect class="bar-over" x="${ingW}" y="0" width="${ovgW}" height="10" fill="url(#hatch-vermilion)"></rect>` : ''}</svg><div class="delta-caption${over ? ' is-red' : ''}">${escText(caption)}</div>`;
       }
 
       const lines = row.incident.lines
         .map((l) => {
           const name = (L.lineLabels && L.lineLabels[`${row.planId}:${l.id}`]) || l.label;
-          return `<div>${esc(name)}: ${esc(l.missing ? L.unknownRefused : l.formulaText)} = <strong>${esc(l.missing ? L.unknownRefused : l.amount.formatUSD())}</strong></div>`;
+          return `<div>${escText(name)}: ${escText(l.missing ? L.unknownRefused : l.formulaText)} = <strong>${esc(l.missing ? L.unknownRefused : l.amount.formatUSD())}</strong></div>`;
         })
         .join('');
       const refs = [...new Set([...row.incident.refs, ...row.incident.lines.flatMap((l) => l.refs)])];
@@ -135,10 +148,10 @@ export function ledgerRows({ sim, dict, sources }) {
       return `<tr data-vendor="${esc(row.vendor)}">
         <td class="col-vendor">
           <div class="v-head"><span class="v-name">${esc(row.displayName)}</span><span class="status-mark" data-status="${esc(row.status)}">${esc(status)}</span></div>
-          <div class="v-sub">${esc(basis)}</div>
+          <div class="v-sub">${escText(basis)}</div>
           <details class="formula-toggle" data-key="${key}">
-            <summary>${esc(bare(L.formulaToggle))}</summary>
-            <div class="formula-note">${lines}<div>${esc(L.totalLabel)}: ${esc(row.incident.total === null ? L.totalRefused : row.incident.totalFormulaText)}</div><ul>${sources(refs)}</ul></div>
+            <summary>${escText(bare(L.formulaToggle))}</summary>
+            <div class="formula-note">${lines}<div>${escText(L.totalLabel)}: ${escText(row.incident.total === null ? L.totalRefused : row.incident.totalFormulaText)}</div><ul>${sources(refs)}</ul></div>
           </details>
         </td>
         <td class="col-base num"${label(L.colBase)}>${amount('baseline')}</td>
@@ -153,7 +166,7 @@ export function ledgerRows({ sim, dict, sources }) {
 
 // cols: [{ text, num }]; rows: [{ cls, cells: [{ html, cls }] }]
 export function refTable(cols, rows, cls = 'ref-table') {
-  const head = cols.map((c) => `<th${c.num ? ' class="num"' : ''}>${esc(c.text)}</th>`).join('');
+  const head = cols.map((c) => `<th${c.num ? ' class="num"' : ''}>${escText(c.text)}</th>`).join('');
   const body = rows
     .map(
       (r) =>
@@ -183,7 +196,7 @@ export function crossoverTable(cross, dict, selectedQ) {
       return {
         cls: String(selectedQ) === p.queryGB.toFixed(0) ? 'is-cross' : '',
         cells: [
-          { html: `${esc(n0(dict, p.queryGB))} GB`, cls: 'row-key' },
+          { html: `${esc(n0(dict, p.queryGB))}&nbsp;GB`, cls: 'row-key' },
           { html: esc(p.openObserve.total.formatUSD()) },
           { html: esc(p.datadogOnDemand.total.formatUSD()) },
           { html: esc(p.diffVsDatadog.formatUSD({ signed: true })), cls: higher ? 'is-red' : '' },
@@ -206,7 +219,7 @@ export function recommitTable(points, dict, commit) {
     points.map((r) => ({
       cells: [
         {
-          html: `${esc(n0(dict, r.indexedM))}M <span class="cell-aside">${esc(fmt(D.bPerEvt, { bytes: n0(dict, r.ingestedGB.mul(1000).div(r.indexedM)) }))}</span>`,
+          html: `${esc(n0(dict, r.indexedM))}M <span class="cell-aside">${escText(fmt(D.bPerEvt, { bytes: n0(dict, r.ingestedGB.mul(1000).div(r.indexedM)) }))}</span>`,
           cls: 'row-key'
         },
         { html: esc(r.datadogRecommit.total.formatUSD()) },
@@ -233,7 +246,7 @@ export function betterStackTable(res, dict) {
       cells: [
         { html: `${esc((B.regions && B.regions[r.code]) || r.label)} (${esc(r.code)})`, cls: 'row-key' },
         { html: `${esc(r.ingestRate.formatUSD())} / GB` },
-        { html: `${esc(num(dict, r.billableIngestGB.formatNumber(2)))} GB` },
+        { html: `${esc(num(dict, r.billableIngestGB.formatNumber(2)))}&nbsp;GB` },
         { html: `<strong>${esc(r.ingestUSD.formatUSD())}</strong>` },
         { html: `${esc(r.retentionRate.formatUSD())} ${esc(B.gbMoUnit)}` },
         { html: esc(B.unverifiedRefused), cls: 'cell-refused' },
@@ -309,11 +322,11 @@ export function newRelicChart(dict) {
     })
     .join('');
   return `<div class="plate" role="img" aria-label="${esc(N.svgAria)}">
-    <p class="plate-row"><strong>${esc(N.svg5Std)}</strong><span>${esc(N.svgStdFoot)}</span></p>
+    <p class="plate-row"><strong>${escText(N.svg5Std)}</strong><span>${escText(N.svgStdFoot)}</span></p>
     <svg class="drill-plate-svg" viewBox="0 0 ${GF_W} 22" aria-hidden="true">${track}<rect class="bar-ink" x="0" y="0" width="${px(406)}" height="22"></rect></svg>
-    <p class="plate-row"><strong class="is-red">${esc(N.svgProDelta)}</strong><span>${esc(N.svg6Cap)}</span></p>
+    <p class="plate-row"><strong class="is-red">${escText(N.svgProDelta)}</strong><span>${escText(N.svg6Cap)}</span></p>
     <svg class="drill-plate-svg" viewBox="0 0 ${GF_W} 52" aria-hidden="true"><defs>${hatch('hatch-nr')}</defs>${track}<rect class="bar-ink" x="0" y="0" width="${px(406)}" height="22"></rect><rect class="bar-over" x="${px(406)}" y="0" width="${px(2094) - px(406)}" height="22" fill="url(#hatch-nr)"></rect>${ticks}</svg>
-    <p class="plate-foot">${esc(N.svgProFoot)}</p>
+    <p class="plate-foot">${escText(N.svgProFoot)}</p>
   </div>`;
 }
 
@@ -345,7 +358,7 @@ export function grafanaChart(dict, g) {
     })
     .join('');
   return `<div class="plate">
-    <p class="plate-row"><strong id="gf-svg-active-lbl">${esc(fmt(G.svgBillable, { n: num(dict, '8,000') }))}</strong><span class="svg-lbl-secondary" id="gf-svg-excess-lbl">${esc(G.svgWithinFree)}</span></p>
+    <p class="plate-row"><strong id="gf-svg-active-lbl">${escText(fmt(G.svgBillable, { n: num(dict, '8,000') }))}</strong><span class="svg-lbl-secondary" id="gf-svg-excess-lbl">${escText(G.svgWithinFree)}</span></p>
     <svg class="drill-plate-svg" viewBox="0 0 ${GF_W} 84" role="img" aria-label="${esc(G.svgAria)}"><defs>${hatch('hatch-gf')}</defs>
       <line x1="0" y1="53.5" x2="${GF_W}" y2="53.5" class="bar-track"></line>
       <rect id="gf-svg-included" class="bar-ink" x="0" y="32" width="${g.included}" height="22"></rect>

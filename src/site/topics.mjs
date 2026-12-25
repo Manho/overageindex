@@ -7,7 +7,7 @@ import { Rat } from '../engine/decimal.mjs';
 import { evaluateNewRelicSeats } from '../engine/drills.mjs';
 import { serializeFragment } from '../engine/fragment.mjs';
 import { SITE } from './config.mjs';
-import { BAR_W, esc, refTable, verdictRatio, ratioSize } from './render.mjs';
+import { BAR_W, esc, escText, refTable, verdictRatio, ratioSize } from './render.mjs';
 import { WORKLOAD_SCENARIOS } from './scenarios.mjs';
 
 export const TOPIC_NAV = Object.freeze([
@@ -31,7 +31,7 @@ const listOf = (items) =>
 
 /* ---------- Page furniture ---------- */
 
-const para = (text) => `<p>${esc(text)}</p>`;
+const para = (text) => `<p>${escText(text)}</p>`;
 const prose = (...texts) => `<div class="editorial-prose">${texts.map(para).join('')}</div>`;
 const code = (text, label) =>
   `<pre class="archival-code" tabindex="0" aria-label="${esc(label)}"><code>${esc(text)}</code></pre>`;
@@ -55,7 +55,7 @@ const scopeSection = (items) =>
   section({
     id: 'limits',
     title: 'What this page does not cover',
-    body: `<ul class="topic-list">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
+    body: `<ul class="topic-list">${items.map((t) => `<li>${escText(t)}</li>`).join('')}</ul>`
   });
 
 const faqSection = (faq) =>
@@ -90,8 +90,8 @@ function sheet({ schema, h1, deck, figure = '', sections }) {
   return `
     <article class="topic-sheet">
     <section class="method-hero">
-      <h1>${esc(h1)}</h1>
-      <p>${esc(deck)}</p>
+      <h1>${escText(h1)}</h1>
+      <p>${escText(deck)}</p>
       <p class="topic-dateline">Rate card <span class="mono">${esc(schema.revision)}</span>, checked <span class="mono">${esc(schema.verifiedAt)}</span>. US direct list prices in USD.</p>
     </section>
     ${figure}
@@ -121,11 +121,11 @@ function bar({ ink, over = 0, max, hatchId }) {
 }
 
 const figureRow = ({ label, amount, red = false, barHtml, foot }) =>
-  `<div class="topic-row"><p class="topic-row-label">${esc(label)}</p><p class="topic-row-num${red ? ' is-vermilion' : ''}">${esc(amount)}</p>${barHtml}<p class="topic-row-foot">${esc(foot)}</p></div>`;
+  `<div class="topic-row"><p class="topic-row-label">${escText(label)}</p><p class="topic-row-num${red ? ' is-vermilion' : ''}">${esc(amount)}</p>${barHtml}<p class="topic-row-foot">${escText(foot)}</p></div>`;
 
 const figure = ({ kicker, ratio, rows }) => `<section class="verdict topic-figure">
       <div class="verdict-figure">
-        <p class="vbox-label">${esc(kicker)}</p>
+        <p class="vbox-label">${escText(kicker)}</p>
         <p class="vbox-ratio" data-size="${ratioSize(ratio)}">${esc(ratio)}</p>
       </div>
       <div class="topic-rows">${rows.join('')}</div>
@@ -225,7 +225,7 @@ function datadogPage(schema) {
   ].map(({ f, name }) => ({
     cells: [
       { html: `<a href="${esc(link(f))}">${esc(name)}</a>`, cls: 'row-key' },
-      { html: esc(`${qty(f.sim.expanded.delta.extraGB)} GB`) },
+      { html: escText(`${qty(f.sim.expanded.delta.extraGB)} GB`) },
       { html: esc(extraEvents(f)) },
       { html: esc(plus(ingestDelta(f))) },
       { html: esc(plus(overage(f))), cls: overage(f).isZero() ? '' : 'is-red' },
@@ -264,7 +264,7 @@ function datadogPage(schema) {
     cls: m.cmp(flipM) === 0 ? 'is-cross' : '',
     cells: [
       { html: esc(`${qty(m)}M`), cls: 'row-key mono' },
-      { html: esc(`${bytesPerEvent(m).formatNumber(0)} bytes`) },
+      { html: escText(`${bytesPerEvent(m).formatNumber(0)} bytes`) },
       { html: esc(usd(r.datadogRecommit.total)) },
       { html: esc(usd(r.signozStandalone.total)) },
       { html: esc(cheaper(r)) }
@@ -328,7 +328,7 @@ function datadogPage(schema) {
             ],
             vendorRows
           )}
-          <p class="readout-note">${esc(`OpenObserve also bills queries. Both columns hold scanned data at ${qty(base.queryGB)} GB for the month, so searches made during the incident are not included.`)}</p>`
+          <p class="readout-note">${escText(`OpenObserve also bills queries. Both columns hold scanned data at ${qty(base.queryGB)} GB for the month, so searches made during the incident are not included.`)}</p>`
     }),
     section({
       id: 'weekend-loop',

@@ -458,6 +458,27 @@ test('i18n(b): CJK native sans-serif typography rule, P2 (a) 390px deck wrap, P2
   // Japanese typographic polish: line-break: strict for :lang(ja)
   assert.ok(css.includes(':lang(ja)') && css.includes('line-break: strict'), 'Missing :lang(ja) line-break: strict in styles.css');
 
+  // Typography upgrade guardrails (Item #304): CJK 40ic measure, text-autospace, inline code calibration, lang-link sans-serif, and &nbsp; unit bindings
+  assert.ok(css.includes(':is(:lang(zh), :lang(ja))') && css.includes('text-autospace: normal'), 'Missing text-autospace: normal for zh/ja');
+  assert.ok(css.includes(':is(:lang(zh), :lang(ja), :lang(ko))') && css.includes('max-width: 40ic'), 'Missing 40ic prose measure for CJK');
+  assert.ok(/\.deck-line\s*\{[^}]*max-width:\s*64ch;/.test(css), '.deck-line Latin measure must be capped at 64ch');
+  assert.ok(/\.readout-note\s*\{[^}]*max-width:\s*65ch;/.test(css), '.readout-note Latin measure must be capped at 65ch');
+  assert.ok(/\.export-panel-note\s*\{[^}]*max-width:\s*65ch;/.test(css), '.export-panel-note Latin measure must be capped at 65ch');
+  assert.ok(/code\.mono\s*\{[^}]*font-size:\s*0\.86em;/.test(css), 'Inline code must be calibrated to 0.86em');
+  assert.ok(/\.lang-link\s*\{[^}]*font-family:\s*var\(--font-sans\);/.test(css), '.lang-link must declare native system sans-serif var(--font-sans)');
+
+  // Numeric+unit &nbsp; bindings in built HTML across all 8 locales without polluting Markdown or JSON-LD
+  let totalBoundUnits = 0;
+  for (const loc of EXPECTED_LOCALES) {
+    const html = readFileSync(resolve(dist, loc.homeFile), 'utf8');
+    const nbspCount = (html.match(/&nbsp;/g) || []).length;
+    assert.ok(nbspCount >= 40, `Expected >=40 &nbsp; numeric-unit bindings in ${loc.homeFile}, got ${nbspCount}`);
+    totalBoundUnits += nbspCount;
+    const jsonLdRaw = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+    assert.equal(jsonLdRaw.includes('&nbsp;'), false, `JSON-LD in ${loc.homeFile} must stay plain text`);
+  }
+  assert.ok(totalBoundUnits >= 500, `Expected >=500 bound numeric-unit pairs across 8 locale home pages, got ${totalBoundUnits}`);
+
   // Zero .style. mutations in client JS
   for (const jsFile of ['src/site/app.mjs', 'src/site/lang-switch.mjs']) {
     const js = readFileSync(resolve(root, jsFile), 'utf8');
