@@ -26,6 +26,7 @@ import { TOPIC_NAV, NETWORK_PATTERN_SOURCE, buildTopicPages } from '../src/site/
 import { createMcpHandler } from '../src/mcp/server.mjs';
 import {
   esc,
+  escText,
   bare,
   num,
   verdictGeometry,
@@ -93,7 +94,7 @@ function renderSourceListHtml(dict, refIds) {
     .map((id) => {
       const s = schema.sources[id];
       if (!s) return '';
-      return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(s.vendor)}: ${esc(s.section)}</a> (${esc(dict.ledger.verifiedPrefix)} ${esc(s.checkedAt)})</li>`;
+      return `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(s.vendor)}: ${escText(s.section)}</a> (${esc(dict.ledger.verifiedPrefix)} ${esc(s.checkedAt)})</li>`;
     })
     .join('');
 }
@@ -114,7 +115,8 @@ const unbrokenPattern = Object.fromEntries(
 
 function headingHtml(dict, text) {
   const pattern = unbrokenPattern[dict.meta.hreflang];
-  return pattern ? esc(text).replace(pattern, '<span class="nb">$&</span>') : esc(text);
+  const base = escText(text);
+  return pattern ? base.replace(pattern, '<span class="nb">$&</span>') : base;
 }
 
 function buildJsonLd(dict) {
@@ -252,8 +254,8 @@ function renderLayout({
     '{verifiedAt}',
     `<span class="nowrap">${esc(schema.verifiedAt)}</span>`
   );
-  const charterHtml = wrapEmailOff(esc(fmt(dict.footer.charterText, { email: SITE.contactEmail })));
-  const offlineScopeHtml = esc(dict.footer.offlineScope).replace(
+  const charterHtml = wrapEmailOff(escText(fmt(dict.footer.charterText, { email: SITE.contactEmail })));
+  const offlineScopeHtml = escText(dict.footer.offlineScope).replace(
     '{cli}',
     '<code class="mono">node scripts/recompute.mjs</code>'
   );
@@ -291,7 +293,7 @@ ${hreflangHtml ? `${hreflangHtml}\n` : ''}${noindex ? '' : `${renderSocialMeta({
     ${bodyHtml}
     <footer class="broadsheet-footer">
       <p class="footer-scope"><strong>${esc(dict.footer.scopeLabel)}</strong> ${offlineScopeHtml}</p>
-      <p><strong>${esc(dict.footer.disclosureLabel)}</strong> ${esc(dict.footer.legalDisclaimer)}</p>
+      <p><strong>${esc(dict.footer.disclosureLabel)}</strong> ${escText(dict.footer.legalDisclaimer)}</p>
       <p><strong>${esc(dict.footer.charterLabel)}</strong> ${charterHtml}</p>
       <div class="footer-links">
         <a href="${esc(dict.meta.homePath)}">${esc(dict.footer.linkSimulator)}</a>
@@ -357,7 +359,7 @@ function buildHomeHtml(dict) {
     .map(
       (item) => `<div class="faq-item">
       <h3>${headingHtml(dict, item.name)}</h3>
-      <p>${wrapEmailOff(esc(item.answer))}</p>
+      <p>${wrapEmailOff(escText(item.answer))}</p>
     </div>`
     )
     .join('');
@@ -387,65 +389,65 @@ function buildHomeHtml(dict) {
 
     <section class="hero">
       <h1>${headingHtml(dict, dict.meta.h1)}</h1>
-      <p class="deck-line">${esc(dict.nav.deck)}</p>
+      <p class="deck-line">${escText(dict.nav.deck)}</p>
     </section>
 
     <section class="verdict" aria-live="polite">
       <div class="verdict-figure">
-        <p class="vbox-label" id="vbox-kicker-text">${esc(fmt(V.kicker, { extraGB: num(dict, defaultSim.expanded.delta.extraGB.formatNumber(0)) }))}</p>
+        <p class="vbox-label" id="vbox-kicker-text">${escText(fmt(V.kicker, { extraGB: num(dict, defaultSim.expanded.delta.extraGB.formatNumber(0)) }))}</p>
         <p class="vbox-ratio" id="vbox-ratio" data-size="${ratioSize(divergenceRatio)}">${esc(divergenceRatio)}</p>
       </div>
       <div class="verdict-scale" role="group" aria-label="${esc(V.svgAria)}">
         <button type="button" class="vbox-choice" id="pod-sync" aria-pressed="true">
-          <span class="vbox-sub">${esc(V.syncLabel)}</span>
+          <span class="vbox-sub">${escText(V.syncLabel)}</span>
           <span class="vbox-num is-vermilion" id="pod-sync-delta">${esc(ddSyncRow.delta.formatUSD({ signed: true }))}</span>
           ${verdictBars('sync', verdictGeo)}
-          <span class="vbox-foot" id="pod-sync-note">${esc(fmt(V.overageNote, { amount: ddSyncRow.indexOverageDelta.formatUSD() }))}</span>
+          <span class="vbox-foot" id="pod-sync-note">${escText(fmt(V.overageNote, { amount: ddSyncRow.indexOverageDelta.formatUSD() }))}</span>
         </button>
         <button type="button" class="vbox-choice" id="pod-payload" aria-pressed="false">
-          <span class="vbox-sub">${esc(V.payloadLabel)}</span>
+          <span class="vbox-sub">${escText(V.payloadLabel)}</span>
           <span class="vbox-num" id="pod-payload-delta">${esc(ddPayloadRow.delta.formatUSD({ signed: true }))}</span>
           ${verdictBars('payload', verdictGeo)}
-          <span class="vbox-foot">${esc(V.zeroOverageNote)}</span>
+          <span class="vbox-foot">${escText(V.zeroOverageNote)}</span>
         </button>
-        <p class="vbox-explain">${esc(V.plainExplain)}</p>
+        <p class="vbox-explain">${escText(V.plainExplain)}</p>
       </div>
     </section>
 
     <section class="workload" aria-label="${esc(H.presetsAria)}">
       <div class="inputs-grid">
         <div class="input-block">
-          <label class="input-label" for="inp-gb">${esc(H.inputs.gbLabel)}</label>
+          <label class="input-label" for="inp-gb">${escText(H.inputs.gbLabel)}</label>
           <span class="inline-field">
             <input id="inp-gb" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.gbAria)}">
             <label class="input-unit" for="inp-gb">${esc(H.inputs.gbUnit)}</label>
           </span>
-          <p class="input-hint">${esc(H.inputs.gbHint)}</p>
+          <p class="input-hint">${escText(H.inputs.gbHint)}</p>
         </div>
         <div class="input-block">
-          <label class="input-label" for="inp-events">${esc(H.inputs.eventsLabel)}</label>
+          <label class="input-label" for="inp-events">${escText(H.inputs.eventsLabel)}</label>
           <span class="inline-field">
             <input id="inp-events" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.eventsAria)}">
             <label class="input-unit" for="inp-events">${esc(H.inputs.eventsUnit)}</label>
           </span>
-          <p class="input-hint">${esc(H.inputs.eventsHint)}</p>
+          <p class="input-hint">${escText(H.inputs.eventsHint)}</p>
         </div>
         <div class="input-block">
-          <label class="input-label" for="inp-commit">${esc(H.inputs.commitLabel)}</label>
+          <label class="input-label" for="inp-commit">${escText(H.inputs.commitLabel)}</label>
           <span class="inline-field">
             <input id="inp-commit" class="inline-input" type="text" inputmode="decimal" value="300" autocomplete="off" aria-label="${esc(H.commitAria)}">
             <label class="input-unit" for="inp-commit">${esc(H.inputs.commitUnit)}</label>
           </span>
-          <p class="input-hint">${esc(H.inputs.commitHint)}</p>
+          <p class="input-hint">${escText(H.inputs.commitHint)}</p>
         </div>
         <div class="input-block">
-          <label class="input-label" for="inp-query">${esc(H.inputs.queryLabel)}</label>
+          <label class="input-label" for="inp-query">${escText(H.inputs.queryLabel)}</label>
           <span class="inline-field">
             <input id="inp-query" class="inline-input" type="text" inputmode="decimal" value="3000" placeholder="${esc(H.unknownPlaceholder)}" autocomplete="off" aria-label="${esc(H.queryAria)}">
             <label class="input-unit" for="inp-query">${esc(H.inputs.queryUnit)}</label>
             <button type="button" id="btn-q-unknown" class="inline-unknown-btn" aria-pressed="false">${esc(H.unknownBtn)}</button>
           </span>
-          <p class="input-hint">${esc(H.inputs.queryHint)}</p>
+          <p class="input-hint">${escText(H.inputs.queryHint)}</p>
         </div>
       </div>
 
@@ -468,25 +470,25 @@ function buildHomeHtml(dict) {
     <div class="drawer-list">
     <details class="editorial-drawer" id="drawer-custom">
       <summary id="custom-spike-summary">
-        <span>${esc(bare(customSummaryText))}</span>
+        <span>${escText(bare(customSummaryText))}</span>
         <span class="drawer-action">${esc(D.editLabel)}</span>
       </summary>
       <div class="drawer-body">
         <div class="drawer-inputs">
-          <label class="drawer-field">${esc(D.windowLabel)}
+          <label class="drawer-field">${escText(D.windowLabel)}
             <input id="inp-window-h" class="inline-input" type="text" inputmode="decimal" value="24" autocomplete="off">
           </label>
-          <label class="drawer-field">${esc(D.factorLabel)}
+          <label class="drawer-field">${escText(D.factorLabel)}
             <input id="inp-factor" class="inline-input" type="text" inputmode="decimal" value="5" autocomplete="off">
           </label>
-          <label class="drawer-field">${esc(D.modeLabel)}
+          <label class="drawer-field">${escText(D.modeLabel)}
             <select id="inp-mode" class="broadsheet-select" aria-label="${esc(D.modeAria)}">
               <option value="sync" selected>${esc(D.modeSync)}</option>
               <option value="payload">${esc(D.modePayload)}</option>
               <option value="baseline">${esc(D.modeBaseline)}</option>
             </select>
           </label>
-          <label class="drawer-field">${esc(D.incQueryLabel)}
+          <label class="drawer-field">${escText(D.incQueryLabel)}
             <input id="inp-inc-query" class="inline-input" type="text" inputmode="decimal" value="3000" placeholder="${esc(D.unknownText)}" autocomplete="off">
           </label>
         </div>
@@ -494,7 +496,7 @@ function buildHomeHtml(dict) {
     </details>
       <details class="editorial-drawer glossary-drawer" id="drawer-glossary">
         <summary>
-          <span>${esc(dict.glossary.summary)}</span>
+          <span>${escText(dict.glossary.summary)}</span>
           <span class="drawer-action glossary-closed-label">${esc(dict.glossary.toggleLabel)}</span>
           <span class="drawer-action glossary-open-label">${esc(dict.glossary.closeLabel)}</span>
         </summary>
@@ -503,8 +505,8 @@ function buildHomeHtml(dict) {
             ${dict.glossary.items
               .map(
                 (g) => `<div class="glossary-item">
-              <dt>${esc(g.term)}</dt>
-              <dd>${esc(g.body)}</dd>
+              <dt>${escText(g.term)}</dt>
+              <dd>${escText(g.body)}</dd>
             </div>`
               )
               .join('')}
@@ -517,7 +519,7 @@ function buildHomeHtml(dict) {
       <section class="broadsheet-section" id="schedule-a" aria-label="${esc(L.sectionAria)}">
         <div class="sec-head">
           <h2>${headingHtml(dict, L.heading)}</h2>
-          <span class="sec-meta" id="ledger-scope-readout">${esc(scopeReadoutText)}</span>
+          <span class="sec-meta" id="ledger-scope-readout">${escText(scopeReadoutText)}</span>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(L.tableAria)}">
           <table class="print-table">
@@ -541,11 +543,11 @@ function buildHomeHtml(dict) {
             <button type="button" id="btn-copy-md" class="action-btn">${esc(L.copyMdBtn)}</button>
             <span id="md-feedback" class="copy-feedback" aria-live="polite"></span>
           </div>
-          <span class="sec-meta" id="avg-bytes-hint">${esc(avgHintText)}</span>
+          <span class="sec-meta" id="avg-bytes-hint">${escText(avgHintText)}</span>
         </div>
 
         <div id="share-panel" class="export-panel is-hidden">
-          <p class="export-panel-note"><strong>${esc(L.sharePanelTitle)}</strong> ${esc(L.sharePanelNoteBefore)}<code class="mono">#fragment</code>${esc(L.sharePanelNoteAfter)}</p>
+          <p class="export-panel-note"><strong>${esc(L.sharePanelTitle)}</strong> ${escText(L.sharePanelNoteBefore)}<code class="mono">#fragment</code>${escText(L.sharePanelNoteAfter)}</p>
           <div class="checkbox-row">
             <label class="checkbox-label"><input type="checkbox" id="chk-share-round"> ${esc(L.shareRoundLabel)}</label>
             <label class="checkbox-label"><input type="checkbox" id="chk-share-drills"> ${esc(L.shareDrillsLabel)}</label>
@@ -566,13 +568,13 @@ function buildHomeHtml(dict) {
 
     <details class="editorial-drawer" id="drawer-recommit">
       <summary id="recommit-summary">
-        <span>${esc(bare(recommitSummaryText))}</span>
+        <span>${escText(bare(recommitSummaryText))}</span>
         <span class="drawer-action">${esc(D.inspectLabel)}</span>
       </summary>
       <div class="drawer-body">
         <div id="recommit-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(D.recommitTableAria)}">
           ${recommitTableHtml}
-          <p class="readout-note">${esc(D.recommitNoteSSR)}</p>
+          <p class="readout-note">${escText(D.recommitNoteSSR)}</p>
         </div>
       </div>
     </details>
@@ -581,28 +583,28 @@ function buildHomeHtml(dict) {
       <div class="sec-head">
         <h2>${headingHtml(dict, C.heading)}</h2>
         <div class="sec-side">
-          <p class="sec-intro">${esc(C.intro)}</p>
-          <p class="sec-meta">${esc(C.meta)}</p>
+          <p class="sec-intro">${escText(C.intro)}</p>
+          <p class="sec-meta">${escText(C.meta)}</p>
         </div>
       </div>
       <figure class="crossover-figure">
-        <figcaption class="plate-title"><span>${esc(C.plateTitle)}</span><span class="plate-key">${esc(C.plateRight)}</span></figcaption>
+        <figcaption class="plate-title"><span>${escText(C.plateTitle)}</span><span class="plate-key">${escText(C.plateRight)}</span></figcaption>
         ${crossoverChart(dict, 'wide')}
         ${crossoverChart(dict, 'narrow')}
       </figure>
       <div class="tabulator-strip crossover-presets" role="group" aria-label="${esc(C.loadAria)}">
-        <button type="button" id="btn-cross-3000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: num(dict, '3,000') }))}</button>
-        <button type="button" id="btn-cross-4500" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: num(dict, '4,500') }))}</button>
-        <button type="button" id="btn-cross-6000" class="tab-key" aria-pressed="false">${esc(fmt(C.loadBtn, { q: num(dict, '6,000') }))}</button>
+        <button type="button" id="btn-cross-3000" class="tab-key" aria-pressed="false">${escText(fmt(C.loadBtn, { q: num(dict, '3,000') }))}</button>
+        <button type="button" id="btn-cross-4500" class="tab-key" aria-pressed="false">${escText(fmt(C.loadBtn, { q: num(dict, '4,500') }))}</button>
+        <button type="button" id="btn-cross-6000" class="tab-key" aria-pressed="false">${escText(fmt(C.loadBtn, { q: num(dict, '6,000') }))}</button>
       </div>
       <div id="crossover-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(C.tableAria)}">${crossoverTableHtml}</div>
-      <p class="readout-note">${esc(C.note)}</p>
+      <p class="readout-note">${escText(C.note)}</p>
     </section>
 
     <section class="broadsheet-section" id="drills-section" aria-label="${esc(dict.drills.sectionAria)}">
       <div class="sec-head">
         <h2>${headingHtml(dict, dict.drills.heading)}</h2>
-        <span class="sec-meta">${esc(dict.drills.meta)}</span>
+        <span class="sec-meta">${escText(dict.drills.meta)}</span>
       </div>
 
       <div class="broadsheet-columns">
@@ -615,15 +617,15 @@ function buildHomeHtml(dict) {
             </div>
           </div>
           <span id="nr-share-feedback" class="copy-feedback" aria-live="polite"></span>
-          <p class="drill-intro">${esc(N.intro)}</p>
+          <p class="drill-intro">${escText(N.intro)}</p>
 
           ${newRelicChart(dict)}
 
           <div class="tabulator-strip" role="group" aria-label="${esc(N.presetsAria)}">
-            <button type="button" class="tab-key" id="btn-nr-5" aria-pressed="true">${esc(N.p5)}</button>
-            <button type="button" class="tab-key" id="btn-nr-6-std" data-tone="cliff" aria-pressed="false">${esc(N.p6Std)}</button>
-            <button type="button" class="tab-key" id="btn-nr-5-core" aria-pressed="false">${esc(N.p5Core)}</button>
-            <button type="button" class="tab-key" id="btn-nr-6-pro" aria-pressed="false">${esc(N.p6Pro)}</button>
+            <button type="button" class="tab-key" id="btn-nr-5" aria-pressed="true">${escText(N.p5)}</button>
+            <button type="button" class="tab-key" id="btn-nr-6-std" data-tone="cliff" aria-pressed="false">${escText(N.p6Std)}</button>
+            <button type="button" class="tab-key" id="btn-nr-5-core" aria-pressed="false">${escText(N.p5Core)}</button>
+            <button type="button" class="tab-key" id="btn-nr-6-pro" aria-pressed="false">${escText(N.p6Pro)}</button>
           </div>
 
           <div class="stepper-bar">
@@ -650,9 +652,9 @@ function buildHomeHtml(dict) {
           <div class="drill-readout" id="nr-output">
             <div class="readout-top">
               <span class="readout-big" id="nr-output-main">${esc(nr5.total.formatUSD())} ${esc(N.perMo)}</span>
-              <span class="status-mark">${esc(fmt(N.stdTag, { full: 5, core: 0 }))}</span>
+              <span class="status-mark">${escText(fmt(N.stdTag, { full: 5, core: 0 }))}</span>
             </div>
-            <div class="readout-note">${esc(fmt(N.stdNoteSSR, { formula: nr5.formulaText }))}<strong>$455.00</strong>.</div>
+            <div class="readout-note">${escText(fmt(N.stdNoteSSR, { formula: nr5.formulaText }))}<strong>$455.00</strong>.</div>
           </div>
 
           <details class="formula-toggle">
@@ -670,7 +672,7 @@ function buildHomeHtml(dict) {
             </div>
           </div>
           <span id="gf-share-feedback" class="copy-feedback" aria-live="polite"></span>
-          <p class="drill-intro">${esc(G.intro)}</p>
+          <p class="drill-intro">${escText(G.intro)}</p>
 
           ${grafanaChart(dict, grafanaGeometry(8000, 0))}
 
@@ -710,7 +712,7 @@ function buildHomeHtml(dict) {
               </div>
             </div>
             <div class="readout-note" id="gf-formula-note">
-              ${esc(
+              ${escText(
                 fmt(G.formulaNoteSSR, {
                   formula: grafanaFormulaText(dict, gf60, schema.drills.grafanaDpm.includedDpmPerSeries),
                   cost: gf60.illustrativeFirstTierUSD.formatUSD(),
@@ -734,19 +736,19 @@ function buildHomeHtml(dict) {
       <div class="sec-head">
         <h2>${headingHtml(dict, B.heading)}</h2>
         <div class="sec-side">
-          <p class="sec-intro">${esc(B.intro)}</p>
-          <p class="sec-meta" id="bs-scope-meta">${esc(bsMetaText)}</p>
+          <p class="sec-intro">${escText(B.intro)}</p>
+          <p class="sec-meta" id="bs-scope-meta">${escText(bsMetaText)}</p>
         </div>
       </div>
       <div class="bs-controls">
-        <label class="drawer-field">${esc(B.inputLabel)}
+        <label class="drawer-field">${escText(B.inputLabel)}
           <input id="inp-bs-gb" class="inline-input" type="text" inputmode="decimal" value="303" autocomplete="off">
         </label>
-        <span class="sec-meta">${esc(B.inputHint)}</span>
+        <span class="sec-meta">${escText(B.inputHint)}</span>
       </div>
       <div id="bs-output" class="table-wrap" tabindex="0" role="region" aria-label="${esc(B.tableAria)}">
         ${betterStackTable(bs303, dict)}
-        <p class="readout-note">${esc(B.unverifiedNote)}</p>
+        <p class="readout-note">${escText(B.unverifiedNote)}</p>
       </div>
       <details class="formula-toggle">
         <summary>${esc(bare(B.sourcesToggle))}</summary>
@@ -790,8 +792,8 @@ function buildMethodologyHtml(dict) {
           { html: `<span class="v-name">${esc(c.vendor)}</span>`, cls: 'row-key' },
           { html: esc(locRow.placement) },
           { html: `<span class="status-mark" data-status="${esc(c.status)}">${esc(statusLabel(dict, c.status))}</span>` },
-          { html: esc(locRow.included) },
-          { html: esc(locRow.excluded) }
+          { html: escText(locRow.included) },
+          { html: escText(locRow.excluded) }
         ]
       };
     }),
@@ -834,7 +836,7 @@ function buildMethodologyHtml(dict) {
     .map(
       (code) => `<tr>
                 <td class="status-ledger-k" data-status="${esc(code)}">${esc(statusLabel(dict, code))}</td>
-                <td>${esc(M.s1StatusDescs[code])}</td>
+                <td>${escText(M.s1StatusDescs[code])}</td>
               </tr>`
     )
     .join('');
@@ -846,7 +848,7 @@ function buildMethodologyHtml(dict) {
   const bodyHtml = `
     <section class="method-hero">
       <h1>${headingHtml(dict, M.heroH1)}</h1>
-      <p>${esc(M.heroDesc)}</p>
+      <p>${escText(M.heroDesc)}</p>
     </section>
 
     <div class="method-layout">
@@ -864,7 +866,7 @@ function buildMethodologyHtml(dict) {
             <span class="sec-meta">${esc(fmt(M.s1Meta, { engine: schema.engine, rev: schema.revision }))}</span>
           </div>
           <div class="editorial-prose">
-            <p>${esc(M.s1ProseBefore)}<code class="mono">linear</code>, <code class="mono">commitOverage</code>, <code class="mono">floorSpend</code>${esc(M.s1ProseAnd)}<code class="mono">sum</code>${esc(M.s1ProseEnd)}</p>
+            <p>${escText(M.s1ProseBefore)}<code class="mono">linear</code>, <code class="mono">commitOverage</code>, <code class="mono">floorSpend</code>${escText(M.s1ProseAnd)}<code class="mono">sum</code>${escText(M.s1ProseEnd)}</p>
           </div>
           <table class="status-ledger" aria-label="${esc(M.s1StatusAria)}">
             <tbody>
@@ -872,7 +874,7 @@ function buildMethodologyHtml(dict) {
             </tbody>
           </table>
           <div class="editorial-prose">
-            <p><strong>${esc(M.s1SelfHostedStrong)}</strong>${esc(M.s1SelfHostedText)}</p>
+            <p><strong>${escText(M.s1SelfHostedStrong)}</strong>${escText(M.s1SelfHostedText)}</p>
           </div>
         </section>
 
