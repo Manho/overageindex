@@ -30,12 +30,13 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
   '.png': 'image/png',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4'
 };
 
 const COMMON_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff'
 };
@@ -72,14 +73,18 @@ export function createPreviewServer({ rootDir = distDir, logFile = '' } = {}) {
       const notFoundPath = resolve(rootDir, '404.html');
       const body = existsSync(notFoundPath) ? readFileSync(notFoundPath) : Buffer.from('404 Not Found');
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', ...COMMON_HEADERS });
-      res.end(body);
+      res.end(req.method === 'HEAD' ? undefined : body);
       return;
     }
 
     const ext = extname(filePath);
     const body = readFileSync(filePath);
     const contentType = MIME[ext] || 'application/octet-stream';
-    const headers = { 'Content-Type': contentType, ...COMMON_HEADERS };
+    const headers = {
+      'Content-Type': contentType,
+      'Accept-Ranges': 'bytes',
+      ...COMMON_HEADERS
+    };
     if (pathname === '/favicon.svg') {
       const m = body.toString('utf8').match(/<style>([\s\S]*?)<\/style>/);
       if (m) {
@@ -89,8 +94,29 @@ export function createPreviewServer({ rootDir = distDir, logFile = '' } = {}) {
           `default-src 'none'; style-src 'sha256-${hash}'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`;
       }
     }
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader)) {
+      const [startStr, endStr] = rangeHeader.replace('bytes=', '').split('-');
+      const total = body.length;
+      const start = startStr === '' ? Math.max(0, total - Number(endStr)) : Number(startStr);
+      const end = endStr === '' ? total - 1 : Math.min(total - 1, Number(endStr));
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+        res.writeHead(416, { 'Content-Range': `bytes */${total}`, ...COMMON_HEADERS });
+        res.end();
+        return;
+      }
+      const chunk = body.subarray(start, end + 1);
+      headers['Content-Range'] = `bytes ${start}-${end}/${total}`;
+      headers['Content-Length'] = String(chunk.length);
+      res.writeHead(206, headers);
+      res.end(req.method === 'HEAD' ? undefined : chunk);
+      return;
+    }
+
+    headers['Content-Length'] = String(body.length);
     res.writeHead(200, headers);
-    res.end(body);
+    res.end(req.method === 'HEAD' ? undefined : body);
   });
 }
 

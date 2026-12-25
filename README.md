@@ -10,7 +10,7 @@
 Deterministic 30-day cloud log bill & incident spike simulator across three offline-verifiable surfaces — Static Web, Agent-Aware CLI (`npx overageindex`), and Local Stdio MCP Server (`npx overageindex mcp`) — powered by one locked BigInt rational engine and `data/pricing-schemas.json`.
 
 - **Zero runtime dependencies**: pure Node.js (`>= 18`) ESM.
-- **100% offline & zero telemetry**: no outbound network requests in CLI or MCP mode; strict `connect-src 'none'` CSP on the static web pages.
+- **100% offline & zero telemetry**: no outbound network requests in CLI or MCP mode; strict `connect-src 'none'` CSP on the static web pages (including the optional on-demand 33-second audit walkthrough film at [overageindex.com](https://overageindex.com/)).
 - **Exact cent-level math**: BigInt rational fractions with half-up cent rounding at display only.
 - **Honest boundaries**: refuses OpenObserve totals when query scan GB is unknown, refuses New Relic Standard > 5 Full Users (`over_limit`), and marks Better Stack retention & 30-day totals `Unverified`.
 

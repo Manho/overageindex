@@ -404,6 +404,162 @@ code.mono {
   text-wrap: balance;
 }
 
+.hero-film-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 18px;
+}
+
+.film-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px 0 13px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--r);
+  background: var(--paper-press);
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 90ms var(--ease);
+}
+
+.film-trigger:hover {
+  border-color: var(--ink-primary);
+  background: var(--paper-tint);
+}
+
+.film-trigger:active {
+  transform: translateY(1px);
+}
+
+.film-play-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--rule-hair);
+  border-radius: 50%;
+  background: var(--paper-ground);
+  flex: none;
+}
+
+.film-play-glyph svg {
+  display: block;
+  fill: var(--ink-vermilion);
+  transform: translateX(0.5px);
+}
+
+.film-trigger-note {
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ---------- Audit Film Cinema Modal (<dialog>) ---------- */
+
+.film-dialog {
+  width: min(960px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--rule-heavy);
+  border-radius: var(--r);
+  background: var(--paper-press);
+  color: var(--ink-primary);
+  overflow: auto;
+}
+
+.film-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.film-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.film-dialog::backdrop {
+  background: rgba(28, 25, 23, 0.78);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.film-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--rule-hair);
+  background: var(--paper-ground);
+}
+
+.film-dialog-heading {
+  min-width: 0;
+}
+
+.film-dialog-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.film-dialog-meta {
+  margin-top: 4px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.film-dialog-form {
+  flex: none;
+  margin: 0;
+}
+
+.film-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--r);
+  background: var(--paper-press);
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+}
+
+.film-close-btn:hover {
+  border-color: var(--ink-primary);
+  background: var(--paper-tint);
+}
+
+.film-stage {
+  background: #141210;
+  line-height: 0;
+}
+
+.film-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100dvh - 140px);
+  background: #141210;
+}
+
 .verdict {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -2243,6 +2399,25 @@ a[href^="mailto"] {
     font-size: 16px;
     line-height: 1.6;
     white-space: normal;
+  }
+
+  .hero-film-row {
+    gap: 6px 12px;
+    margin-top: 14px;
+  }
+
+  .film-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .film-dialog-head {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .film-dialog-title {
+    font-size: 17px;
   }
 
   .verdict {

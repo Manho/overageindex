@@ -28,6 +28,16 @@ const fr = {
     edition: 'Scénario d’exemple · Tarifs publics officiels · Vérifié le {verifiedAt}',
     deck: 'Estimez ce qu’un déploiement raté ou une tempête de retries ajoute à une facture de logs consultables 30 jours sur Datadog, OpenObserve et SigNoz.'
   },
+  film: {
+    triggerLabel: 'Voir la démo (33 s)',
+    triggerNote: 'MP4 même origine · chargé au clic uniquement',
+    dialogTitle: 'Aperçu en 33 secondes du pic de facturation',
+    dialogMeta: 'Scénario 01 · écart de 38,5× · chargé localement, zéro télémétrie',
+    closeLabel: 'Fermer',
+    closeAria: 'Fermer la fenêtre de la vidéo de démonstration',
+    videoAria: 'Vidéo de démonstration OverageIndex de 33 secondes',
+    noSupport: 'Votre navigateur ne prend pas en charge la lecture MP4 intégrée.'
+  },
   hero: {
     inputs: {
       gbLabel: 'Volume mensuel normal de logs',

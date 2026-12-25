@@ -248,7 +248,7 @@ function renderLayout({
 }) {
   const canonicalUrl = `${SITE.origin}${canonicalPath}`;
   const cspMeta =
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'";
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'";
   const hreflangHtml = noindex ? '' : renderHreflangHead(pageKind);
   const editionHtml = esc(dict.nav.edition).replace(
     '{verifiedAt}',
@@ -322,12 +322,17 @@ function buildHomeHtml(dict) {
 
   const L = dict.ledger;
   const H = dict.hero;
+  const F = dict.film;
   const V = dict.verdict;
   const D = dict.drawers;
   const C = dict.crossover;
   const N = dict.drills.nr;
   const G = dict.drills.gf;
   const B = dict.betterStack;
+  const videoSrc =
+    dict.meta.slug === 'zh-cn' || dict.meta.slug === 'zh-tw'
+      ? '/assets/video/overageindex-promo-16x9-zh.mp4'
+      : '/assets/video/overageindex-promo-16x9-en.mp4';
 
   const preRenderedRows = ledgerRows({
     sim: defaultSim,
@@ -390,6 +395,13 @@ function buildHomeHtml(dict) {
     <section class="hero">
       <h1>${headingHtml(dict, dict.meta.h1)}</h1>
       <p class="deck-line">${escText(dict.nav.deck)}</p>
+      <div class="hero-film-row">
+        <button type="button" id="btn-watch-film" class="film-trigger" data-video-src="${esc(videoSrc)}" aria-haspopup="dialog" aria-controls="promo-video-dialog">
+          <span class="film-play-glyph" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><polygon points="2,1 11,6 2,11"/></svg></span>
+          <span>${escText(F.triggerLabel)}</span>
+        </button>
+        <span class="film-trigger-note">${escText(F.triggerNote)}</span>
+      </div>
     </section>
 
     <section class="verdict" aria-live="polite">
@@ -765,6 +777,21 @@ function buildHomeHtml(dict) {
         ${faqHtml}
       </div>
     </section>
+
+    <dialog id="promo-video-dialog" class="film-dialog" closedby="any" aria-labelledby="promo-video-title">
+      <div class="film-dialog-head">
+        <div class="film-dialog-heading">
+          <h2 id="promo-video-title" class="film-dialog-title">${escText(F.dialogTitle)}</h2>
+          <p class="film-dialog-meta">${escText(F.dialogMeta)}</p>
+        </div>
+        <form method="dialog" class="film-dialog-form">
+          <button type="submit" id="btn-close-film" class="film-close-btn" aria-label="${esc(F.closeAria)}" autofocus>${esc(F.closeLabel)}</button>
+        </form>
+      </div>
+      <div class="film-stage">
+        <video id="promo-video-player" class="film-video" controls playsinline preload="none" width="1920" height="1080" aria-label="${esc(F.videoAria)}">${escText(F.noSupport)}</video>
+      </div>
+    </dialog>
   `;
 
   return renderLayout({
@@ -1214,7 +1241,7 @@ function buildHeadersFile() {
   Content-Type: application/json; charset=utf-8
 
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 
@@ -1277,12 +1304,18 @@ writeFileSync(resolve(dist, '_headers'), buildHeadersFile(), 'utf8');
 writeFileSync(resolve(dist, `${SITE.indexNowKey}.txt`), `${SITE.indexNowKey}\n`, 'utf8');
 writeFileSync(resolve(dist, 'pricing-schemas.json'), JSON.stringify(schema, null, 2) + '\n', 'utf8');
 
-// Copy CSS, icons & client-side engine modules + embedded schema constant + per-locale i18n bundles (zero runtime fetch!)
+// Copy CSS, icons, promo videos & client-side engine modules + embedded schema constant + per-locale i18n bundles (zero runtime fetch!)
 copyFileSync(resolve(root, 'src/site/styles.css'), resolve(dist, 'assets/styles.css'));
 copyFileSync(resolve(root, 'assets/og-card.png'), resolve(dist, 'assets/og-card.png'));
 copyFileSync(resolve(root, 'assets/favicon.svg'), resolve(dist, 'favicon.svg'));
 copyFileSync(resolve(root, 'assets/favicon-32x32.png'), resolve(dist, 'favicon-32x32.png'));
 copyFileSync(resolve(root, 'assets/apple-touch-icon.png'), resolve(dist, 'apple-touch-icon.png'));
+const videoSrcDir = resolve(root, 'assets/video');
+const videoDistDir = resolve(dist, 'assets/video');
+mkdirSync(videoDistDir, { recursive: true });
+for (const file of readdirSync(videoSrcDir).filter((name) => name.endsWith('.mp4')).sort()) {
+  copyFileSync(resolve(videoSrcDir, file), resolve(videoDistDir, file));
+}
 for (const mod of ['decimal.mjs', 'core.mjs', 'drills.mjs', 'fragment.mjs', 'markdown.mjs']) {
   copyFileSync(resolve(root, `src/engine/${mod}`), resolve(dist, `assets/js/${mod}`));
 }
@@ -1290,6 +1323,7 @@ copyFileSync(resolve(root, 'src/site/render.mjs'), resolve(dist, 'assets/js/rend
 copyFileSync(resolve(root, 'src/site/scenarios.mjs'), resolve(dist, 'assets/js/scenarios.mjs'));
 copyFileSync(resolve(root, 'src/site/markdown-i18n.mjs'), resolve(dist, 'assets/js/markdown-i18n.mjs'));
 copyFileSync(resolve(root, 'src/site/lang-switch.mjs'), resolve(dist, 'assets/js/lang-switch.mjs'));
+copyFileSync(resolve(root, 'src/site/promo-video.mjs'), resolve(dist, 'assets/js/promo-video.mjs'));
 copyFileSync(resolve(root, 'src/site/app.mjs'), resolve(dist, 'assets/js/app.mjs'));
 copyFileSync(resolve(root, 'src/i18n/format.mjs'), resolve(dist, 'assets/js/i18n/format.mjs'));
 

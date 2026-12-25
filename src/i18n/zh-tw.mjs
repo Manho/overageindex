@@ -28,6 +28,16 @@ const zhTW = {
     edition: '情境試算 · 依據原廠公開牌價 · {verifiedAt} 核對',
     deck: '算清一次線上事故或重試風暴，會讓 30 天可查雲端日誌月帳單在 Datadog、OpenObserve 與 SigNoz 上多付多少錢。'
   },
+  film: {
+    triggerLabel: '33 秒看懂帳單暴漲',
+    triggerNote: '同源 MP4 · 按下後才載入',
+    dialogTitle: '33 秒看懂雲端日誌帳單暴漲',
+    dialogMeta: '情境 01 · 38.5× 費用落差 · 零遙測',
+    closeLabel: '關閉',
+    closeAria: '關閉示範影片視窗',
+    videoAria: 'OverageIndex 33 秒帳單暴漲示範影片',
+    noSupport: '目前的瀏覽器無法直接播放 MP4 影片。'
+  },
   hero: {
     inputs: {
       gbLabel: '平時每月日誌量',

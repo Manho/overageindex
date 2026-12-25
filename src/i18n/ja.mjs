@@ -28,6 +28,16 @@ const ja = {
     edition: '試算サンプル · 公式公開定価 · {verifiedAt} 確認',
     deck: '1回の障害やリトライ嵐で、30日間検索できるクラウドログの月額請求が Datadog・OpenObserve・SigNoz でどれだけ増えるかを比較します。'
   },
+  film: {
+    triggerLabel: '33秒でわかる請求急増デモ',
+    triggerNote: '同一オリジン MP4 · クリック時のみ読込',
+    dialogTitle: '33秒でわかるログ請求急増の仕組み',
+    dialogMeta: 'シナリオ 01 · 38.5× の差 · 同一オリジン再生・外部送信ゼロ',
+    closeLabel: '閉じる',
+    closeAria: 'デモ動画ダイアログを閉じる',
+    videoAria: 'OverageIndex 33秒デモ動画',
+    noSupport: 'お使いのブラウザはインライン MP4 再生に対応していません。'
+  },
   hero: {
     inputs: {
       gbLabel: '通常月のログ容量',

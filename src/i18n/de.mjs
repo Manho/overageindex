@@ -28,6 +28,16 @@ const de = {
     edition: 'Beispielszenario · Offizielle Listenpreise · Geprüft {verifiedAt}',
     deck: 'Was ein fehlerhafter Deploy oder Retry-Sturm auf eine 30-Tage-Logrechnung bei Datadog, OpenObserve und SigNoz aufschlägt.'
   },
+  film: {
+    triggerLabel: '33-Sek.-Audit-Film ansehen',
+    triggerNote: 'Same-Origin-MP4 · lädt erst per Klick',
+    dialogTitle: '33-Sekunden-Überblick zum Kosten-Spike',
+    dialogMeta: 'Szenario 01 · 38,5× Unterschied · lokal geladen, null Telemetrie',
+    closeLabel: 'Schließen',
+    closeAria: 'Audit-Film-Dialog schließen',
+    videoAria: 'OverageIndex 33-Sekunden-Audit-Video',
+    noSupport: 'Ihr Browser unterstützt keine eingebettete MP4-Wiedergabe.'
+  },
   hero: {
     inputs: {
       gbLabel: 'Normales Log-Volumen pro Monat',

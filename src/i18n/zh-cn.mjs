@@ -28,6 +28,16 @@ const zhCN = {
     edition: '示例测算 · 基于厂商官网公开价 · {verifiedAt} 核对',
     deck: '算清一次线上故障或重试风暴，会让 30 天可查云日志月账单在 Datadog、OpenObserve 和 SigNoz 上多花多少钱。'
   },
+  film: {
+    triggerLabel: '33 秒看懂账单暴涨',
+    triggerNote: '同源 MP4 · 点击后才加载',
+    dialogTitle: '33 秒看懂云日志账单暴涨',
+    dialogMeta: '场景 01 · 38.5× 费用差距 · 零外发请求',
+    closeLabel: '关闭',
+    closeAria: '关闭演示视频窗口',
+    videoAria: 'OverageIndex 33 秒账单暴涨演示视频',
+    noSupport: '当前浏览器不支持内联播放 MP4 视频。'
+  },
   hero: {
     inputs: {
       gbLabel: '平时每月日志量',
