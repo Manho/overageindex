@@ -22,7 +22,7 @@ import {
 } from '../src/engine/drills.mjs';
 import { SITE } from '../src/site/config.mjs';
 import { WORKLOAD_SCENARIOS } from '../src/site/scenarios.mjs';
-import { TOPIC_NAV, NETWORK_PATTERN_SOURCE, buildTopicPages } from '../src/site/topics.mjs';
+import { TOPIC_GROUPS, TOPIC_NAV, NETWORK_PATTERN_SOURCE, buildTopicPages } from '../src/site/topics.mjs';
 import { createMcpHandler } from '../src/mcp/server.mjs';
 import {
   esc,
@@ -211,12 +211,23 @@ function renderSocialMeta({ title, description, canonicalUrl }) {
 // Topic pages exist only in English, so only English pages link to them.
 function renderTopicLinks(dict, currentPath) {
   if (dict.meta.slug !== 'en') return '';
-  const links = TOPIC_NAV.map(
-    (t) => `<a href="${esc(t.path)}"${t.path === currentPath ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`
-  ).join('\n        ');
+  const groupsHtml = TOPIC_GROUPS.map((group) => {
+    const items = group.items
+      .map(
+        (t) =>
+          `<li><a href="${esc(t.path)}"${t.path === currentPath ? ' aria-current="page"' : ''}>${esc(t.label)}</a></li>`
+      )
+      .join('\n          ');
+    return `<div class="footer-topic-group">
+        <p class="footer-topic-heading">${esc(group.heading)}</p>
+        <ul>
+          ${items}
+        </ul>
+      </div>`;
+  }).join('\n      ');
   return `
-      <nav class="footer-links footer-topics" aria-label="Topic pages">
-        ${links}
+      <nav class="footer-topics" aria-label="Topic pages">
+      ${groupsHtml}
       </nav>`;
 }
 

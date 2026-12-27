@@ -41,7 +41,22 @@ const TOPIC_FILES = [
   'datadog-log-indexing-cost/index.html',
   'new-relic-full-user-pricing/index.html',
   'observability-cost-mcp-server/index.html',
-  'pricing-changes/index.html'
+  'pricing-changes/index.html',
+  'datadog-vs-signoz-log-pricing/index.html',
+  'datadog-vs-openobserve-log-pricing/index.html',
+  'openobserve-vs-signoz-log-pricing/index.html',
+  'datadog-vs-better-stack-log-pricing/index.html',
+  'datadog-vs-new-relic-vs-grafana-billing-cliffs/index.html',
+  'grafana-cloud-dpm-pricing/index.html',
+  'signoz-minimum-spend-pricing/index.html',
+  'openobserve-query-scan-pricing/index.html',
+  'better-stack-regional-log-pricing/index.html',
+  'datadog-log-commitment-overage/index.html',
+  'why-honeycomb-axiom-clickhouse-are-excluded/index.html',
+  'log-spike-incident-cost/index.html',
+  'new-relic-seat-audit-checklist/index.html',
+  'observability-bill-audit-checklist/index.html',
+  'ci-observability-cost-gate/index.html'
 ];
 
 // The project's own repository and package page may be linked from the MCP page and nowhere else.
@@ -55,6 +70,7 @@ const BANNED_SUBSTRINGS = [
   'cuelock',
   'contactsheet',
   'rivetcards',
+  'subpip',
   'aggregateRating',
   'Stripe',
   'Creem',
@@ -242,6 +258,9 @@ test('404.html noindex, sitemap.xml direct 200 paths, robots.txt repeated Disall
   const headers = readFileSync(resolve(dist, '_headers'), 'utf8');
   assert.ok(headers.includes('/llms.txt\n  Content-Type: text/plain; charset=utf-8'));
   assert.ok(headers.includes("connect-src 'none'"));
+
+  const langJs = readFileSync(resolve(root, 'src/site/lang-switch.mjs'), 'utf8');
+  assert.equal(/\.style\./.test(langJs), false, 'lang-switch.mjs must not mutate .style.* under strict style-src self CSP');
 
   const wrangler = JSON.parse(readFileSync(resolve(root, 'wrangler.jsonc'), 'utf8'));
   assert.equal(wrangler.assets.not_found_handling, '404-page');

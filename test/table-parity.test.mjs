@@ -9,24 +9,44 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const schema = JSON.parse(readFileSync(resolve(root, 'data/pricing-schemas.json'), 'utf8'));
 const LOCALES = ['', 'zh-cn/', 'zh-tw/', 'ja/', 'ko/', 'de/', 'es/', 'fr/'];
+const TOPIC_PAGES = [
+  'datadog-log-indexing-cost/',
+  'new-relic-full-user-pricing/',
+  'observability-cost-mcp-server/',
+  'pricing-changes/',
+  'datadog-vs-signoz-log-pricing/',
+  'datadog-vs-openobserve-log-pricing/',
+  'openobserve-vs-signoz-log-pricing/',
+  'datadog-vs-better-stack-log-pricing/',
+  'datadog-vs-new-relic-vs-grafana-billing-cliffs/',
+  'grafana-cloud-dpm-pricing/',
+  'signoz-minimum-spend-pricing/',
+  'openobserve-query-scan-pricing/',
+  'better-stack-regional-log-pricing/',
+  'datadog-log-commitment-overage/',
+  'why-honeycomb-axiom-clickhouse-are-excluded/',
+  'log-spike-incident-cost/',
+  'new-relic-seat-audit-checklist/',
+  'observability-bill-audit-checklist/',
+  'ci-observability-cost-gate/'
+];
 
-test('Every table row has one cell per column header on all 16 pages', () => {
+test('Every table row has one cell per column header on all 35 canonical pages', () => {
   let tables = 0;
-  for (const locale of LOCALES) {
-    for (const page of ['', 'methodology/']) {
-      const html = readFileSync(resolve(root, 'dist', `${locale}${page}index.html`), 'utf8');
-      for (const [table] of html.matchAll(/<table[\s\S]*?<\/table>/g)) {
-        const head = table.match(/<thead[\s\S]*?<\/thead>/);
-        if (!head) continue;
-        tables++;
-        const columns = head[0].match(/<th\b/g).length;
-        for (const [row] of table.slice(table.indexOf('<tbody')).matchAll(/<tr\b[\s\S]*?<\/tr>/g)) {
-          assert.equal(row.match(/<t[dh]\b/g).length, columns, `${locale}${page}: ${row.slice(0, 160)}`);
-        }
+  const targets = [...LOCALES.flatMap((l) => [`${l}`, `${l}methodology/`]), ...TOPIC_PAGES];
+  for (const rel of targets) {
+    const html = readFileSync(resolve(root, 'dist', `${rel}index.html`), 'utf8');
+    for (const [table] of html.matchAll(/<table[\s\S]*?<\/table>/g)) {
+      const head = table.match(/<thead[\s\S]*?<\/thead>/);
+      if (!head) continue;
+      tables++;
+      const columns = head[0].match(/<th\b/g).length;
+      for (const [row] of table.slice(table.indexOf('<tbody')).matchAll(/<tr\b[\s\S]*?<\/tr>/g)) {
+        assert.equal(row.match(/<t[dh]\b/g).length, columns, `${rel}: ${row.slice(0, 160)}`);
       }
     }
   }
-  assert.ok(tables >= 16, `expected tables on every page, found ${tables}`);
+  assert.ok(tables >= 40, `expected tables across canonical and topic pages, found ${tables}`);
 });
 
 test('Methodology source table names the vendor of every pricing source in all 8 locales', () => {

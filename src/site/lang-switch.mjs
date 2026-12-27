@@ -1,8 +1,61 @@
-// Progressive enhancement for the static <details class="lang-switcher"> menu.
+// Progressive enhancement for the static <details class="lang-switcher"> menu and topic code-copy buttons.
 // Preserves window.location.hash (#v=1&...) seamlessly when switching between locales,
-// and closes the archival dropdown on outside click or Escape key. Zero network requests.
+// closes the archival dropdown on outside click or Escape key, and copies CLI/MCP snippets locally.
+// Zero network requests; zero inline style mutations.
+
+function copyTextFallback(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.className = 'sr-copy-buffer';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+export function initCodeCopy() {
+  const buttons = document.querySelectorAll('.code-copy-btn');
+  for (const btn of buttons) {
+    if (btn.dataset.copyBound === '1') continue;
+    btn.dataset.copyBound = '1';
+    btn.addEventListener('click', async () => {
+      const block = btn.closest('.code-block');
+      const codeEl = block ? block.querySelector('pre code') : null;
+      const feedback = block ? block.querySelector('.copy-feedback') : null;
+      if (!codeEl) return;
+      const raw = codeEl.textContent || '';
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(raw);
+          copied = true;
+        } catch {
+          copied = copyTextFallback(raw);
+        }
+      } else {
+        copied = copyTextFallback(raw);
+      }
+      if (feedback) {
+        feedback.textContent = copied ? '' : 'Select text to copy';
+      }
+      btn.textContent = copied ? 'Copied' : 'Copy';
+      window.setTimeout(() => {
+        btn.textContent = 'Copy';
+        if (feedback) feedback.textContent = '';
+      }, 2000);
+    });
+  }
+}
 
 export function initLangSwitcher() {
+  initCodeCopy();
   const switcher = document.querySelector('.lang-switcher');
   if (!switcher || switcher.dataset.langBound === '1') return;
   switcher.dataset.langBound = '1';
@@ -49,7 +102,7 @@ export function initLangSwitcher() {
   });
 }
 
-// Auto-boot on non-simulator pages (e.g. /methodology/) when loaded directly
+// Auto-boot on non-simulator pages (e.g. /methodology/ and topic pages) when loaded directly
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initLangSwitcher);
 } else {

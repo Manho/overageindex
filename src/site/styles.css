@@ -2202,9 +2202,100 @@ a[href^="mailto"] {
   width: 28%;
 }
 
+.code-block {
+  margin-top: 18px;
+}
+
+.code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule-hair);
+  border-bottom: 0;
+  background: var(--paper-tint);
+}
+
+.code-label {
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.code-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--r);
+  background: var(--paper-press);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+}
+
+.code-copy-btn:hover {
+  border-color: var(--ink-primary);
+  background: var(--paper-ground);
+}
+
+.code-block .archival-code {
+  margin-top: 0;
+}
+
+.sr-copy-buffer {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
 .footer-topics {
-  padding-top: 8px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 48px;
+  padding-top: 20px;
   border-top: 1px solid var(--rule-hair);
+}
+
+.footer-topic-heading {
+  margin-bottom: 8px;
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.footer-topic-group ul {
+  display: grid;
+  gap: 2px;
+}
+
+.footer-topic-group a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.footer-topic-group a[aria-current="page"] {
+  color: var(--ink-primary);
+  font-weight: 600;
 }
 
 /* ---------- 404 ---------- */
@@ -2351,7 +2442,8 @@ a[href^="mailto"] {
     position: static;
   }
 
-  .broadsheet-footer {
+  .broadsheet-footer,
+  .footer-topics {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2704,6 +2796,10 @@ a[href^="mailto"] {
 
   .topic-rows {
     margin-top: 28px;
+  }
+
+  .topic-row-num {
+    font-size: 25px;
   }
 
   .topic-sheet .archival-code {

@@ -1,135 +1,79 @@
-// Four English-only topic pages. Every dollar amount, multiplier, date, revision, deep link and
-// source below is computed from the pricing schema and the engine when the site is built.
+// Nineteen English-only topic pages (4 core + 15 comparison, billing cliff, and audit guides).
+// Every dollar amount, multiplier, date, revision, deep link and source below is computed from
+// the pricing schema and the engine when the site is built.
 // Nothing here reads files or the clock: the same inputs always render the same bytes.
 
 import { computeNextMonthRecommit, simulateHotLogs } from '../engine/core.mjs';
 import { Rat } from '../engine/decimal.mjs';
 import { evaluateNewRelicSeats } from '../engine/drills.mjs';
-import { serializeFragment } from '../engine/fragment.mjs';
 import { SITE } from './config.mjs';
-import { BAR_W, esc, escText, refTable, verdictRatio, ratioSize } from './render.mjs';
+import { esc, escText, verdictRatio } from './render.mjs';
 import { WORKLOAD_SCENARIOS } from './scenarios.mjs';
+import {
+  actions,
+  bar,
+  code,
+  count,
+  deepLink,
+  external,
+  faqSection,
+  figure,
+  figureRow,
+  fragmentFor,
+  listOf,
+  prose,
+  qty,
+  relatedSection,
+  scopeSection,
+  section,
+  sheet,
+  signed,
+  sourceSection,
+  table,
+  usd
+} from './topic-helpers.mjs';
+import { buildComparisonPages } from './topics-comparisons.mjs';
+import { buildCliffPages } from './topics-cliffs.mjs';
+import { buildAuditPages } from './topics-audits.mjs';
 
-export const TOPIC_NAV = Object.freeze([
-  { path: '/datadog-log-indexing-cost/', label: 'Datadog log indexing cost' },
-  { path: '/new-relic-full-user-pricing/', label: 'New Relic full user pricing' },
-  { path: '/observability-cost-mcp-server/', label: 'MCP server and CLI' },
-  { path: '/pricing-changes/', label: 'Rate card revisions' }
+export const TOPIC_GROUPS = Object.freeze([
+  Object.freeze({
+    heading: 'Vendor comparisons',
+    items: Object.freeze([
+      { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz logs' },
+      { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve logs' },
+      { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz logs' },
+      { path: '/datadog-vs-better-stack-log-pricing/', label: 'Datadog vs Better Stack logs' },
+      { path: '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', label: 'Datadog vs New Relic vs Grafana cliffs' }
+    ])
+  }),
+  Object.freeze({
+    heading: 'Billing cliffs and meters',
+    items: Object.freeze([
+      { path: '/datadog-log-indexing-cost/', label: 'Datadog log indexing cost' },
+      { path: '/datadog-log-commitment-overage/', label: 'Datadog commitment overage' },
+      { path: '/new-relic-full-user-pricing/', label: 'New Relic full user pricing' },
+      { path: '/grafana-cloud-dpm-pricing/', label: 'Grafana Cloud DPM pricing' },
+      { path: '/signoz-minimum-spend-pricing/', label: 'SigNoz minimum spend floor' },
+      { path: '/openobserve-query-scan-pricing/', label: 'OpenObserve query scan pricing' },
+      { path: '/better-stack-regional-log-pricing/', label: 'Better Stack regional ingest' },
+      { path: '/why-honeycomb-axiom-clickhouse-are-excluded/', label: 'Excluded and deferred vendors' }
+    ])
+  }),
+  Object.freeze({
+    heading: 'Audits, CLI and revisions',
+    items: Object.freeze([
+      { path: '/log-spike-incident-cost/', label: 'Log spike incident cost' },
+      { path: '/new-relic-seat-audit-checklist/', label: 'New Relic seat audit checklist' },
+      { path: '/observability-bill-audit-checklist/', label: '12-scenario bill audit checklist' },
+      { path: '/ci-observability-cost-gate/', label: 'CI/CD cost regression gate' },
+      { path: '/observability-cost-mcp-server/', label: 'MCP server and CLI' },
+      { path: '/pricing-changes/', label: 'Rate card revisions' }
+    ])
+  })
 ]);
 
-/* ---------- Formatting ---------- */
-
-const usd = (r) => r.formatUSD();
-const signed = (r) => r.formatUSD({ signed: true });
-const qty = (r) => {
-  const two = r.toFixed(2);
-  return two.endsWith('.00') ? r.formatNumber(0) : r.formatNumber(2);
-};
-const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const listOf = (items) =>
-  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-
-/* ---------- Page furniture ---------- */
-
-const para = (text) => `<p>${escText(text)}</p>`;
-const prose = (...texts) => `<div class="editorial-prose">${texts.map(para).join('')}</div>`;
-const code = (text, label) =>
-  `<pre class="archival-code" tabindex="0" aria-label="${esc(label)}"><code>${esc(text)}</code></pre>`;
-const table = (aria, cols, rows, cls = 'ref-table') =>
-  `<div class="table-wrap" tabindex="0" role="region" aria-label="${esc(aria)}">${refTable(cols, rows, cls)}</div>`;
-const deepLink = (href, text, primary = false) =>
-  `<a class="action-btn${primary ? ' is-espresso' : ''}" href="${esc(href)}">${esc(text)}</a>`;
-const actions = (...links) => `<div class="topic-actions">${links.join('')}</div>`;
-const external = (url, text) =>
-  `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(text)}</a>`;
-
-const section = ({ id, title, meta = '', body }) => `
-        <section class="method-section" id="${esc(id)}">
-          <div class="sec-head">
-            <h2>${esc(title)}</h2>${meta ? `\n            <span class="sec-meta">${esc(meta)}</span>` : ''}
-          </div>
-          ${body}
-        </section>`;
-
-const scopeSection = (items) =>
-  section({
-    id: 'limits',
-    title: 'What this page does not cover',
-    body: `<ul class="topic-list">${items.map((t) => `<li>${escText(t)}</li>`).join('')}</ul>`
-  });
-
-const faqSection = (faq) =>
-  section({
-    id: 'faq',
-    title: 'Questions',
-    body: `<div class="faq-list">${faq
-      .map((f) => `<div class="faq-item"><h3>${esc(f.name)}</h3><p>${esc(f.answer)}</p></div>`)
-      .join('')}</div>`
-  });
-
-const sourceSection = (schema, ids) =>
-  section({
-    id: 'sources',
-    title: 'Official sources',
-    meta: `Rate card ${schema.revision}`,
-    body: `<ul class="topic-list">${ids
-      .map((id) => {
-        const s = schema.sources[id];
-        return `<li>${external(s.url, `${s.vendor}: ${s.section}`)} (checked ${esc(s.checkedAt)})</li>`;
-      })
-      .join('')}</ul>`
-  });
-
-function sheet({ schema, h1, deck, figure = '', sections }) {
-  const toc = sections
-    .map((html) => {
-      const id = html.match(/<section class="method-section" id="([^"]+)"/)[1];
-      return `<li><a href="#${id}">${html.match(/<h2>(.*?)<\/h2>/)[1]}</a></li>`;
-    })
-    .join('');
-  return `
-    <article class="topic-sheet">
-    <section class="method-hero">
-      <h1>${escText(h1)}</h1>
-      <p>${escText(deck)}</p>
-      <p class="topic-dateline">Rate card <span class="mono">${esc(schema.revision)}</span>, checked <span class="mono">${esc(schema.verifiedAt)}</span>. US direct list prices in USD.</p>
-    </section>
-    ${figure}
-    <div class="method-layout${figure ? '' : ' is-ruled'}">
-      <nav class="method-toc" aria-label="On this page">
-        <p class="method-toc-title">On this page</p>
-        <ul>${toc}</ul>
-      </nav>
-      <div class="method-main">${sections.join('')}
-      </div>
-    </div>
-    </article>`;
-}
-
-/* One bar on a shared scale: ink for what was already owed, hatched vermilion for the overage or cliff. */
-function bar({ ink, over = 0, max, hatchId }) {
-  const px = (v) => (v > 0 ? Math.max(5, Math.round((v / max) * BAR_W)) : 0);
-  const inkW = px(ink);
-  const overW = over > 0 ? Math.min(BAR_W - inkW, px(over)) : 0;
-  const defs = overW
-    ? `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#FCFBF8"></rect><line x1="0" y1="0" x2="0" y2="5" stroke="#B92B1E" stroke-width="6"></line></pattern></defs>`
-    : '';
-  const overRect = overW
-    ? `<rect class="bar-over" x="${inkW}" y="0" width="${overW}" height="28" fill="url(#${hatchId})"></rect>`
-    : '';
-  return `<svg class="topic-bar" viewBox="0 0 ${BAR_W} 28" aria-hidden="true">${defs}<line x1="0" y1="27.5" x2="${BAR_W}" y2="27.5" class="bar-track"></line><rect class="bar-ink" x="0" y="0" width="${inkW}" height="28"></rect>${overRect}</svg>`;
-}
-
-const figureRow = ({ label, amount, red = false, barHtml, foot }) =>
-  `<div class="topic-row"><p class="topic-row-label">${escText(label)}</p><p class="topic-row-num${red ? ' is-vermilion' : ''}">${esc(amount)}</p>${barHtml}<p class="topic-row-foot">${escText(foot)}</p></div>`;
-
-const figure = ({ kicker, ratio, rows }) => `<section class="verdict topic-figure">
-      <div class="verdict-figure">
-        <p class="vbox-label">${escText(kicker)}</p>
-        <p class="vbox-ratio" data-size="${ratioSize(ratio)}">${esc(ratio)}</p>
-      </div>
-      <div class="topic-rows">${rows.join('')}</div>
-    </section>`;
+export const TOPIC_NAV = Object.freeze(TOPIC_GROUPS.flatMap((g) => g.items));
 
 /* ---------- Engine readings shared by the pages, the OG card and the tests ---------- */
 
@@ -151,9 +95,6 @@ export function logFacts(schema) {
     payloadIsLowest: payloadRest.every((d) => ddWas.cmp(d) < 0)
   };
 }
-
-const fragmentFor = (schema, scenario, drills = {}) =>
-  `/${serializeFragment({ ...scenario, ...drills }, { revision: schema.revision, includeDrills: Object.keys(drills).length > 0 })}`;
 
 /* ---------- a) Datadog log indexing ---------- */
 
@@ -365,6 +306,12 @@ function datadogPage(schema) {
       'Datadog list pricing is modeled as a month-to-month commitment with on-demand overage. Your order form may combine rates differently.',
       'Vendor rounding and metering intervals can move a real invoice by small amounts.'
     ]),
+    relatedSection([
+      { path: '/datadog-log-commitment-overage/', label: 'Datadog commitment sizing', note: 'why over-committing wastes 4x more per million events than under-committing' },
+      { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz log pricing', note: 'event-size break-even and incident spike comparison' },
+      { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: 'query scan crossover and outage search surges' },
+      { path: '/log-spike-incident-cost/', label: 'Log spike incident cost', note: '6h, 24h, and 72h spikes across 2x, 5x, and 10x multipliers' }
+    ]),
     faqSection(faq),
     sourceSection(schema, sync.sim.rows.flatMap((r) => r.incident.refs).filter((id, i, all) => all.indexOf(id) === i))
   ];
@@ -568,6 +515,11 @@ function newRelicPage(schema) {
       'Public list prices only. Enterprise edition, volume discounts and negotiated terms are left out.',
       'The simulator does not decide whether a core seat has enough permissions for your team.',
       'Partial-month changes and mid-term contract upgrades are not prorated here.'
+    ]),
+    relatedSection([
+      { path: '/new-relic-seat-audit-checklist/', label: 'New Relic seat audit checklist', note: '6 to 20 seat scaling table and monthly UTC peak check' },
+      { path: '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', label: 'Datadog vs New Relic vs Grafana cliffs', note: 'comparing seat cliffs with log and metric cliffs' },
+      { path: '/ci-observability-cost-gate/', label: 'CI/CD observability cost gate', note: 'automated offline check for the 5-seat Standard cap' }
     ]),
     faqSection(faq),
     sourceSection(schema, pro.refs)
@@ -788,6 +740,11 @@ function mcpPage(schema, { pkg, serverJson, mcp }) {
       'The price file changes only when you update the package. The server does not warn you that a newer version exists.',
       'It speaks MCP over standard input and output only. There is no hosted endpoint.'
     ]),
+    relatedSection([
+      { path: '/ci-observability-cost-gate/', label: 'CI/CD observability cost gate', note: 'offline PR checks using integer cents and exit codes 0/2' },
+      { path: '/observability-bill-audit-checklist/', label: '12-scenario bill audit checklist', note: 'all 12 built-in CLI scenarios in one ledger' },
+      { path: '/pricing-changes/', label: 'Rate card revisions', note: 'schema revision and SHA-256 digests bundled inside the package' }
+    ]),
     faqSection(faq)
   ];
 
@@ -905,6 +862,11 @@ function changesPage(schema) {
       `Dates are when we checked a page. When a vendor does not state an effective date, we say so and do not estimate one.`,
       'Some sources are listed because we decided not to compare that vendor in dollars. The methodology page gives the reason for each.'
     ]),
+    relatedSection([
+      { path: '/why-honeycomb-axiom-clickhouse-are-excluded/', label: 'Excluded and deferred vendors', note: 'why Honeycomb, Axiom, ClickHouse, and Better Stack retention have no 30d total' },
+      { path: '/observability-bill-audit-checklist/', label: '12-scenario bill audit checklist', note: 'all 12 benchmarks generated from this rate card' },
+      { path: '/observability-cost-mcp-server/', label: 'MCP server and CLI', note: 'offline tools carrying this exact rate card revision' }
+    ]),
     faqSection(faq)
   ];
 
@@ -964,7 +926,10 @@ export function buildTopicPages({ schema, pkg, serverJson, mcp, baseGraph }) {
     datadogPage(schema),
     newRelicPage(schema),
     mcpPage(schema, { pkg, serverJson, mcp }),
-    changesPage(schema)
+    changesPage(schema),
+    ...buildComparisonPages(schema),
+    ...buildCliffPages(schema),
+    ...buildAuditPages(schema, { pkg })
   ];
   return pages.map((page) => ({ ...page, jsonLd: topicJsonLd(schema, page, baseGraph) }));
 }
