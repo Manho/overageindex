@@ -17,7 +17,22 @@ const TOPIC_PATHS = [
   'datadog-log-indexing-cost/index.html',
   'new-relic-full-user-pricing/index.html',
   'observability-cost-mcp-server/index.html',
-  'pricing-changes/index.html'
+  'pricing-changes/index.html',
+  'datadog-vs-signoz-log-pricing/index.html',
+  'datadog-vs-openobserve-log-pricing/index.html',
+  'openobserve-vs-signoz-log-pricing/index.html',
+  'datadog-vs-better-stack-log-pricing/index.html',
+  'datadog-vs-new-relic-vs-grafana-billing-cliffs/index.html',
+  'grafana-cloud-dpm-pricing/index.html',
+  'signoz-minimum-spend-pricing/index.html',
+  'openobserve-query-scan-pricing/index.html',
+  'better-stack-regional-log-pricing/index.html',
+  'datadog-log-commitment-overage/index.html',
+  'why-honeycomb-axiom-clickhouse-are-excluded/index.html',
+  'log-spike-incident-cost/index.html',
+  'new-relic-seat-audit-checklist/index.html',
+  'observability-bill-audit-checklist/index.html',
+  'ci-observability-cost-gate/index.html'
 ];
 const ALL_HTML_FILES = [
   ...LOCALE_PREFIXES.flatMap((p) => [`${p}index.html`, `${p}methodology/index.html`]),
@@ -77,8 +92,8 @@ test('PNG icons and social preview cards have exact dimensions and current figur
   assert.equal(social.figures, expected);
 });
 
-test('All 20 canonical pages + 404.html wire Concept A masthead mark and favicon links cleanly', () => {
-  assert.equal(ALL_HTML_FILES.length, 21);
+test('All 35 canonical pages + 404.html wire Concept A masthead mark and favicon links cleanly', () => {
+  assert.equal(ALL_HTML_FILES.length, 36);
 
   for (const icon of ['favicon.svg', 'favicon-32x32.png', 'apple-touch-icon.png']) {
     assert.ok(existsSync(resolve(dist, icon)), `Missing dist/${icon}`);

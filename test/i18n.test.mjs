@@ -493,7 +493,7 @@ test('i18n(b): Deterministic build produces byte-identical dist/ across consecut
   assert.equal(after, before, 'Non-deterministic build output detected in dist/');
 });
 
-test('i18n(c): Reciprocal hreflang on all 16 pages, 16-URL sitemap.xml with xhtml:link, per-locale JSON-LD FAQ parity, and llms.txt', () => {
+test('i18n(c): Reciprocal hreflang on all 16 pages, 35-URL sitemap.xml with xhtml:link, per-locale JSON-LD FAQ parity, and llms.txt', () => {
   for (const loc of EXPECTED_LOCALES) {
     const homeHtml = readFileSync(resolve(dist, loc.homeFile), 'utf8');
     const methodHtml = readFileSync(resolve(dist, loc.methodFile), 'utf8');
@@ -545,11 +545,11 @@ test('i18n(c): Reciprocal hreflang on all 16 pages, 16-URL sitemap.xml with xhtm
     }
   }
 
-  // sitemap.xml: 16 localized URLs with xhtml:link alternates, plus 4 English-only topic pages without them
+  // sitemap.xml: 16 localized URLs with xhtml:link alternates, plus 19 English-only topic pages without them
   const sitemap = readFileSync(resolve(dist, 'sitemap.xml'), 'utf8');
   assert.ok(sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 20, `Expected 20 URLs in sitemap.xml, got ${locs.length}`);
+  assert.equal(locs.length, 35, `Expected 35 URLs in sitemap.xml, got ${locs.length}`);
   assert.equal(sitemap.includes('404'), false);
   assert.equal(sitemap.includes('.html'), false);
 
