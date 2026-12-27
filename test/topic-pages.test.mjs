@@ -65,6 +65,7 @@ after(() => rmSync(work, { recursive: true, force: true }));
 
 const decode = (html) =>
   html
+    .replace(/&nbsp;|&#160;/g, ' ')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&#x27;/g, "'")
     .replace(/&lt;/g, '<')
@@ -292,21 +293,21 @@ test('All 15 new comparison, cliff, and audit pages match exact engine outputs a
   }).rows.find((r) => r.vendor === 'Datadog');
 
   const checks = [
-    ['/datadog-vs-signoz-log-pricing/', [ddSync.baseline.total.formatUSD(), szSync.baseline.total.formatUSD(), '30M', '$11.00']],
-    ['/datadog-vs-openobserve-log-pricing/', [cross.datadogOnDemand.total.formatUSD(), '$240.00', '$255.00', '$270.00', '4,500']],
-    ['/openobserve-vs-signoz-log-pricing/', [ooSync.baseline.total.formatUSD(), szSync.baseline.total.formatUSD(), '70', '122.5']],
-    ['/datadog-vs-better-stack-log-pricing/', [bs303.regions[0].ingestUSD.formatUSD(), bs303.regions[1].ingestUSD.formatUSD(), bs303.regions[2].ingestUSD.formatUSD(), 'Unverified']],
-    ['/datadog-vs-new-relic-vs-grafana-billing-cliffs/', [ddSync.delta.formatUSD({ signed: true }), '$2,094.00', gf15.illustrativeFirstTierUSD.formatUSD()]],
-    ['/grafana-cloud-dpm-pricing/', [gf15.billableSeries.formatNumber(0), gf15.excessSeries.formatNumber(0), gf15.illustrativeFirstTierUSD.formatUSD()]],
-    ['/signoz-minimum-spend-pricing/', ['$49.00', '122.5', '$11.00', '$0.00']],
-    ['/openobserve-query-scan-pricing/', ['$210.00', '$240.00', '$255.00', '$300.00', 'Refused']],
+    ['/datadog-vs-signoz-log-pricing/', [ddSync.baseline.total.formatUSD(), szSync.baseline.total.formatUSD(), '30M events', '10,000 bytes per event', 'incremental cost is $11.00']],
+    ['/datadog-vs-openobserve-log-pricing/', [cross.datadogOnDemand.total.formatUSD(), '$240.00', '$255.00', '$270.00', '4,500 GB queried']],
+    ['/openobserve-vs-signoz-log-pricing/', [ooSync.baseline.total.formatUSD(), szSync.baseline.total.formatUSD(), 'at exactly 70 GB', '122.5 GB']],
+    ['/datadog-vs-better-stack-log-pricing/', [bs303.regions[0].ingestUSD.formatUSD(), bs303.regions[1].ingestUSD.formatUSD(), bs303.regions[2].ingestUSD.formatUSD(), 'Unverified · Refused']],
+    ['/datadog-vs-new-relic-vs-grafana-billing-cliffs/', [ddSync.delta.formatUSD({ signed: true }), '$2,094.00', gf15.illustrativeFirstTierUSD.formatUSD(), '32,000 billable']],
+    ['/grafana-cloud-dpm-pricing/', [`${gf15.billableSeries.formatNumber(0)} billable`, `${gf15.excessSeries.formatNumber(0)} excess`, gf15.illustrativeFirstTierUSD.formatUSD()]],
+    ['/signoz-minimum-spend-pricing/', ['$49.00', '122.5 GB', 'At floor', 'incremental increase of $11.00', '($0.00 spike delta)']],
+    ['/openobserve-query-scan-pricing/', ['$210.00', '$240.00', '$255.00', '$300.00', '15x scan (4,500 GB', 'Unknown (blank)']],
     ['/better-stack-regional-log-pricing/', ['$30.00', '$45.00', '$105.00', '3.5×', 'Unverified']],
-    ['/datadog-log-commitment-overage/', ['$3.00', '$3.75', '25.0%', '4.0×', '$930.00', '$1,155.00']],
-    ['/why-honeycomb-axiom-clickhouse-are-excluded/', ['Honeycomb', 'Axiom', 'ClickHouse Observability', 'GB-hours', '750M']],
+    ['/datadog-log-commitment-overage/', ['$3.00', '$3.75', '25.0%', '4.0×', '$930.00', '$1,155.00', '$1,054.00', 'at 350M']],
+    ['/why-honeycomb-axiom-clickhouse-are-excluded/', ['Honeycomb', 'Axiom', 'ClickHouse Observability', 'GB-hours', '750M', 'Among the vendors reviewed, only three plans']],
     ['/log-spike-incident-cost/', ['+$4.00', '+$154.00', '+$462.00', '+$346.50']],
-    ['/new-relic-seat-audit-checklist/', [nr10Std.total.formatUSD(), nr10Pro.proOptions.annualMonthlyEquiv.total.formatUSD(), 'UTC']],
-    ['/observability-bill-audit-checklist/', ['01 ·', '12 ·', '$1,084.00', s12Dd.incident.total.formatUSD(), 'Refused']],
-    ['/ci-observability-cost-gate/', ['deltaCents', '15400', '14300', 'Exit code', 'npx overageindex']]
+    ['/new-relic-seat-audit-checklist/', [nr10Std.total.formatUSD(), nr10Pro.proOptions.annualMonthlyEquiv.total.formatUSD(), 'UTC calendar month']],
+    ['/observability-bill-audit-checklist/', ['01 · 24h 5× Retry Storm', '12 · High-Volume Fleet', '$1,084.00', s12Dd.incident.total.formatUSD(), 'Refused (Q unknown)', 'From a repository clone']],
+    ['/ci-observability-cost-gate/', ['set -euo pipefail', 'deltaCents = 15400', 'illustrativeFirstTierCents = 14300', 'exit 0 valid / exit 2 invalid', 'npx overageindex']]
   ];
 
   for (const [path, needles] of checks) {
@@ -320,6 +321,150 @@ test('All 15 new comparison, cliff, and audit pages match exact engine outputs a
       const parsed = parseFragment(decode(m[1]), schema.revision);
       assert.equal(parsed.ok, true, `${path} invalid fragment ${m[1]}: ${parsed.error}`);
     }
+  }
+});
+
+test('Published CI gate script starts with set -euo pipefail and fails under plain bash when early checks fail', () => {
+  const html = page('/ci-observability-cost-gate/');
+  const blocks = [...html.matchAll(/<pre class="archival-code"[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => decode(m[1]));
+  const rawScript = blocks.find((b) => b.includes('drill grafana') && b.includes('drill new-relic'));
+  assert.ok(rawScript, 'CI gate script block not found');
+  assert.ok(rawScript.startsWith('set -euo pipefail'), 'CI gate script must start with set -euo pipefail');
+
+  const localCli = `${process.execPath} ${resolve(root, 'bin/overageindex.mjs')}`;
+  const runnable = rawScript.replaceAll('npx overageindex', localCli);
+
+  // Case 1: Check 3 passes, Checks 1 & 2 fail -> plain bash MUST exit non-zero
+  const earlyFailBoth = runnable.replace('dd.deltaCents > 10000', 'dd.deltaCents > 1000000');
+  const res1 = spawnSync('bash', ['-c', earlyFailBoth], { cwd: root, encoding: 'utf8', timeout: 20000 });
+  assert.notEqual(res1.status, 0, 'Plain bash must fail when check 1 fails even if check 3 passes');
+  assert.match(res1.stderr, /Grafana DPM overage/);
+
+  // Case 2: Check 1 passes (60s) & Check 3 passes, Check 2 fails (6 seats) -> plain bash MUST exit non-zero
+  const earlyFailSecond = earlyFailBoth.replace('--scrape-interval 15', '--scrape-interval 60');
+  const res2 = spawnSync('bash', ['-c', earlyFailSecond], { cwd: root, encoding: 'utf8', timeout: 20000 });
+  assert.notEqual(res2.status, 0, 'Plain bash must fail when check 2 fails even if checks 1 and 3 pass');
+  assert.match(res2.stderr, /New Relic cap hit/);
+
+  // Case 3: All 3 checks pass -> plain bash exits 0
+  const allPass = earlyFailSecond.replace('--full-users 6', '--full-users 5');
+  const res3 = spawnSync('bash', ['-c', allPass], { cwd: root, encoding: 'utf8', timeout: 20000 });
+  assert.equal(res3.status, 0, `All-passing CI gate should exit 0, got stderr: ${res3.stderr}`);
+});
+
+test('Single-rate and single-allowance mutations update ratios, thresholds, and text across all 15 new pages', () => {
+  const whole = (p) => `${p.title} ${p.description} ${p.summary} ${JSON.stringify(p.faq)} ${text(p.bodyHtml)}`;
+  const byPath = (s) => Object.fromEntries(render(s).map((p) => [p.path, p]));
+
+  // 1) Mutate OpenObserve query rate alone: 0.01 -> 0.02 (crossover moves 4,500 GB -> 2,250 GB)
+  {
+    const s = structuredClone(schema);
+    s.plans.find((p) => p.id === 'oo.cloud.ondemand').lines.find((l) => l.id === 'query').rate = '0.02';
+    const pages = byPath(s);
+    for (const path of ['/datadog-vs-openobserve-log-pricing/', '/openobserve-query-scan-pricing/', '/openobserve-vs-signoz-log-pricing/']) {
+      const txt = whole(pages[path]);
+      assert.ok(txt.includes('2,250'), `${path} missing updated 2,250 GB crossover`);
+      assert.equal(txt.includes('4,500'), false, `${path} still has stale 4,500 GB literal`);
+    }
+  }
+
+  // 2) Mutate SigNoz floor alone: 49.00 -> 80.00 (floor edge moves 122.5 GB -> 200 GB, Q=0 OO crossover moves 70 GB -> 114.29 GB)
+  {
+    const s = structuredClone(schema);
+    s.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').total.minimumUSD = '80.00';
+    s.sources.SZ_PRICING.section = 'Teams plan $80 monthly minimum spend and 30-day log retention ($0.40/GB)';
+    const pages = byPath(s);
+    for (const path of ['/signoz-minimum-spend-pricing/', '/datadog-vs-signoz-log-pricing/', '/openobserve-vs-signoz-log-pricing/', '/datadog-vs-openobserve-log-pricing/']) {
+      const txt = whole(pages[path]);
+      assert.ok(txt.includes('$80.00'), `${path} missing updated $80.00 floor`);
+      assert.equal(txt.includes('$49'), false, `${path} still has stale $49 literal`);
+      assert.equal(txt.includes('122.5'), false, `${path} still has stale 122.5 literal`);
+    }
+    assert.ok(whole(pages['/openobserve-vs-signoz-log-pricing/']).includes('114.29'));
+    assert.equal(whole(pages['/openobserve-vs-signoz-log-pricing/']).includes('below 70 GB'), false);
+  }
+
+  // 3) Mutate SigNoz ingest rate alone: 0.40 -> 0.50 (floor edge moves 122.5 GB -> 98 GB; $30 logs = 60 GB not 75 GB)
+  {
+    const s = structuredClone(schema);
+    s.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').lines[0].rate = '0.50';
+    const txt = whole(byPath(s)['/signoz-minimum-spend-pricing/']);
+    assert.ok(txt.includes('98 GB') && txt.includes('60 GB'));
+    assert.equal(txt.includes('122.5'), false, 'stale 122.5 GB');
+    assert.equal(txt.includes('75 GB'), false, 'stale 75 GB');
+  }
+
+  // 4) Mutate Grafana allowances: includedSeries 10000 -> 20000, includedDpmPerSeries 1 -> 2 (8k @ 15s -> 16,000 billable, $0.00 excess)
+  {
+    const s = structuredClone(schema);
+    s.drills.grafanaDpm.includedSeries = '20000';
+    s.drills.grafanaDpm.includedDpmPerSeries = '2';
+    const pages = byPath(s);
+    for (const path of ['/grafana-cloud-dpm-pricing/', '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', '/observability-bill-audit-checklist/']) {
+      const txt = whole(pages[path]);
+      assert.ok(txt.includes('16,000 billable'), `${path} missing updated 16,000 billable`);
+      assert.equal(txt.includes('32,000 billable'), false, `${path} still has stale 32,000 billable`);
+      assert.equal(txt.includes('into 32,000'), false, `${path} still has stale into 32,000`);
+      assert.equal(txt.includes('$143.00'), false, `${path} still has stale $143.00`);
+      assert.equal(txt.includes('quadruples'), false, `${path} still has stale quadruples`);
+    }
+    assert.equal(whole(pages['/grafana-cloud-dpm-pricing/']).includes('Excess over 10k'), false);
+    assert.equal(whole(pages['/ci-observability-cost-gate/']).includes('14300'), false);
+  }
+
+  // 5) Mutate New Relic maxFullUsers: 5 -> 7 (next seat is 8th; cap = 7)
+  {
+    const s = structuredClone(schema);
+    s.drills.newRelicSeats.standard.maxFullUsers = 7;
+    const pages = byPath(s);
+    for (const path of ['/new-relic-seat-audit-checklist/', '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', '/observability-bill-audit-checklist/', '/ci-observability-cost-gate/']) {
+      const txt = whole(pages[path]);
+      assert.ok(txt.includes('7') && txt.includes('8'), `${path} missing updated 7/8 seat cap`);
+      assert.equal(txt.includes('cap = 5'), false, `${path} still has stale cap = 5`);
+      assert.equal(txt.includes('5-seat'), false, `${path} still has stale 5-seat`);
+    }
+  }
+
+  // 6) Mutate Better Stack freeIngestGB: 3 -> 13 (303 GB -> 290 GB billable)
+  {
+    const s = structuredClone(schema);
+    s.regionalReferences.betterStackTelemetry.freeIngestGB = '13';
+    const pages = byPath(s);
+    for (const path of ['/better-stack-regional-log-pricing/', '/datadog-vs-better-stack-log-pricing/', '/observability-bill-audit-checklist/']) {
+      const txt = whole(pages[path]);
+      assert.ok(txt.includes('13 GB'), `${path} missing updated 13 GB free allowance`);
+      assert.equal(txt.includes('300 GB billable'), false, `${path} still has stale 300 GB billable`);
+      assert.equal(txt.includes('(3 GB free)'), false, `${path} still has stale (3 GB free)`);
+    }
+  }
+
+  // 7) Mutate Datadog excess rate alone: 3.75 -> 4.50 (asymmetry 4.0x -> 2.0x, surcharge 25.0% -> 50.0%, incident break-even 350M -> 360M)
+  {
+    const s = structuredClone(schema);
+    s.plans.find((p) => p.id === 'dd.logs.standard.monthly').lines.find((l) => l.id === 'index').excessRate = '4.50';
+    const pages = byPath(s);
+    const ddCommit = whole(pages['/datadog-log-commitment-overage/']);
+    assert.ok(ddCommit.includes('2.0×') && ddCommit.includes('50.0%') && ddCommit.includes('360M'));
+    assert.equal(ddCommit.includes('4.0×'), false, 'stale 4.0x asymmetry');
+    assert.equal(ddCommit.includes('25.0%'), false, 'stale 25.0% surcharge');
+    assert.equal(whole(pages['/datadog-log-indexing-cost/']).includes('wastes 4.0×'), false);
+    assert.equal(whole(pages['/log-spike-incident-cost/']).includes('+$154.00'), false);
+  }
+
+  // 8) Mutate coverageBoundaries excluded text and verifiedAt for excluded-vendors & scope citations
+  {
+    const s = structuredClone(schema);
+    s.verifiedAt = '2030-05-06';
+    s.coverageBoundaries.find((b) => b.vendor === 'OpenObserve').excluded = 'Custom OO exclusion marker';
+    s.coverageBoundaries.find((b) => b.vendor === 'New Relic').excluded = 'Custom NR exclusion marker';
+    s.coverageBoundaries.find((b) => b.vendor === 'Honeycomb').excluded = 'Custom HC exclusion marker';
+    const pages = byPath(s);
+    assert.ok(whole(pages['/datadog-vs-openobserve-log-pricing/']).includes('Custom OO exclusion marker'));
+    assert.ok(whole(pages['/openobserve-vs-signoz-log-pricing/']).includes('Custom OO exclusion marker'));
+    assert.ok(whole(pages['/openobserve-query-scan-pricing/']).includes('Custom OO exclusion marker'));
+    assert.ok(whole(pages['/new-relic-seat-audit-checklist/']).includes('Custom NR exclusion marker'));
+    assert.ok(whole(pages['/why-honeycomb-axiom-clickhouse-are-excluded/']).includes('Custom HC exclusion marker'));
+    assert.ok(whole(pages['/why-honeycomb-axiom-clickhouse-are-excluded/']).includes('2030-05-06'));
   }
 });
 

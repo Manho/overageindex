@@ -18,6 +18,7 @@ import {
   actions,
   bar,
   code,
+  computeDdOoCrossQ,
   deepLink,
   faqSection,
   figure,
@@ -68,7 +69,7 @@ function grafanaDpmPage(schema) {
   const faq = [
     {
       name: 'Why does changing scrape_interval from 60s to 15s raise a Grafana Cloud metrics bill without adding any new series?',
-      answer: `Grafana Cloud computes billable series as max(P95 active series, P95 total DPM / ${includedDpm}). At 8,000 active series and 60s scrape, total DPM is ${gf60.totalDpm.formatNumber(0)} (${gf60.billableSeries.formatNumber(0)} billable, inside the ${includedText} included allowance). At 15s, each series emits 4 DPM (${gf15.totalDpm.formatNumber(0)} total DPM), turning 8,000 series into ${gf15.billableSeries.formatNumber(0)} billable series and ${gf15.excessSeries.formatNumber(0)} excess series (${usd(gf15.illustrativeFirstTierUSD)}/mo illustrative first-tier overage).`
+      answer: `Grafana Cloud computes billable series as max(P95 active series, P95 total DPM / ${includedDpm}). At 8,000 active series and 60s scrape, total DPM is ${gf60.totalDpm.formatNumber(0)} (${gf60.billableSeries.formatNumber(0)} billable, inside the ${includedText} included allowance). At 15s, each series emits ${qty(gf15.dpmPerSeries)} DPM (${gf15.totalDpm.formatNumber(0)} total DPM), turning 8,000 series into ${gf15.billableSeries.formatNumber(0)} billable series and ${gf15.excessSeries.formatNumber(0)} excess series (${usd(gf15.illustrativeFirstTierUSD)}/mo illustrative first-tier overage).`
     },
     {
       name: `Does the ${usd(gf15.illustrativeFirstTierUSD)} figure include the Grafana Cloud Pro platform fee?`,
@@ -76,7 +77,7 @@ function grafanaDpmPage(schema) {
     },
     {
       name: 'What happens at a 10-second scrape interval on 8,000 active series?',
-      answer: `At 10s, each series emits 6 DPM (${gf10.totalDpm.formatNumber(0)} total DPM), producing ${gf10.billableSeries.formatNumber(0)} billable series, ${gf10.excessSeries.formatNumber(0)} excess series above ${includedText}, and ${usd(gf10.illustrativeFirstTierUSD)}/mo at the illustrative ${rateText}/1k starting tier.`
+      answer: `At 10s, each series emits ${qty(gf10.dpmPerSeries)} DPM (${gf10.totalDpm.formatNumber(0)} total DPM), producing ${gf10.billableSeries.formatNumber(0)} billable series, ${gf10.excessSeries.formatNumber(0)} excess series above ${includedText}, and ${usd(gf10.illustrativeFirstTierUSD)}/mo at the illustrative ${rateText}/1k starting tier.`
     },
     {
       name: 'Can I check a Prometheus scrape interval change from the command line?',
@@ -112,11 +113,12 @@ function grafanaDpmPage(schema) {
     ]
   }));
 
+  const firstCrossing = scaleCounts.find((r) => !r.r15.excessSeries.isZero()) || scaleCounts[scaleCounts.length - 1];
   const maxFig = Number(gf10.billableSeries.toFixed(0));
   const sections = [
     section({
       id: 'dpm-formula',
-      title: 'How 8,000 series become 32,000 billable series',
+      title: `How 8,000 series become ${gf15.billableSeries.formatNumber(0)} billable series`,
       meta: `${includedText} series included · ${includedDpm} DPM per series · ${rateText}/1k starting tier`,
       body: `${prose(
         `Grafana Cloud Pro includes ${includedText} active series at ${includedDpm} data point per minute (DPM) per series. When Prometheus scrapes faster than every 60 seconds, total DPM rises linearly even though the number of active time series does not move.`,
@@ -129,7 +131,7 @@ function grafanaDpmPage(schema) {
               { text: 'DPM / series', num: true },
               { text: 'Total DPM', num: true },
               { text: 'Billable series', num: true },
-              { text: 'Excess over 10k', num: true },
+              { text: `Excess over ${includedText}`, num: true },
               { text: 'Illustrative first-tier', num: true }
             ],
             intervalRows
@@ -144,7 +146,7 @@ function grafanaDpmPage(schema) {
       title: 'Series count vs scrape interval matrix',
       meta: 'Billable series and illustrative first-tier overage',
       body: `${prose(
-        `Even a small 5,000-series cluster crosses the ${includedText} included threshold as soon as it scrapes every 15 seconds (${scaleCounts[0].r15.billableSeries.formatNumber(0)} billable series, ${usd(scaleCounts[0].r15.illustrativeFirstTierUSD)}/mo excess). Larger clusters amplify both active series and DPM simultaneously.`
+        `Even a ${Rat.from(firstCrossing.s).formatNumber(0)}-series cluster crosses the ${includedText} included threshold when scraping every 15 seconds (${firstCrossing.r15.billableSeries.formatNumber(0)} billable series, ${usd(firstCrossing.r15.illustrativeFirstTierUSD)}/mo excess). Larger clusters amplify both active series and DPM simultaneously.`
       )}
           ${table(
             'Grafana Cloud billable series across cluster sizes and scrape intervals',
@@ -198,23 +200,23 @@ function grafanaDpmPage(schema) {
         ratio,
         rows: [
           figureRow({
-            label: '10s scrape (6 DPM/series)',
+            label: `10s scrape (${qty(gf10.dpmPerSeries)} DPM/series)`,
             amount: usd(gf10.illustrativeFirstTierUSD),
             red: true,
-            barHtml: bar({ ink: 10000, over: Number(gf10.excessSeries.toFixed(0)), max: maxFig, hatchId: 'hatch-gf-10' }),
+            barHtml: bar({ ink: Number(Rat.min(gf10.billableSeries, gf10.includedSeries).toFixed(0)), over: Number(gf10.excessSeries.toFixed(0)), max: maxFig, hatchId: 'hatch-gf-10' }),
             foot: `${gf10.billableSeries.formatNumber(0)} billable (${gf10.excessSeries.formatNumber(0)} excess) at ${rateText}/1k`
           }),
           figureRow({
-            label: '15s scrape (4 DPM/series)',
+            label: `15s scrape (${qty(gf15.dpmPerSeries)} DPM/series)`,
             amount: usd(gf15.illustrativeFirstTierUSD),
             red: true,
-            barHtml: bar({ ink: 10000, over: Number(gf15.excessSeries.toFixed(0)), max: maxFig, hatchId: 'hatch-gf-15' }),
+            barHtml: bar({ ink: Number(Rat.min(gf15.billableSeries, gf15.includedSeries).toFixed(0)), over: Number(gf15.excessSeries.toFixed(0)), max: maxFig, hatchId: 'hatch-gf-15' }),
             foot: `${gf15.billableSeries.formatNumber(0)} billable (${gf15.excessSeries.formatNumber(0)} excess) at ${rateText}/1k`
           }),
           figureRow({
-            label: '60s scrape (1 DPM/series)',
+            label: `60s scrape (${qty(gf60.dpmPerSeries)} DPM/series)`,
             amount: usd(gf60.illustrativeFirstTierUSD),
-            barHtml: bar({ ink: 8000, max: maxFig }),
+            barHtml: bar({ ink: Number(Rat.min(gf60.billableSeries, gf60.includedSeries).toFixed(0)), max: maxFig }),
             foot: `${gf60.billableSeries.formatNumber(0)} billable (within ${includedText} included allowance)`
           })
         ]
@@ -232,7 +234,14 @@ function signozFloorPage(schema) {
   const szFloor = Rat.from(szPlan.total.minimumUSD);
   const floorEdge = szFloor.div(szRate);
 
-  const volumes = ['40', '80', '100', '122', floorEdge.toFixed(6), '123', '200', '300'].map((gbStr) => {
+  const belowEdge = Rat.max(floorEdge.sub(Rat.from('0.5')), Rat.ONE);
+  const aboveEdge = floorEdge.add(Rat.from('0.5'));
+  const rawVols = ['40', '80', '100', belowEdge.toFixed(6), floorEdge.toFixed(6), aboveEdge.toFixed(6), '200', '300'];
+  const uniqueVols = rawVols
+    .filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i)
+    .sort((a, b) => Rat.from(a).cmp(Rat.from(b)));
+
+  const volumes = uniqueVols.map((gbStr) => {
     const gb = Rat.from(gbStr);
     const sim = simulateHotLogs(schema, {
       ingestedGB: gbStr,
@@ -248,15 +257,25 @@ function signozFloorPage(schema) {
 
   const earlySim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[4]);
   const szEarly = simVendor(earlySim, 'SigNoz');
-  const floorSpikeSim = simulateHotLogs(schema, {
+  const floorEdgeSc = {
     ...WORKLOAD_SCENARIOS[5],
+    ingestedGB: floorEdge.toFixed(6),
+    indexedM: floorEdge.toFixed(6),
+    committedM: floorEdge.toFixed(6)
+  };
+  const floorSpikeSim = simulateHotLogs(schema, {
+    ...floorEdgeSc,
     spikeWindowHours: '24',
     spikeFactor: '5',
     spikeMode: 'sync'
   });
   const szFloorSpike = simVendor(floorSpikeSim, 'SigNoz');
 
-  const incCases = ['0', '20', '30', '49', '80'].map((prior) => ({
+  const rawPriors = ['0', '20', '30', szFloor.toFixed(0), '80'];
+  const uniquePriors = rawPriors
+    .filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i)
+    .sort((a, b) => Rat.from(a).cmp(Rat.from(b)));
+  const incCases = uniquePriors.map((prior) => ({
     prior: Rat.from(prior),
     added: Rat.from('30'),
     res: computeSigNozIncremental({ priorUsageUSD: prior, addedLogUSD: '30', minimumUSD: szPlan.total.minimumUSD })
@@ -282,12 +301,13 @@ function signozFloorPage(schema) {
     }
   ];
 
+  const addedLogsGB = Rat.from('30').div(szRate);
   const volRows = volumes.map((v) => ({
     cls: v.gb.cmp(floorEdge) === 0 ? 'is-cross' : '',
     cells: [
       { html: `<a href="${esc(fragmentFor(schema, v.sc))}">${escText(`${qty(v.gb)} GB`)}</a>`, cls: 'row-key' },
       { html: esc(usd(v.sz.rawSum)) },
-      { html: esc(v.sz.floorApplied ? 'Floor active' : 'Above floor') },
+      { html: esc(v.gb.cmp(floorEdge) === 0 ? 'At floor' : v.sz.floorApplied ? 'Floor active' : 'Above floor') },
       { html: esc(usd(v.sz.total)) },
       { html: esc(`${usd(v.effPerGb)}/GB`) }
     ]
@@ -328,7 +348,7 @@ function signozFloorPage(schema) {
             volRows
           )}
           ${actions(
-            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[5]), `Open ${qty(floorEdge)} GB floor edge`, true),
+            deepLink(fragmentFor(schema, floorEdgeSc), `Open ${qty(floorEdge)} GB floor edge`, true),
             deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[4]), 'Open 80 GB floor-absorbed spike')
           )}`
     }),
@@ -343,7 +363,7 @@ function signozFloorPage(schema) {
     section({
       id: 'incremental-account',
       title: 'Existing-account incremental cost (shared multi-signal floor)',
-      meta: 'Adding $30.00 of logs (75 GB) to existing traces/metrics spend',
+      meta: `Adding $30.00 of logs (${qty(addedLogsGB)} GB) to existing traces/metrics spend`,
       body: `${prose(
         `Because SigNoz’s ${usd(szFloor)} minimum applies across the entire account rather than per signal, adding logs to an existing SigNoz account costs max(${usd(szFloor)}, prior + logs) − max(${usd(szFloor)}, prior).`
       )}
@@ -366,7 +386,7 @@ function signozFloorPage(schema) {
     ]),
     relatedSection([
       { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz log pricing', note: 'how event indexing compares with SigNoz per-GB pricing' },
-      { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz log pricing', note: 'where the $49 floor crosses OpenObserve On-Demand' },
+      { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz log pricing', note: `where the ${usd(szFloor)} floor crosses OpenObserve On-Demand` },
       { path: '/log-spike-incident-cost/', label: 'Log spike incident cost', note: 'comparing retry storms and weekend loops across three plans' }
     ]),
     faqSection(faq),
@@ -418,29 +438,39 @@ function openObserveQueryPage(schema) {
   const ooPlan = schema.plans.find((p) => p.id === 'oo.cloud.ondemand');
   const ooIngestRate = Rat.from(ooPlan.lines.find((l) => l.id === 'ingest').rate);
   const ooQueryRate = Rat.from(ooPlan.lines.find((l) => l.id === 'query').rate);
+  const ooExcluded = schema.coverageBoundaries.find((b) => b.vendor === 'OpenObserve').excluded;
+  const crossQ = computeDdOoCrossQ(schema);
+  const crossMult = crossQ.div(Rat.from('300'));
+  const crossSc = { ...WORKLOAD_SCENARIOS[7], queryGB: crossQ.toFixed(0), incidentQueryGB: crossQ.toFixed(0) };
 
-  const multipliers = ['0', '5', '10', '15', '20', '30'].map((mult) => {
-    const qGB = Rat.from('300').mul(Rat.from(mult));
-    const sim = simulateHotLogs(schema, {
-      ingestedGB: '300',
-      indexedM: '60',
-      committedM: '0',
-      queryGB: qGB.toFixed(0),
-      spikeMode: 'baseline'
+  const rawMults = ['0', '5', '10', crossMult.toFixed(6), '20', '30'];
+  const uniqueMults = rawMults.filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i);
+  const multipliers = uniqueMults
+    .map((m) => Rat.from(m))
+    .sort((a, b) => a.cmp(b))
+    .map((multRat) => {
+      const qGB = Rat.from('300').mul(multRat);
+      const sim = simulateHotLogs(schema, {
+        ingestedGB: '300',
+        indexedM: '60',
+        committedM: '0',
+        queryGB: qGB.toFixed(6),
+        spikeMode: 'baseline'
+      });
+      const oo = simVendor(sim, 'OpenObserve').baseline;
+      const dd = simVendor(sim, 'Datadog').baseline;
+      return {
+        mult: qty(multRat),
+        isCross: multRat.eq(crossMult),
+        qGB,
+        ingest: oo.lines[0].amount,
+        query: oo.lines[1].amount,
+        total: oo.total,
+        ddTotal: dd.total,
+        share: pct(oo.lines[1].amount, oo.total),
+        sc: { ingestedGB: '300', indexedM: '60', committedM: '0', queryGB: qGB.toFixed(0), spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' }
+      };
     });
-    const oo = simVendor(sim, 'OpenObserve').baseline;
-    const dd = simVendor(sim, 'Datadog').baseline;
-    return {
-      mult,
-      qGB,
-      ingest: oo.lines[0].amount,
-      query: oo.lines[1].amount,
-      total: oo.total,
-      ddTotal: dd.total,
-      share: pct(oo.lines[1].amount, oo.total),
-      sc: { ingestedGB: '300', indexedM: '60', committedM: '0', queryGB: qGB.toFixed(0), spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' }
-    };
-  });
 
   const unknownSim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[9]);
   const ooUnknown = simVendor(unknownSim, 'OpenObserve');
@@ -457,9 +487,10 @@ function openObserveQueryPage(schema) {
   });
 
   const m0 = multipliers[0];
-  const m15 = multipliers.find((m) => m.mult === '15');
-  const m30 = multipliers.find((m) => m.mult === '30');
-  const cross = computeQueryCrossover(schema);
+  const m10 = multipliers.find((m) => m.mult === '10') || multipliers[1];
+  const mCross = multipliers.find((m) => m.isCross) || multipliers[2];
+  const m30 = multipliers[multipliers.length - 1];
+  const cross = computeQueryCrossover(schema, { queryPoints: [crossQ.toFixed(6)] });
 
   const faq = [
     {
@@ -468,11 +499,11 @@ function openObserveQueryPage(schema) {
     },
     {
       name: 'How large can the query-scan share of an OpenObserve bill become?',
-      answer: `At 300 GB ingested, ingestion is ${usd(m0.ingest)}. Scanning 10x ingest (3,000 GB) adds ${usd(multipliers[2].query)} (${multipliers[2].share} of the ${usd(multipliers[2].total)} total). Scanning 30x ingest (9,000 GB) adds ${usd(m30.query)} (${m30.share} of the ${usd(m30.total)} total).`
+      answer: `At 300 GB ingested, ingestion is ${usd(m0.ingest)}. Scanning 10x ingest (3,000 GB) adds ${usd(m10.query)} (${m10.share} of the ${usd(m10.total)} total). Scanning 30x ingest (9,000 GB) adds ${usd(m30.query)} (${m30.share} of the ${usd(m30.total)} total).`
     },
     {
       name: 'Why does OverageIndex refuse OpenObserve totals when query GB is unknown?',
-      answer: `Because silently substituting 0 GB queried drops the bill from ${usd(m15.total)} (at 4,500 GB) or ${usd(m30.total)} (at 9,000 GB) down to ${usd(m0.ingest)} and hides the exact ${usd(cross.datadogOnDemand.total)} crossover against Datadog on-demand.`
+      answer: `Because silently substituting 0 GB queried drops the bill from ${usd(mCross.total)} (at ${qty(crossQ)} GB) or ${usd(m30.total)} (at 9,000 GB) down to ${usd(m0.ingest)} and hides the exact ${usd(cross.datadogOnDemand.total)} crossover against Datadog on-demand.`
     },
     {
       name: 'Can incident troubleshooting double OpenObserve’s spike delta?',
@@ -481,7 +512,7 @@ function openObserveQueryPage(schema) {
   ];
 
   const multRows = multipliers.map((m) => ({
-    cls: m.mult === '15' ? 'is-cross' : '',
+    cls: m.isCross ? 'is-cross' : '',
     cells: [
       { html: `<a href="${esc(fragmentFor(schema, m.sc))}">${escText(`${m.mult}x (${qty(m.qGB)} GB)`)}</a>`, cls: 'row-key' },
       { html: esc(usd(m.ingest)) },
@@ -519,7 +550,7 @@ function openObserveQueryPage(schema) {
       title: 'Query scan multiplier table at 300 GB ingested',
       meta: `On-Demand ingest ${usd(ooIngestRate)}/GB + query scan ${usd(ooQueryRate)}/GB`,
       body: `${prose(
-        `Ingest volume is only half of an OpenObserve Cloud On-Demand bill. Every scheduled alert, auto-refreshing dashboard panel, and ad-hoc grep scans stored data at ${usd(ooQueryRate)}/GB.`,
+        `Ingest volume is only part of an OpenObserve Cloud On-Demand bill. Every scheduled alert, auto-refreshing dashboard panel, and ad-hoc grep scans stored data at ${usd(ooQueryRate)}/GB.`,
         `At 300 GB monthly ingest (${usd(m0.ingest)} base ingestion), the table below shows how the monthly bill climbs from 0x to 30x scan ratios — and why leaving query scan blank forces an explicit refusal instead of silently defaulting to zero.`
       )}
           ${table(
@@ -535,7 +566,7 @@ function openObserveQueryPage(schema) {
           )}
           ${actions(
             deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[9]), 'Open unknown-query refusal in simulator', true),
-            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[7]), 'Open 4,500 GB crossover')
+            deepLink(fragmentFor(schema, crossSc), `Open ${qty(crossQ)} GB crossover`)
           )}`
     }),
     section({
@@ -560,11 +591,11 @@ function openObserveQueryPage(schema) {
     }),
     scopeSection([
       `Uses OpenObserve Cloud On-Demand list rates (${usd(ooIngestRate)}/GB ingest + ${usd(ooQueryRate)}/GB query scan, 30-day default retention).`,
-      'The 12-month committed rate ($0.50/GB) and extended retention beyond 30 days (+$0.02/GB per 30d) are documented in source notes and excluded from On-Demand totals.',
+      `Excluded OpenObserve scope per schema: ${ooExcluded}`,
       'Does not estimate how much data your specific SQL/search queries will scan; measure scanned GB from your query engine before committing.'
     ]),
     relatedSection([
-      { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: 'exact 4,500 GB query crossover against Datadog on-demand' },
+      { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: `exact ${qty(crossQ)} GB query crossover against Datadog on-demand` },
       { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz log pricing', note: 'per-GB comparison with and without query scan fees' },
       { path: '/observability-bill-audit-checklist/', label: '12-scenario bill audit checklist', note: 'includes Scenarios 07–10 for query crossover and refusal' }
     ]),
@@ -576,12 +607,12 @@ function openObserveQueryPage(schema) {
     path: '/openobserve-query-scan-pricing/',
     title: `OpenObserve query scan pricing: ${usd(m0.ingest)} ingest vs ${usd(m30.total)} at 30x scan`,
     description: `How OpenObserve Cloud’s ${usd(ooQueryRate)}/GB query scan meter scales from ${usd(m0.ingest)} (Q=0) to ${usd(m30.total)} (Q=9,000 GB) at 300 GB ingest, plus outage query surges and unknown-query refusal.`,
-    summary: `At 300 GB ingest (${usd(m0.ingest)}), OpenObserve On-Demand reaches ${usd(multipliers[2].total)} (10x scan), ${usd(m15.total)} (15x crossover), and ${usd(m30.total)} (30x scan, ${m30.share} query); unknown Q refuses total`,
+    summary: `At 300 GB ingest (${usd(m0.ingest)}), OpenObserve On-Demand reaches ${usd(m10.total)} (10x scan), ${usd(mCross.total)} (${mCross.mult}x crossover at ${qty(crossQ)} GB), and ${usd(m30.total)} (30x scan, ${m30.share} query); unknown Q refuses total`,
     faq,
     bodyHtml: sheet({
       schema,
       h1: `OpenObserve query scan pricing: why unknown query GB refuses a total`,
-      deck: `At 300 GB ingested, OpenObserve’s ${usd(ooQueryRate)}/GB scan charge adds ${usd(multipliers[2].query)} at 10x scan and ${usd(m30.query)} at 30x scan (${m30.share} of the bill). Treating unknown query volume as zero hides the real cost.`,
+      deck: `At 300 GB ingested, OpenObserve’s ${usd(ooQueryRate)}/GB scan charge adds ${usd(m10.query)} at 10x scan and ${usd(m30.query)} at 30x scan (${m30.share} of the bill). Treating unknown query volume as zero hides the real cost.`,
       figure: figure({
         kicker: `300 GB ingested (${usd(m0.ingest)} base) as monthly query scan climbs`,
         ratio: m30.share,
@@ -594,11 +625,11 @@ function openObserveQueryPage(schema) {
             foot: `${usd(m30.ingest)} ingest + ${usd(m30.query)} query scan (${m30.share} of total)`
           }),
           figureRow({
-            label: '15x scan (4,500 GB — Datadog on-demand tie)',
-            amount: usd(m15.total),
+            label: `${mCross.mult}x scan (${qty(crossQ)} GB — Datadog on-demand tie)`,
+            amount: usd(mCross.total),
             red: true,
-            barHtml: bar({ ink: Number(m15.ingest.toFixed(2)), over: Number(m15.query.toFixed(2)), max: maxFig, hatchId: 'hatch-oo-15' }),
-            foot: `${usd(m15.ingest)} ingest + ${usd(m15.query)} query scan`
+            barHtml: bar({ ink: Number(mCross.ingest.toFixed(2)), over: Number(mCross.query.toFixed(2)), max: maxFig, hatchId: 'hatch-oo-15' }),
+            foot: `${usd(mCross.ingest)} ingest + ${usd(mCross.query)} query scan`
           }),
           figureRow({
             label: '0x scan (0 GB queried — ingest only)',
@@ -788,16 +819,23 @@ function datadogCommitmentPage(schema) {
   });
 
   // Commitment sizing table for 300 GB / 300M baseline + 24h 5x sync storm
-  const commitLevels = ['0', '200', '250', '300', '350', '400'].map((cStr) => {
-    const sc = { ...WORKLOAD_SCENARIOS[0], committedM: cStr };
-    const sim = simulateHotLogs(schema, sc);
-    const dd = simVendor(sim, 'Datadog');
-    return { c: Rat.from(cStr), sc, dd };
-  });
+  const incidentBreakEvenM = Rat.from(300).add(Rat.from(40).mul(excessRate).div(commitRate));
+  const rawCommitLevels = ['0', '200', '250', '300', '340', incidentBreakEvenM.toFixed(6), '400'];
+  const uniqueCommits = rawCommitLevels.filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i);
+  const commitLevels = uniqueCommits
+    .map((cStr) => {
+      const sc = { ...WORKLOAD_SCENARIOS[0], committedM: cStr };
+      const sim = simulateHotLogs(schema, sc);
+      const dd = simVendor(sim, 'Datadog');
+      return { c: Rat.from(cStr), sc, dd };
+    })
+    .sort((a, b) => a.c.cmp(b.c));
 
   const c0 = commitLevels[0];
   const c300 = commitLevels.find((x) => x.c.toFixed(0) === '300');
-  const c400 = commitLevels.find((x) => x.c.toFixed(0) === '400');
+  const c340 = commitLevels.find((x) => x.c.toFixed(0) === '340');
+  const cEven = commitLevels.find((x) => x.c.eq(incidentBreakEvenM));
+  const c400 = commitLevels[commitLevels.length - 1];
 
   const fleetSim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[11]);
   const ddFleet = simVendor(fleetSim, 'Datadog');
@@ -877,7 +915,7 @@ function datadogCommitmentPage(schema) {
       title: 'Sizing commitment for a 300M baseline with a 24h 5x spike',
       meta: 'Quiet month (300M) vs retry-storm month (340M)',
       body: `${prose(
-        `Compare six commitment choices on the same 300 GB / 300M workload. Moving from C=0 (pure on-demand) to C=300M cuts the quiet month from ${usd(c0.dd.baseline.total)} to ${usd(c300.dd.baseline.total)}. Over-committing to C=400M eliminates the spike delta (${signed(c400.dd.delta)}), yet raises both the quiet month (${usd(c400.dd.baseline.total)}) and the incident month (${usd(c400.dd.incident.total)}) well above C=300M (${usd(c300.dd.incident.total)}).`
+        `Compare seven commitment choices on the same 300 GB / 300M workload. Moving from C=0 (pure on-demand) to C=300M cuts the quiet month from ${usd(c0.dd.baseline.total)} to ${usd(c300.dd.baseline.total)}. Committing above 300M raises every quiet month; during the 340M incident month, the bill is lowest at the spike volume C=340M (${usd(c340.dd.incident.total)}), breaks even with C=300M (${usd(c300.dd.incident.total)}) at C=${qty(incidentBreakEvenM)}M (${usd(cEven.dd.incident.total)}), and rises to ${usd(c400.dd.incident.total)} at C=400M.`
       )}
           ${table(
             'Datadog commitment sizing sensitivity across quiet and spike months',
@@ -926,7 +964,7 @@ function datadogCommitmentPage(schema) {
     bodyHtml: sheet({
       schema,
       h1: `Datadog log commitment overage: why over-committing hurts ${asymmetryRatio} more than under-committing`,
-      deck: `Unused Datadog log commitment wastes ${usd(commitRate)} per million events; spilling into on-demand adds only ${usd(penaltyPerM)} per million (${surchargePct}). Over-committing to absorb rare spikes raises both quiet and incident bills.`,
+      deck: `Unused Datadog log commitment wastes ${usd(commitRate)} per million events; spilling into on-demand adds only ${usd(penaltyPerM)} per million (${surchargePct}). Over-committing above 300M raises every quiet month; the incident month is lowest at 340M (${usd(c340.dd.incident.total)}) and breaks even with C=300M (${usd(c300.dd.incident.total)}) at ${qty(incidentBreakEvenM)}M.`,
       figure: figure({
         kicker: `300 GB / 300M baseline + 24h 5x spike across three commitment levels`,
         ratio: asymmetryRatio,
@@ -949,7 +987,7 @@ function datadogCommitmentPage(schema) {
             amount: usd(c300.dd.incident.total),
             red: true,
             barHtml: bar({ ink: Number(c300.dd.baseline.total.toFixed(2)), over: Number(c300.dd.delta.toFixed(2)), max: maxFig, hatchId: 'hatch-dd-c300' }),
-            foot: `${usd(c300.dd.baseline.total)} baseline ${signed(c300.dd.delta)} spike — lowest in both quiet and spike months`
+            foot: `${usd(c300.dd.baseline.total)} baseline ${signed(c300.dd.delta)} spike — lowest of the three charted levels in both quiet and spike months`
           })
         ]
       }),
@@ -1037,7 +1075,7 @@ function excludedVendorsPage(schema) {
       id: 'reproducible-set',
       title: 'Which plans ARE fully modeled for 30-day hot logs',
       body: `${prose(
-        `Only three plans publish complete, deterministic 30-day hot log formulas derivable strictly from ingested GB, indexed events, commitment, and scanned query GB: ${includedBoundaries.map((b) => b.vendor).join(', ')}. New Relic seats and Grafana Cloud metrics DPM are modeled in isolated drills so unrelated signals never mix.`
+        `Among the vendors reviewed, only three plans publish complete, deterministic 30-day hot log formulas derivable strictly from ingested GB, indexed events, commitment, and scanned query GB: ${includedBoundaries.map((b) => b.vendor).join(', ')}. New Relic seats and Grafana Cloud metrics DPM are modeled in isolated drills so unrelated signals never mix.`
       )}
           ${actions(deepLink('/', 'Open the 30-day hot log simulator'))}`
     }),

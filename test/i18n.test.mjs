@@ -493,7 +493,7 @@ test('i18n(b): Deterministic build produces byte-identical dist/ across consecut
   assert.equal(after, before, 'Non-deterministic build output detected in dist/');
 });
 
-test('i18n(c): Reciprocal hreflang on all 16 pages, 16-URL sitemap.xml with xhtml:link, per-locale JSON-LD FAQ parity, and llms.txt', () => {
+test('i18n(c): Reciprocal hreflang on all 16 pages, 35-URL sitemap.xml with xhtml:link, per-locale JSON-LD FAQ parity, and llms.txt', () => {
   for (const loc of EXPECTED_LOCALES) {
     const homeHtml = readFileSync(resolve(dist, loc.homeFile), 'utf8');
     const methodHtml = readFileSync(resolve(dist, loc.methodFile), 'utf8');

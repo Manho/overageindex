@@ -24,6 +24,7 @@ import {
   figure,
   figureRow,
   fragmentFor,
+  ordinal,
   prose,
   qty,
   relatedSection,
@@ -233,11 +234,13 @@ function logSpikeIncidentPage(schema) {
 /* ---------- 13) New Relic Seat Audit Checklist ---------- */
 
 function newRelicSeatAuditPage(schema) {
-  const std5 = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: 5, coreUsers: 0 });
-  const cap = std5.maxFullUsers;
+  const cap = schema.drills.newRelicSeats.standard.maxFullUsers;
+  const over = cap + 1;
+  const stdAtCap = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: cap, coreUsers: 0 });
   const coreRate = Rat.from(schema.drills.newRelicSeats.standard.coreUserUSD);
+  const nrExcluded = schema.coverageBoundaries.find((b) => b.vendor === 'New Relic').excluded;
 
-  const teamSizes = [6, 8, 10, 15, 20].map((totalUsers) => {
+  const teamSizes = [over, cap + 3, cap + 5, cap + 10, cap + 15].map((totalUsers) => {
     const coreUsers = totalUsers - cap;
     const stdHybrid = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: cap, coreUsers });
     const proAll = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: totalUsers, coreUsers: 0 });
@@ -249,34 +252,34 @@ function newRelicSeatAuditPage(schema) {
     return { totalUsers, coreUsers, stdHybrid, proAnn, proMo, proPayg, monthlySaved, annualSaved };
   });
 
-  const t6 = teamSizes[0];
-  const t10 = teamSizes[2];
-  const t20 = teamSizes[4];
-  const ratio10 = timesRatio(t10.proAnn, t10.stdHybrid.total);
+  const tFirst = teamSizes[0];
+  const tMid = teamSizes[2];
+  const tLast = teamSizes[4];
+  const ratioMid = timesRatio(tMid.proAnn, tMid.stdHybrid.total);
   const link = (nrEdition, nrFull, nrCore) =>
     fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition, nrFull, nrCore });
 
   const faq = [
     {
-      name: 'How much does a 10-engineer team save on New Relic by using 5 Full + 5 Core on Standard instead of 10 Pro Full Users?',
-      answer: `On public list prices, 5 Full + 5 Core seats on Standard total ${usd(t10.stdHybrid.total)}/mo, whereas 10 Full Users on Pro total ${usd(t10.proAnn)}/mo (annual upfront), ${usd(t10.proMo)}/mo (monthly), or ${usd(t10.proPayg)}/mo (pay-as-you-go). Even against Pro annual, keeping 5 Core seats saves ${usd(t10.monthlySaved)}/mo (${usd(t10.annualSaved)}/yr) before data ingest.`
+      name: `How much does a ${tMid.totalUsers}-engineer team save on New Relic by using ${cap} Full + ${tMid.coreUsers} Core on Standard instead of ${tMid.totalUsers} Pro Full Users?`,
+      answer: `On public list prices, ${cap} Full + ${tMid.coreUsers} Core seats on Standard total ${usd(tMid.stdHybrid.total)}/mo, whereas ${tMid.totalUsers} Full Users on Pro total ${usd(tMid.proAnn)}/mo (annual upfront), ${usd(tMid.proMo)}/mo (monthly), or ${usd(tMid.proPayg)}/mo (pay-as-you-go). Even against Pro annual, keeping ${tMid.coreUsers} Core seats saves ${usd(tMid.monthlySaved)}/mo (${usd(tMid.annualSaved)}/yr) before data ingest.`
     },
     {
       name: 'Why must a New Relic seat audit run before UTC midnight on the last day of the month?',
-      answer: `New Relic bills each user once per UTC calendar month at the highest privilege level they held during that month. Granting a 6th Full User even temporarily — or downgrading a user after 00:00 UTC on the 1st — counts toward that month’s peak.`
+      answer: `New Relic bills each user once per UTC calendar month at the highest privilege level they held during that month. Granting a ${ordinal(over)} Full User even temporarily — or downgrading a user after 00:00 UTC on the 1st — counts toward that month’s peak.`
     },
     {
-      name: 'Can I mix 5 Standard Full Users and 1 Pro Full User on the same New Relic account?',
+      name: `Can I mix ${cap} Standard Full Users and 1 Pro Full User on the same New Relic account?`,
       answer: `No. New Relic enforces a single edition per account. Exceeding ${cap} Full Users requires moving every Full User on the account to Pro.`
     },
     {
       name: 'What command checks our planned seat count offline before renewal?',
-      answer: `Run npx overageindex drill new-relic --edition pro --full-users 10 --json and npx overageindex drill new-relic --edition standard --full-users 5 --core-users 5 --json.`
+      answer: `Run npx overageindex drill new-relic --edition pro --full-users ${tMid.totalUsers} --json and npx overageindex drill new-relic --edition standard --full-users ${cap} --core-users ${tMid.coreUsers} --json.`
     }
   ];
 
   const rows = teamSizes.map((t) => ({
-    cls: t.totalUsers === 10 ? 'is-cross' : '',
+    cls: t.totalUsers === tMid.totalUsers ? 'is-cross' : '',
     cells: [
       { html: `<a href="${esc(link('standard', cap, t.coreUsers))}">${esc(`${t.totalUsers} engineers`)}</a>`, cls: 'row-key' },
       { html: esc(usd(t.stdHybrid.total)) },
@@ -287,21 +290,21 @@ function newRelicSeatAuditPage(schema) {
     ]
   }));
 
-  const maxFig = Number(t10.proPayg.toFixed(2));
+  const maxFig = Number(tMid.proPayg.toFixed(2));
   const sections = [
     section({
       id: 'scaling-table',
-      title: 'Team-size audit table: 5 Full + Core vs all-Full Pro (6 to 20 seats)',
-      meta: `Standard caps at ${cap} Full Users (${usd(std5.total)}) · Core seat ${usd(coreRate)}/mo`,
+      title: `Team-size audit table: ${cap} Full + Core vs all-Full Pro (${tFirst.totalUsers} to ${tLast.totalUsers} seats)`,
+      meta: `Standard caps at ${cap} Full Users (${usd(stdAtCap.total)}) · Core seat ${usd(coreRate)}/mo`,
       body: `${prose(
         `Before renewing or adding engineers to New Relic, separate users who actively configure APM alerts and full-platform capabilities from users who only view dashboards and query logs. Because Standard cannot mix with Pro, a single un-audited Full User above ${cap} reprices every seat on the account.`,
-        `For a 10-engineer team, 5 Full + 5 Core on Standard totals ${usd(t10.stdHybrid.total)}/mo compared with ${usd(t10.proAnn)}/mo on Pro annual (${ratio10}) — a gap of ${usd(t10.monthlySaved)}/mo (${usd(t10.annualSaved)}/yr). At 20 engineers, the gap widens to ${usd(t20.monthlySaved)}/mo (${usd(t20.annualSaved)}/yr).`
+        `For a ${tMid.totalUsers}-engineer team, ${cap} Full + ${tMid.coreUsers} Core on Standard totals ${usd(tMid.stdHybrid.total)}/mo compared with ${usd(tMid.proAnn)}/mo on Pro annual (${ratioMid}) — a gap of ${usd(tMid.monthlySaved)}/mo (${usd(tMid.annualSaved)}/yr). At ${tLast.totalUsers} engineers, the gap widens to ${usd(tLast.monthlySaved)}/mo (${usd(tLast.annualSaved)}/yr).`
       )}
           ${table(
             'New Relic Standard hybrid vs Pro all-Full monthly seat totals',
             [
               { text: 'Team size' },
-              { text: 'Standard (5 Full + Core)', num: true },
+              { text: `Standard (${cap} Full + Core)`, num: true },
               { text: 'Pro annual (all Full)', num: true },
               { text: 'Pro monthly', num: true },
               { text: 'Pro pay-as-you-go', num: true },
@@ -310,8 +313,8 @@ function newRelicSeatAuditPage(schema) {
             rows
           )}
           ${actions(
-            deepLink(link('standard', cap, 5), 'Open 5 Full + 5 Core in simulator', true),
-            deepLink(link('pro', 10, 0), 'Open 10 Pro Full Users')
+            deepLink(link('standard', cap, tMid.coreUsers), `Open ${cap} Full + ${tMid.coreUsers} Core in simulator`, true),
+            deepLink(link('pro', tMid.totalUsers, 0), `Open ${tMid.totalUsers} Pro Full Users`)
           )}`
     }),
     section({
@@ -320,64 +323,64 @@ function newRelicSeatAuditPage(schema) {
       body: `<ul class="topic-list">
             <li><strong>1. Inventory Full vs Core roles before month-end UTC:</strong> Export active user tiers at least 48 hours before 00:00 UTC on the 1st of the month so late-day timezone changes do not spill into next month’s UTC peak.</li>
             <li><strong>2. Check SSO / SCIM default role mapping:</strong> Make sure new hires provision as Basic ($0) or Core (${usd(coreRate)}/mo) by default, never Full User, so an onboarding batch cannot silently breach the ${cap}-seat Standard ceiling.</li>
-            <li><strong>3. Compare Pro billing cadences explicitly:</strong> At 6 Full Users, Pro varies from ${usd(t6.proAnn)}/mo (annual upfront) to ${usd(t6.proMo)}/mo (monthly) and ${usd(t6.proPayg)}/mo (pay-as-you-go) — a ${usd(t6.proPayg.sub(t6.proAnn))}/mo cadence spread.</li>
+            <li><strong>3. Compare Pro billing cadences explicitly:</strong> At ${over} Full Users, Pro varies from ${usd(tFirst.proAnn)}/mo (annual upfront) to ${usd(tFirst.proMo)}/mo (monthly) and ${usd(tFirst.proPayg)}/mo (pay-as-you-go) — a ${usd(tFirst.proPayg.sub(tFirst.proAnn))}/mo cadence spread.</li>
             <li><strong>4. Verify with the offline CLI before signing:</strong> Run the exact seat commands below and attach the JSON output to the renewal ticket.</li>
           </ul>
           ${code(
             [
-              'npx overageindex drill new-relic --edition standard --full-users 5 --core-users 5 --json',
-              'npx overageindex drill new-relic --edition pro --full-users 10 --billing annual --json'
+              `npx overageindex drill new-relic --edition standard --full-users ${cap} --core-users ${tMid.coreUsers} --json`,
+              `npx overageindex drill new-relic --edition pro --full-users ${tMid.totalUsers} --billing annual --json`
             ].join('\n'),
             'New Relic seat audit CLI commands'
           )}`
     }),
     scopeSection([
-      'Models seat list prices only. Data ingest ($0.40 Original / $0.60 Data Plus beyond 100 GB free), Compute pricing, EU surcharge, and extended retention are excluded.',
+      `Models seat list prices only. Excluded per schema: ${nrExcluded}`,
       'Whether a Core seat covers a given engineer’s workflow depends on your permission requirements and is not evaluated here.',
       'Public US direct list prices only; Enterprise contracts and negotiated seat discounts are excluded.'
     ]),
     relatedSection([
-      { path: '/new-relic-full-user-pricing/', label: 'New Relic full user pricing', note: 'seat-by-seat progression from 1 to 6 Full Users' },
+      { path: '/new-relic-full-user-pricing/', label: 'New Relic full user pricing', note: `seat-by-seat progression from 1 to ${over} Full Users` },
       { path: '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', label: 'Datadog vs New Relic vs Grafana cliffs', note: 'comparing seat cliffs against log and metric cliffs' },
       { path: '/ci-observability-cost-gate/', label: 'CI/CD observability cost gate', note: 'gate Terraform/SCIM seat count changes in CI' }
     ]),
     faqSection(faq),
-    sourceSection(schema, std5.refs)
+    sourceSection(schema, stdAtCap.refs)
   ];
 
   return {
     path: '/new-relic-seat-audit-checklist/',
-    title: `New Relic seat audit checklist: 10 seats cost ${usd(t10.stdHybrid.total)} hybrid vs ${usd(t10.proAnn)} Pro`,
-    description: `Pre-renewal New Relic seat audit guide for 6 to 20 engineers: compare Standard (5 Full + Core) against Pro annual/monthly/PAYG and enforce UTC calendar-month peak billing checks.`,
-    summary: `10 engineers: 5 Full + 5 Core Standard ${usd(t10.stdHybrid.total)}/mo vs 10 Pro Full ${usd(t10.proAnn)} annual / ${usd(t10.proMo)} monthly / ${usd(t10.proPayg)} PAYG (${usd(t10.annualSaved)}/yr spread); UTC monthly peak audit checklist`,
+    title: `New Relic seat audit checklist: ${tMid.totalUsers} seats cost ${usd(tMid.stdHybrid.total)} hybrid vs ${usd(tMid.proAnn)} Pro`,
+    description: `Pre-renewal New Relic seat audit guide for ${tFirst.totalUsers} to ${tLast.totalUsers} engineers: compare Standard (${cap} Full + Core) against Pro annual/monthly/PAYG and enforce UTC calendar-month peak billing checks.`,
+    summary: `${tMid.totalUsers} engineers: ${cap} Full + ${tMid.coreUsers} Core Standard ${usd(tMid.stdHybrid.total)}/mo vs ${tMid.totalUsers} Pro Full ${usd(tMid.proAnn)} annual / ${usd(tMid.proMo)} monthly / ${usd(tMid.proPayg)} PAYG (${usd(tMid.annualSaved)}/yr spread); UTC monthly peak audit checklist`,
     faq,
     bodyHtml: sheet({
       schema,
-      h1: `New Relic seat audit checklist: ${usd(t10.stdHybrid.total)} hybrid vs ${usd(t10.proAnn)} Pro for 10 engineers`,
-      deck: `One un-audited Full User above ${cap} moves every full seat on the account to Pro. For a 10-engineer team, separating 5 Full and 5 Core seats saves ${usd(t10.monthlySaved)}/mo (${usd(t10.annualSaved)}/yr) compared with 10 Pro annual seats.`,
+      h1: `New Relic seat audit checklist: ${usd(tMid.stdHybrid.total)} hybrid vs ${usd(tMid.proAnn)} Pro for ${tMid.totalUsers} engineers`,
+      deck: `One un-audited Full User above ${cap} moves every full seat on the account to Pro. For a ${tMid.totalUsers}-engineer team, separating ${cap} Full and ${tMid.coreUsers} Core seats saves ${usd(tMid.monthlySaved)}/mo (${usd(tMid.annualSaved)}/yr) compared with ${tMid.totalUsers} Pro annual seats.`,
       figure: figure({
-        kicker: `10 engineers on New Relic: Pro annual vs Standard 5 Full + 5 Core`,
-        ratio: ratio10,
+        kicker: `${tMid.totalUsers} engineers on New Relic: Pro annual vs Standard ${cap} Full + ${tMid.coreUsers} Core`,
+        ratio: ratioMid,
         rows: [
           figureRow({
-            label: '10 Full Users — Pro pay-as-you-go',
-            amount: `${usd(t10.proPayg)}/mo`,
+            label: `${tMid.totalUsers} Full Users — Pro pay-as-you-go`,
+            amount: `${usd(tMid.proPayg)}/mo`,
             red: true,
-            barHtml: bar({ ink: Number(t10.stdHybrid.total.toFixed(2)), over: Number(t10.proPayg.sub(t10.stdHybrid.total).toFixed(2)), max: maxFig, hatchId: 'hatch-nr-audit-payg' }),
-            foot: `${usd(t10.proPayg.sub(t10.stdHybrid.total))}/mo above Standard hybrid`
+            barHtml: bar({ ink: Number(tMid.stdHybrid.total.toFixed(2)), over: Number(tMid.proPayg.sub(tMid.stdHybrid.total).toFixed(2)), max: maxFig, hatchId: 'hatch-nr-audit-payg' }),
+            foot: `${usd(tMid.proPayg.sub(tMid.stdHybrid.total))}/mo above Standard hybrid`
           }),
           figureRow({
-            label: '10 Full Users — Pro annual upfront',
-            amount: `${usd(t10.proAnn)}/mo`,
+            label: `${tMid.totalUsers} Full Users — Pro annual upfront`,
+            amount: `${usd(tMid.proAnn)}/mo`,
             red: true,
-            barHtml: bar({ ink: Number(t10.stdHybrid.total.toFixed(2)), over: Number(t10.monthlySaved.toFixed(2)), max: maxFig, hatchId: 'hatch-nr-audit-ann' }),
-            foot: `${usd(t10.monthlySaved)}/mo (${usd(t10.annualSaved)}/yr) above Standard hybrid`
+            barHtml: bar({ ink: Number(tMid.stdHybrid.total.toFixed(2)), over: Number(tMid.monthlySaved.toFixed(2)), max: maxFig, hatchId: 'hatch-nr-audit-ann' }),
+            foot: `${usd(tMid.monthlySaved)}/mo (${usd(tMid.annualSaved)}/yr) above Standard hybrid`
           }),
           figureRow({
-            label: '5 Full + 5 Core — Standard edition',
-            amount: `${usd(t10.stdHybrid.total)}/mo`,
-            barHtml: bar({ ink: Number(t10.stdHybrid.total.toFixed(2)), max: maxFig }),
-            foot: `${usd(std5.total)} for 5 Full + ${usd(t10.stdHybrid.coreTotal)} for 5 Core`
+            label: `${cap} Full + ${tMid.coreUsers} Core — Standard edition`,
+            amount: `${usd(tMid.stdHybrid.total)}/mo`,
+            barHtml: bar({ ink: Number(tMid.stdHybrid.total.toFixed(2)), max: maxFig }),
+            foot: `${usd(stdAtCap.total)} for ${cap} Full + ${usd(tMid.stdHybrid.coreTotal)} for ${tMid.coreUsers} Core`
           })
         ]
       }),
@@ -406,8 +409,11 @@ function billAuditChecklistPage(schema) {
     };
   });
 
-  const nr5 = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: 5, coreUsers: 0 });
-  const nr6Pro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: 6, coreUsers: 0 });
+  const nrCap = schema.drills.newRelicSeats.standard.maxFullUsers;
+  const nrOver = nrCap + 1;
+  const nrAtCap = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 0 });
+  const nrAtCapCore = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 1 });
+  const nrOverPro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: nrOver, coreUsers: 0 });
   const gf15 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '15' });
   const bs303 = evaluateBetterStackRegional(schema, { ingestedGB: '303' });
   const bsUs = bs303.regions.find((r) => r.code === 'US');
@@ -428,7 +434,7 @@ function billAuditChecklistPage(schema) {
     },
     {
       name: 'What should a FinOps team verify before signing an annual observability renewal?',
-      answer: `Verify four concrete inputs: (1) average bytes per log event and whether commitment matches steady indexed events without over-committing, (2) incident spike exposure over 24h and 72h loops, (3) monthly query scan GB if evaluating query-metered platforms, and (4) isolated seat caps (New Relic 5-seat limit) and Prometheus scrape intervals (Grafana DPM).`
+      answer: `Verify four concrete inputs: (1) average bytes per log event and whether commitment matches steady indexed events without over-committing, (2) incident spike exposure over 24h and 72h loops, (3) monthly query scan GB if evaluating query-metered platforms, and (4) isolated seat caps (New Relic ${nrCap}-seat limit) and Prometheus scrape intervals (Grafana DPM).`
     }
   ];
 
@@ -450,8 +456,8 @@ function billAuditChecklistPage(schema) {
     {
       cells: [
         { html: '<a href="/new-relic-seat-audit-checklist/">New Relic Full User cap</a>', cls: 'row-key' },
-        { html: '5 Std → 6 Pro annual / 5 Full + 1 Core' },
-        { html: esc(`${usd(nr5.total)} → ${usd(nr6Pro.proOptions.annualMonthlyEquiv.total)} (or ${usd(nr5.comparison5Full1Core)} hybrid)`), cls: 'is-red' }
+        { html: esc(`${nrCap} Std → ${nrOver} Pro annual / ${nrCap} Full + 1 Core`) },
+        { html: esc(`${usd(nrAtCap.total)} → ${usd(nrOverPro.proOptions.annualMonthlyEquiv.total)} (or ${usd(nrAtCapCore.total)} hybrid)`), cls: 'is-red' }
       ]
     },
     {
@@ -464,7 +470,7 @@ function billAuditChecklistPage(schema) {
     {
       cells: [
         { html: '<a href="/better-stack-regional-log-pricing/">Better Stack regional ingest</a>', cls: 'row-key' },
-        { html: '303 GB (3 GB free), EU / US / SG' },
+        { html: esc(`303 GB (${qty(bs303.freeIngestGB)} GB free), EU / US / SG`) },
         { html: esc(`${usd(bsEu.ingestUSD)} / ${usd(bsUs.ingestUSD)} / ${usd(bsSg.ingestUSD)} (retention unverified)`) }
       ]
     }
@@ -509,12 +515,16 @@ function billAuditChecklistPage(schema) {
     section({
       id: 'offline-reproduce',
       title: 'Reproduce the entire audit sheet offline',
-      body: `${prose('Export a Markdown reconciliation table with full source links and verification metadata for finance or PR review:')}
+      body: `${prose(
+        'Export a Markdown reconciliation table with full source links and verification metadata using the published CLI package:',
+        'From a full repository clone, you can also run node scripts/recompute.mjs to print the full ledger verification table.'
+      )}
           ${code(
             [
               'npx overageindex audit --scenario 01 --markdown',
               'npx overageindex audit --scenario 12 --json',
               'npx overageindex schemas --json',
+              '# From a repository clone (not bundled in the npm package):',
               'node scripts/recompute.mjs'
             ].join('\n'),
             'Offline audit reproduction commands'
@@ -552,7 +562,7 @@ function billAuditChecklistPage(schema) {
     path: '/observability-bill-audit-checklist/',
     title: `Observability bill audit checklist: all 12 verified scenarios (${schema.revision})`,
     description: `Complete pre-renewal observability bill audit checklist covering all 12 deterministic 30-day log scenarios plus New Relic seats, Grafana Cloud DPM, and Better Stack regional checks.`,
-    summary: `All 12 audited 30d log scenarios (${s01.dd.incident.total.formatUSD()} to ${s12.dd.incident.total.formatUSD()} Datadog) plus New Relic 5→6, Grafana 60s→15s, and Better Stack regional checks; reproducible offline`,
+    summary: `All 12 audited 30d log scenarios (${s01.dd.incident.total.formatUSD()} to ${s12.dd.incident.total.formatUSD()} Datadog) plus New Relic ${nrCap}→${nrOver}, Grafana 60s→15s, and Better Stack regional checks; reproducible offline`,
     faq,
     bodyHtml: sheet({
       schema,
@@ -567,15 +577,19 @@ function billAuditChecklistPage(schema) {
 /* ---------- 15) CI/CD Observability Cost Regression Gate ---------- */
 
 function ciCostGatePage(schema, { pkg }) {
+  const nrCap = schema.drills.newRelicSeats.standard.maxFullUsers;
+  const nrOver = nrCap + 1;
   const audit01 = runAudit(schema, { scenario: '01' }).data;
   const auditUnknown = runAudit(schema, { scenario: '10' }).data;
-  const nr6Std = runDrillNewRelic(schema, { edition: 'standard', fullUsers: 6, coreUsers: 0 }).data;
+  const nrOverStd = runDrillNewRelic(schema, { edition: 'standard', fullUsers: nrOver, coreUsers: 0 }).data;
   const gf15 = runDrillGrafana(schema, { activeSeries: '8000', scrapeIntervalSec: '15' }).data;
 
   const ddVendor = audit01.vendors.find((v) => v.vendor === 'Datadog');
   const ooUnknown = auditUnknown.vendors.find((v) => v.vendor === 'OpenObserve');
 
   const gateScript = [
+    'set -euo pipefail',
+    '',
     '# 1. Fail if Prometheus scrape_interval creates excess Grafana billable series',
     `npx ${pkg.name} drill grafana --active-series 8000 --scrape-interval 15 --json | node -e '`,
     '  const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
@@ -585,8 +599,8 @@ function ciCostGatePage(schema, { pkg }) {
     '  }',
     "'",
     '',
-    '# 2. Fail if planned New Relic Standard seats breach the 5 Full User ceiling',
-    `npx ${pkg.name} drill new-relic --edition standard --full-users 6 --json | node -e '`,
+    `# 2. Fail if planned New Relic Standard seats breach the ${nrCap} Full User ceiling`,
+    `npx ${pkg.name} drill new-relic --edition standard --full-users ${nrOver} --json | node -e '`,
     '  const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
     '  if (d.refused) {',
     '    console.error(`New Relic cap hit (${d.status}): ${d.message}`);',
@@ -612,7 +626,7 @@ function ciCostGatePage(schema, { pkg }) {
       offline: audit01.offline,
       datadogDeltaCents: ddVendor.deltaCents,
       datadogDeltaUSD: ddVendor.deltaUSD,
-      newRelic6StdRefused: nr6Std.refused,
+      newRelicOverCapRefused: nrOverStd.refused,
       grafana15sExcessSeries: gf15.excessSeries,
       grafana15sIllustrativeCents: gf15.illustrativeFirstTierCents
     },
@@ -656,9 +670,9 @@ function ciCostGatePage(schema, { pkg }) {
     },
     {
       cells: [
-        { html: '<code>drill new-relic --full-users 6 --json</code>', cls: 'row-key' },
+        { html: `<code>drill new-relic --full-users ${nrOver} --json</code>`, cls: 'row-key' },
         { html: '<code>0</code>' },
-        { html: esc(`refused = ${String(nr6Std.refused)} (maxFullUsers = ${nr6Std.maxFullUsers})`) }
+        { html: esc(`refused = ${String(nrOverStd.refused)} (maxFullUsers = ${nrOverStd.maxFullUsers})`) }
       ]
     },
     {
@@ -696,7 +710,7 @@ function ciCostGatePage(schema, { pkg }) {
     section({
       id: 'gate-script',
       title: 'Three offline CI gate assertions you can drop into any pipeline',
-      body: `${prose('All three checks pipe --json directly into Node with no jq or external packages required:')}
+      body: `${prose('All three checks run under set -euo pipefail and pipe --json directly into Node with no jq or external packages required:')}
           ${code(gateScript, 'Offline CI cost regression gate script')}
           ${prose('Live engine values produced from the current rate card when this page was built:')}
           ${code(sampleJson, 'Verified build-time JSON snapshot')}
@@ -713,7 +727,7 @@ function ciCostGatePage(schema, { pkg }) {
     relatedSection([
       { path: '/observability-cost-mcp-server/', label: 'MCP server and CLI', note: 'client configs for Claude Desktop, Cursor, and Codex plus offline verification' },
       { path: '/grafana-cloud-dpm-pricing/', label: 'Grafana Cloud DPM pricing', note: 'why a 60s to 15s scrape_interval diff triggers overage' },
-      { path: '/new-relic-seat-audit-checklist/', label: 'New Relic seat audit checklist', note: 'preventing accidental 6th Full User upgrades' },
+      { path: '/new-relic-seat-audit-checklist/', label: 'New Relic seat audit checklist', note: `preventing accidental ${ordinal(nrOver)} Full User upgrades` },
       { path: '/pricing-changes/', label: 'Rate card revisions', note: 'track schemaVersion and verified source SHA-256 digests' }
     ]),
     faqSection(faq),
@@ -729,7 +743,7 @@ function ciCostGatePage(schema, { pkg }) {
     bodyHtml: sheet({
       schema,
       h1: `CI/CD observability cost regression gate with npx ${pkg.name}`,
-      deck: `Catch Prometheus scrape_interval jumps (${gf15.illustrativeFirstTierUSD}/mo), New Relic 6-seat cap violations, and Datadog retry-storm regressions (${ddVendor.deltaUSD}) inside pull requests — offline, with zero API keys.`,
+      deck: `Catch Prometheus scrape_interval jumps (${gf15.illustrativeFirstTierUSD}/mo), New Relic ${nrOver}-seat cap violations, and Datadog retry-storm regressions (${ddVendor.deltaUSD}) inside pull requests — offline, with zero API keys.`,
       figure: `<p class="topic-status">${esc(pkg.name)} ${esc(pkg.version)} · schema ${esc(schema.revision)} · exit 0 valid / exit 2 invalid · 0 network calls</p>`,
       sections
     })

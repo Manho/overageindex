@@ -18,11 +18,13 @@ import { WORKLOAD_SCENARIOS } from './scenarios.mjs';
 import {
   actions,
   bar,
+  computeDdOoCrossQ,
   deepLink,
   faqSection,
   figure,
   figureRow,
   fragmentFor,
+  ordinal,
   prose,
   qty,
   relatedSection,
@@ -227,7 +229,7 @@ function datadogVsSignozPage(schema) {
     ]),
     relatedSection([
       { path: '/datadog-log-indexing-cost/', label: 'Datadog log indexing cost', note: 'deep dive into sync vs payload spikes and next-month recommitment' },
-      { path: '/signoz-minimum-spend-pricing/', label: 'SigNoz $49 minimum spend floor', note: 'floor boundary math and existing-account incremental formula' },
+      { path: '/signoz-minimum-spend-pricing/', label: `SigNoz ${usd(szFloorUSD)} minimum spend floor`, note: 'floor boundary math and existing-account incremental formula' },
       { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: 'query scan crossover and unknown-query refusal' },
       { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz log pricing', note: 'comparing two per-GB log plans across volume and query load' }
     ]),
@@ -285,7 +287,6 @@ function datadogVsOpenObservePage(schema) {
   const scSync = WORKLOAD_SCENARIOS[0];
   const scPayload = WORKLOAD_SCENARIOS[1];
   const scLoop = WORKLOAD_SCENARIOS[2];
-  const scCross = WORKLOAD_SCENARIOS[7];
   const scUnknown = WORKLOAD_SCENARIOS[9];
 
   const syncSim = simulateHotLogs(schema, scSync);
@@ -303,18 +304,27 @@ function datadogVsOpenObservePage(schema) {
   const ooSurge = simVendor(surgeSim, 'OpenObserve');
   const ooUnknown = simVendor(unknownSim, 'OpenObserve');
 
-  const cross = computeQueryCrossover(schema, {
-    ingestedGB: '300',
-    indexedM: '60',
-    queryPoints: ['0', '3000', '4500', '6000', '7500']
-  });
-  const pt3k = cross.points.find((p) => p.queryGB.toFixed(0) === '3000');
-  const pt45k = cross.points.find((p) => p.queryGB.toFixed(0) === '4500');
-  const pt6k = cross.points.find((p) => p.queryGB.toFixed(0) === '6000');
-
   const ooPlan = schema.plans.find((p) => p.id === 'oo.cloud.ondemand');
   const ooIngestRate = Rat.from(ooPlan.lines.find((l) => l.id === 'ingest').rate);
   const ooQueryRate = Rat.from(ooPlan.lines.find((l) => l.id === 'query').rate);
+  const szPlan = schema.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly');
+  const szFloorUSD = Rat.from(szPlan.total.minimumUSD);
+  const ooExcluded = schema.coverageBoundaries.find((b) => b.vendor === 'OpenObserve').excluded;
+
+  const crossQ = computeDdOoCrossQ(schema);
+  const lowQ = crossQ.mul(Rat.from(2)).div(Rat.from(3));
+  const highQ = crossQ.mul(Rat.from(4)).div(Rat.from(3));
+  const topQ = crossQ.mul(Rat.from(5)).div(Rat.from(3));
+  const cross = computeQueryCrossover(schema, {
+    ingestedGB: '300',
+    indexedM: '60',
+    queryPoints: ['0', lowQ.toFixed(6), crossQ.toFixed(6), highQ.toFixed(6), topQ.toFixed(6)]
+  });
+  const ptLow = cross.points[1];
+  const ptCross = cross.points[2];
+  const ptHigh = cross.points[3];
+  const scCross = { ...WORKLOAD_SCENARIOS[7], queryGB: crossQ.toFixed(0), incidentQueryGB: crossQ.toFixed(0) };
+  const scHigh = { ...WORKLOAD_SCENARIOS[8], queryGB: highQ.toFixed(0), incidentQueryGB: highQ.toFixed(0) };
 
   const baseRatio = timesRatio(ddSync.baseline.total, ooSync.baseline.total);
   const spikeRatio = timesRatio(ddSync.delta, ooSync.delta);
@@ -322,11 +332,11 @@ function datadogVsOpenObservePage(schema) {
   const faq = [
     {
       name: 'When does OpenObserve Cloud cost more than Datadog on-demand logs?',
-      answer: `On a 300 GB, 60M-event workload (5,000 bytes per event) with zero Datadog commitment, Datadog bills ${usd(cross.datadogOnDemand.total)}. OpenObserve Cloud On-Demand bills ${usd(pt3k.openObserve.total)} at 3,000 GB queried, ties Datadog at ${usd(pt45k.openObserve.total)} at 4,500 GB queried, and reaches ${usd(pt6k.openObserve.total)} at 6,000 GB queried.`
+      answer: `On a 300 GB, 60M-event workload (5,000 bytes per event) with zero Datadog commitment, Datadog bills ${usd(cross.datadogOnDemand.total)}. OpenObserve Cloud On-Demand bills ${usd(ptLow.openObserve.total)} at ${qty(lowQ)} GB queried, ties Datadog at ${usd(ptCross.openObserve.total)} at ${qty(crossQ)} GB queried, and reaches ${usd(ptHigh.openObserve.total)} at ${qty(highQ)} GB queried.`
     },
     {
       name: 'Why does OpenObserve refuse to show a total when query scan GB is blank?',
-      answer: `OpenObserve bills ${usd(ooQueryRate)} per GB scanned on top of ${usd(ooIngestRate)}/GB on-demand ingestion. Treating unknown query volume as zero hides the crossover point above 4,500 GB queried, so the engine outputs ingestion only (${usd(ooUnknown.baseline.lines[0].amount)} baseline) and refuses the total.`
+      answer: `OpenObserve bills ${usd(ooQueryRate)} per GB scanned on top of ${usd(ooIngestRate)}/GB on-demand ingestion. Treating unknown query volume as zero hides the crossover point above ${qty(crossQ)} GB queried, so the engine outputs ingestion only (${usd(ooUnknown.baseline.lines[0].amount)} baseline) and refuses the total.`
     },
     {
       name: 'How do Datadog and OpenObserve compare during a 24-hour 5x retry storm?',
@@ -334,7 +344,7 @@ function datadogVsOpenObservePage(schema) {
     },
     {
       name: 'Does this comparison use OpenObserve’s 12-month contract rate?',
-      answer: `No. All calculations use the public On-Demand list rate of ${usd(ooIngestRate)}/GB plus ${usd(ooQueryRate)}/GB scanned. OpenObserve’s 12-month contract rate ($0.50/GB) is documented in the source notes but excluded from on-demand totals.`
+      answer: `No. All calculations use the public On-Demand list rate of ${usd(ooIngestRate)}/GB plus ${usd(ooQueryRate)}/GB scanned. Excluded scope per schema: ${ooExcluded}`
     }
   ];
 
@@ -377,7 +387,7 @@ function datadogVsOpenObservePage(schema) {
       meta: '300 GB ingested, 60M events, Datadog on-demand (C=0)',
       body: `${prose(
         `OpenObserve Cloud On-Demand charges ${usd(ooIngestRate)}/GB for ingestion (with 30-day default retention) and ${usd(ooQueryRate)}/GB for every gigabyte scanned by dashboards, alerts, and ad-hoc searches. Datadog has no separate per-GB query scan fee in this model.`,
-        `When log lines average 5,000 bytes (60M events in 300 GB) and Datadog runs pure on-demand, Datadog stays flat at ${usd(cross.datadogOnDemand.total)}. OpenObserve climbs ${usd(ooQueryRate)} per scanned GB, meeting Datadog at exactly 4,500 GB queried (${usd(pt45k.openObserve.total)}) and passing it at 6,000 GB (${usd(pt6k.openObserve.total)}).`
+        `When log lines average 5,000 bytes (60M events in 300 GB) and Datadog runs pure on-demand, Datadog stays flat at ${usd(cross.datadogOnDemand.total)}. OpenObserve climbs ${usd(ooQueryRate)} per scanned GB, meeting Datadog at exactly ${qty(crossQ)} GB queried (${usd(ptCross.openObserve.total)}) and passing it at ${qty(highQ)} GB (${usd(ptHigh.openObserve.total)}).`
       )}
           ${table(
             'OpenObserve vs Datadog on-demand query scan crossover',
@@ -391,8 +401,8 @@ function datadogVsOpenObservePage(schema) {
             crossRows
           )}
           ${actions(
-            deepLink(fragmentFor(schema, scCross), 'Open 4,500 GB crossover in simulator', true),
-            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[8]), 'Open 6,000 GB heavy-query case')
+            deepLink(fragmentFor(schema, scCross), `Open ${qty(crossQ)} GB crossover in simulator`, true),
+            deepLink(fragmentFor(schema, scHigh), `Open ${qty(highQ)} GB heavy-query case`)
           )}`
     }),
     section({
@@ -425,13 +435,13 @@ function datadogVsOpenObservePage(schema) {
           ${actions(deepLink(fragmentFor(schema, scUnknown), 'Open the unknown-query refusal scenario'))}`
     }),
     scopeSection([
-      `Uses OpenObserve Cloud On-Demand public list rates (${usd(ooIngestRate)}/GB ingest + ${usd(ooQueryRate)}/GB scanned). The 12-month contract ($0.50/GB) and extended retention beyond 30 days (+$0.02/GB per 30d) are excluded.`,
+      `Uses OpenObserve Cloud On-Demand public list rates (${usd(ooIngestRate)}/GB ingest + ${usd(ooQueryRate)}/GB scanned). Excluded per schema: ${ooExcluded}`,
       'Datadog Standard Logs models 30-day full indexing only; archives, Flex Logs, and exclusion filters are omitted.',
       'Real dashboard query scan depends on partitioning, partition pruning, and alert frequency, which this calculator takes as an explicit user input rather than estimating.'
     ]),
     relatedSection([
       { path: '/openobserve-query-scan-pricing/', label: 'OpenObserve query scan pricing', note: 'query multiplier sensitivity and unknown-query refusal rules' },
-      { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz log pricing', note: 'event-size break-even and $49 floor mechanics' },
+      { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz log pricing', note: `event-size break-even and ${usd(szFloorUSD)} floor mechanics` },
       { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz log pricing', note: 'head-to-head per-GB comparison from 20 GB to 2,400 GB' },
       { path: '/datadog-log-indexing-cost/', label: 'Datadog log indexing cost', note: 'sync vs payload divergence and 72-hour weekend loop math' }
     ]),
@@ -441,14 +451,14 @@ function datadogVsOpenObservePage(schema) {
 
   return {
     path: '/datadog-vs-openobserve-log-pricing/',
-    title: `Datadog vs OpenObserve log pricing: ${usd(ddSync.baseline.total)} vs ${usd(ooSync.baseline.total)} and the 4,500 GB query crossover`,
-    description: `Compare 30-day Datadog Standard Logs against OpenObserve Cloud On-Demand: exact 4,500 GB query crossover (${usd(pt45k.openObserve.total)} vs ${usd(cross.datadogOnDemand.total)}), retry storm spikes, and unknown-query refusal.`,
-    summary: `Datadog ${usd(ddSync.baseline.total)} vs OpenObserve ${usd(ooSync.baseline.total)} at 300 GB / 300M / Q=3,000 GB; on-demand crossover at 4,500 GB queried (${usd(pt45k.openObserve.total)}); 24h 5x spike ${signed(ddSync.delta)} vs ${signed(ooSync.delta)}`,
+    title: `Datadog vs OpenObserve log pricing: ${usd(ddSync.baseline.total)} vs ${usd(ooSync.baseline.total)} and the ${qty(crossQ)} GB query crossover`,
+    description: `Compare 30-day Datadog Standard Logs against OpenObserve Cloud On-Demand: exact ${qty(crossQ)} GB query crossover (${usd(ptCross.openObserve.total)} vs ${usd(cross.datadogOnDemand.total)}), retry storm spikes, and unknown-query refusal.`,
+    summary: `Datadog ${usd(ddSync.baseline.total)} vs OpenObserve ${usd(ooSync.baseline.total)} at 300 GB / 300M / Q=3,000 GB; on-demand crossover at ${qty(crossQ)} GB queried (${usd(ptCross.openObserve.total)}); 24h 5x spike ${signed(ddSync.delta)} vs ${signed(ooSync.delta)}`,
     faq,
     bodyHtml: sheet({
       schema,
       h1: `Datadog vs OpenObserve 30-day log cost: event indexing vs query scanning`,
-      deck: `On 1 KB log lines at 300 GB, Datadog costs ${usd(ddSync.baseline.total)} and OpenObserve On-Demand costs ${usd(ooSync.baseline.total)} at 3,000 GB scanned. On larger 5 KB lines with heavy dashboards, OpenObserve crosses Datadog on-demand at 4,500 GB scanned (${usd(pt45k.openObserve.total)}).`,
+      deck: `On 1 KB log lines at 300 GB, Datadog costs ${usd(ddSync.baseline.total)} and OpenObserve On-Demand costs ${usd(ooSync.baseline.total)} at 3,000 GB scanned. On larger 5 KB lines with heavy dashboards, OpenObserve crosses Datadog on-demand at ${qty(crossQ)} GB scanned (${usd(ptCross.openObserve.total)}).`,
       figure: figure({
         kicker: '300 GB / 300M baseline plus 24h 5x retry storm (steady Q=3,000 GB)',
         ratio: baseRatio,
@@ -495,6 +505,8 @@ function openObserveVsSignozPage(schema) {
 
   const zeroQueryCrossGB = szFloorUSD.div(ooIngestRate);
   const floorEdgeGB = szFloorUSD.div(szRate);
+  const ddOoCrossQ = computeDdOoCrossQ(schema);
+  const ooExcluded = schema.coverageBoundaries.find((b) => b.vendor === 'OpenObserve').excluded;
 
   const ladderVolumes = ['20', '50', zeroQueryCrossGB.toFixed(6), '80', floorEdgeGB.toFixed(6), '300', '1000', '2400'];
   const ladder = ladderVolumes.map((gbStr) => {
@@ -538,7 +550,7 @@ function openObserveVsSignozPage(schema) {
   const faq = [
     {
       name: 'Below what monthly log volume is OpenObserve cheaper than SigNoz Teams?',
-      answer: `With zero query scan (Q=0), OpenObserve On-Demand (${usd(ooIngestRate)}/GB) ties SigNoz’s ${usd(szFloorUSD)} minimum floor at exactly ${qty(zeroQueryCrossGB)} GB. With 10x query scan (${usd(ooQueryRate)}/GB), OpenObserve costs ${usd(at80.oo10)} at 80 GB versus SigNoz ${usd(at80.sz)}, so the crossover sits below 70 GB.`
+      answer: `With zero query scan (Q=0), OpenObserve On-Demand (${usd(ooIngestRate)}/GB) ties SigNoz’s ${usd(szFloorUSD)} minimum floor at exactly ${qty(zeroQueryCrossGB)} GB. With 10x query scan (${usd(ooQueryRate)}/GB), OpenObserve costs ${usd(at80.oo10)} at 80 GB versus SigNoz ${usd(at80.sz)}, so the crossover sits below ${qty(zeroQueryCrossGB)} GB.`
     },
     {
       name: `Why is OpenObserve exactly ${ratio300} SigNoz at 300 GB with 3,000 GB queried?`,
@@ -603,14 +615,14 @@ function openObserveVsSignozPage(schema) {
     }),
     scopeSection([
       `Compares OpenObserve Cloud On-Demand (${usd(ooIngestRate)}/GB) against SigNoz Cloud Teams standalone logs (${usd(szRate)}/GB, ${usd(szFloorUSD)} floor) for 30-day retention.`,
-      'OpenObserve’s 12-month contract ($0.50/GB) is documented in source notes but not substituted into On-Demand totals.',
+      `Excluded OpenObserve scope per schema: ${ooExcluded}`,
       'Self-hosted OpenObserve and self-hosted SigNoz infrastructure, object storage, and engineering labor are excluded.'
     ]),
     relatedSection([
-      { path: '/signoz-minimum-spend-pricing/', label: 'SigNoz $49 minimum spend floor', note: 'exact 122.5 GB boundary and multi-signal incremental formula' },
+      { path: '/signoz-minimum-spend-pricing/', label: `SigNoz ${usd(szFloorUSD)} minimum spend floor`, note: `exact ${qty(floorEdgeGB)} GB boundary and multi-signal incremental formula` },
       { path: '/openobserve-query-scan-pricing/', label: 'OpenObserve query scan pricing', note: 'how dashboard scan volume changes the monthly bill' },
       { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz log pricing', note: 'comparing event-indexed vs per-GB pricing' },
-      { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: 'the 4,500 GB query scan crossover' }
+      { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: `the ${qty(ddOoCrossQ)} GB query scan crossover` }
     ]),
     faqSection(faq),
     sourceSection(schema, ['OO_PRICING', 'OO_MODELS', 'SZ_PRICING'])
@@ -794,14 +806,14 @@ function datadogVsBetterStackPage(schema) {
         ratio: sgVsEu,
         rows: [
           figureRow({
-            label: 'Better Stack Singapore ingest (300 GB billable)',
+            label: `Better Stack Singapore ingest (${qty(bs303.billableIngestGB)} GB billable)`,
             amount: usd(sg.ingestUSD),
             red: true,
             barHtml: bar({ ink: Number(eu.ingestUSD.toFixed(2)), over: Number(sg.ingestUSD.sub(eu.ingestUSD).toFixed(2)), max: maxFig, hatchId: 'hatch-dd-bs-1' }),
             foot: `${usd(sg.ingestRate)}/GB after ${qty(bs303.freeIngestGB)} GB free; retention fee unverified`
           }),
           figureRow({
-            label: 'Better Stack US ingest (300 GB billable)',
+            label: `Better Stack US ingest (${qty(bs303.billableIngestGB)} GB billable)`,
             amount: usd(us.ingestUSD),
             barHtml: bar({ ink: Number(us.ingestUSD.toFixed(2)), max: maxFig }),
             foot: `${usd(us.ingestRate)}/GB; retention fee unverified`
@@ -829,16 +841,19 @@ function threeVendorCliffsPage(schema) {
   const ddSync = simVendor(syncSim, 'Datadog');
   const ddPay = simVendor(paySim, 'Datadog');
 
-  const nr5 = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: 5, coreUsers: 0 });
-  const nr6Pro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: 6, coreUsers: 0 });
-  const nrAnnual = nr6Pro.proOptions.annualMonthlyEquiv.total;
-  const nrJump = nrAnnual.sub(nr5.total);
+  const nrCap = schema.drills.newRelicSeats.standard.maxFullUsers;
+  const nrOver = nrCap + 1;
+  const nrAtCap = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 0 });
+  const nrAtCapCore = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 1 });
+  const nrOverPro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: nrOver, coreUsers: 0 });
+  const nrAnnual = nrOverPro.proOptions.annualMonthlyEquiv.total;
+  const nrJump = nrAnnual.sub(nrAtCap.total);
 
   const gf60 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '60' });
   const gf15 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '15' });
 
   const ddRatio = timesRatio(ddSync.delta, ddPay.delta);
-  const nrRatio = timesRatio(nrAnnual, nr5.total);
+  const nrRatio = timesRatio(nrAnnual, nrAtCap.total);
   const gfRatio = timesRatio(gf15.billableSeries, gf60.billableSeries);
 
   const faq = [
@@ -848,7 +863,7 @@ function threeVendorCliffsPage(schema) {
     },
     {
       name: 'What single change triggers each vendor’s sharpest modeled billing cliff?',
-      answer: `Datadog jumps ${signed(ddSync.delta)} vs ${signed(ddPay.delta)} (${ddRatio}) when a 24h 5x spike multiplies log events past commitment; New Relic jumps from ${usd(nr5.total)} to ${usd(nrAnnual)} (${nrRatio}) when adding a 6th Full User forces Pro; Grafana Cloud jumps from ${usd(gf60.illustrativeFirstTierUSD)} to ${usd(gf15.illustrativeFirstTierUSD)} illustrative excess when scrape_interval tightens from 60s to 15s on 8,000 series.`
+      answer: `Datadog jumps ${signed(ddSync.delta)} vs ${signed(ddPay.delta)} (${ddRatio}) when a 24h 5x spike multiplies log events past commitment; New Relic jumps from ${usd(nrAtCap.total)} to ${usd(nrAnnual)} (${nrRatio}) when adding a ${ordinal(nrOver)} Full User forces Pro; Grafana Cloud jumps from ${usd(gf60.illustrativeFirstTierUSD)} to ${usd(gf15.illustrativeFirstTierUSD)} illustrative excess when scrape_interval tightens from 60s to 15s on 8,000 series.`
     },
     {
       name: 'Can a team hit more than one of these cliffs in the same quarter?',
@@ -871,9 +886,9 @@ function threeVendorCliffsPage(schema) {
       cells: [
         { html: '<a href="/new-relic-full-user-pricing/">New Relic Seats</a>', cls: 'row-key' },
         { html: 'Full platform user seats' },
-        { html: 'Adding a 6th Full User (Standard cap = 5)' },
-        { html: esc(`${usd(nr5.total)} / mo (5 Std)`) },
-        { html: esc(`${usd(nrAnnual)} / mo (6 Pro annual)`), cls: 'is-red' },
+        { html: esc(`Adding a ${ordinal(nrOver)} Full User (Standard cap = ${nrCap})`) },
+        { html: esc(`${usd(nrAtCap.total)} / mo (${nrCap} Std)`) },
+        { html: esc(`${usd(nrAnnual)} / mo (${nrOver} Pro annual)`), cls: 'is-red' },
         { html: esc(`${nrRatio} bill`) }
       ]
     },
@@ -882,8 +897,8 @@ function threeVendorCliffsPage(schema) {
         { html: '<a href="/grafana-cloud-dpm-pricing/">Grafana Cloud Metrics</a>', cls: 'row-key' },
         { html: 'DPM-adjusted billable series' },
         { html: 'Prometheus scrape_interval 60s → 15s (8k series)' },
-        { html: esc(`${usd(gf60.illustrativeFirstTierUSD)} excess (8,000 billable)`) },
-        { html: esc(`${usd(gf15.illustrativeFirstTierUSD)} excess (32,000 billable)`), cls: 'is-red' },
+        { html: esc(`${usd(gf60.illustrativeFirstTierUSD)} excess (${gf60.billableSeries.formatNumber(0)} billable)`) },
+        { html: esc(`${usd(gf15.illustrativeFirstTierUSD)} excess (${gf15.billableSeries.formatNumber(0)} billable)`), cls: 'is-red' },
         { html: esc(`${gfRatio} series`) }
       ]
     }
@@ -896,7 +911,7 @@ function threeVendorCliffsPage(schema) {
       title: 'Three vendors, three non-linear overage meters',
       meta: 'Separate meters — never summed into one TCO',
       body: `${prose(
-        `Observability bills rarely jump because traffic grew smoothly by 10%. They jump when one operational change crosses a hidden step function in the vendor’s metering formula: event counts past a locked log commitment, a sixth seat past a plan ceiling, or a faster scrape interval past an included data-points-per-minute allowance.`,
+        `Observability bills rarely jump because traffic grew smoothly by 10%. They jump when one operational change crosses a hidden step function in the vendor’s metering formula: event counts past a locked log commitment, a ${ordinal(nrOver)} seat past a plan ceiling, or a faster scrape interval past an included data-points-per-minute allowance.`,
         `The table below puts all three modeled cliffs side by side from the same locked rate card (${schema.revision}), keeping each meter strictly isolated so no cross-signal total is fabricated.`
       )}
           ${table(
@@ -913,7 +928,7 @@ function threeVendorCliffsPage(schema) {
           )}
           ${actions(
             deepLink(fragmentFor(schema, scSync), 'Open Datadog spike', true),
-            deepLink(fragmentFor(schema, scSync, { drill: 'newrelic', nrEdition: 'pro', nrFull: 6, nrCore: 0 }), 'Open New Relic 6-seat cliff'),
+            deepLink(fragmentFor(schema, scSync, { drill: 'newrelic', nrEdition: 'pro', nrFull: nrOver, nrCore: 0 }), `Open New Relic ${nrOver}-seat cliff`),
             deepLink(fragmentFor(schema, scSync, { drill: 'grafana', gfSeries: '8000', gfInterval: '15' }), 'Open Grafana 15s drill')
           )}`
     }),
@@ -922,8 +937,8 @@ function threeVendorCliffsPage(schema) {
       title: 'The concrete engineering check for each cliff',
       body: `<ul class="topic-list">
             <li><strong>Datadog logs:</strong> Alert on indexed event count alongside gigabytes. A 40 GB burst adds ${usd(ddPay.delta)} if lines are longer, or ${usd(ddSync.delta)} if retry loops emit ${qty(syncSim.expanded.delta.extraIndexedM)}M extra events.</li>
-            <li><strong>New Relic seats:</strong> Audit Full User grants before the UTC month rolls over. Moving from 5 Standard seats (${usd(nr5.total)}) to 6 Pro seats adds at least ${usd(nrJump)}/mo, whereas 5 Full + 1 Core stays on Standard at ${usd(nr5.comparison5Full1Core)}/mo.</li>
-            <li><strong>Grafana Cloud metrics:</strong> Gate Prometheus <code class="mono">scrape_interval</code> edits in PR review. Tightening 8,000 series from 60s to 15s adds zero new time series yet quadruples billable series to ${gf15.billableSeries.formatNumber(0)} (${gf15.excessSeries.formatNumber(0)} excess = ${usd(gf15.illustrativeFirstTierUSD)} illustrative first-tier overage).</li>
+            <li><strong>New Relic seats:</strong> Audit Full User grants before the UTC month rolls over. Moving from ${nrCap} Standard seats (${usd(nrAtCap.total)}) to ${nrOver} Pro seats adds at least ${usd(nrJump)}/mo, whereas ${nrCap} Full + 1 Core stays on Standard at ${usd(nrAtCapCore.total)}/mo.</li>
+            <li><strong>Grafana Cloud metrics:</strong> Gate Prometheus <code class="mono">scrape_interval</code> edits in PR review. Tightening 8,000 series from 60s to 15s adds zero new time series yet scales billable series by ${gfRatio} to ${gf15.billableSeries.formatNumber(0)} (${gf15.excessSeries.formatNumber(0)} excess = ${usd(gf15.illustrativeFirstTierUSD)} illustrative first-tier overage).</li>
           </ul>`
     }),
     scopeSection([
@@ -952,23 +967,23 @@ function threeVendorCliffsPage(schema) {
   return {
     path: '/datadog-vs-new-relic-vs-grafana-billing-cliffs/',
     title: `Datadog vs New Relic vs Grafana Cloud billing cliffs: ${signed(ddSync.delta)}, ${signed(nrJump)}, and ${signed(gf15.illustrativeFirstTierUSD)}`,
-    description: `Compare the three sharpest modeled observability overage cliffs: Datadog log indexing (${signed(ddSync.delta)}), New Relic 6th Full User (${signed(nrJump)}/mo), and Grafana Cloud 15s DPM (${signed(gf15.illustrativeFirstTierUSD)}/mo illustrative).`,
-    summary: `Three isolated billing cliffs: Datadog 24h 5x log sync ${signed(ddSync.delta)} (${ddRatio} vs payload), New Relic 5→6 Full Users ${signed(nrJump)}/mo (${nrRatio}), Grafana 60s→15s on 8k series ${signed(gf15.illustrativeFirstTierUSD)}/mo (${gfRatio} billable series)`,
+    description: `Compare the three sharpest modeled observability overage cliffs: Datadog log indexing (${signed(ddSync.delta)}), New Relic ${ordinal(nrOver)} Full User (${signed(nrJump)}/mo), and Grafana Cloud 15s DPM (${signed(gf15.illustrativeFirstTierUSD)}/mo illustrative).`,
+    summary: `Three isolated billing cliffs: Datadog 24h 5x log sync ${signed(ddSync.delta)} (${ddRatio} vs payload), New Relic ${nrCap}→${nrOver} Full Users ${signed(nrJump)}/mo (${nrRatio}), Grafana 60s→15s on 8k series ${signed(gf15.illustrativeFirstTierUSD)}/mo (${gfRatio} billable series)`,
     faq,
     bodyHtml: sheet({
       schema,
       h1: `Datadog vs New Relic vs Grafana Cloud: three different overage cliffs`,
-      deck: `Each vendor hides its steepest bill jump on a different meter: indexed log events on Datadog, the sixth full user on New Relic, and Prometheus scrape interval DPM on Grafana Cloud.`,
+      deck: `Each vendor hides its steepest bill jump on a different meter: indexed log events on Datadog, the ${ordinal(nrOver)} full user on New Relic, and Prometheus scrape interval DPM on Grafana Cloud.`,
       figure: figure({
         kicker: 'Monthly dollar jump added by each modeled cliff (isolated meters)',
         ratio: '3 cliffs',
         rows: [
           figureRow({
-            label: 'New Relic: 6th Full User (5 Std → 6 Pro annual)',
+            label: `New Relic: ${ordinal(nrOver)} Full User (${nrCap} Std → ${nrOver} Pro annual)`,
             amount: signed(nrJump),
             red: true,
             barHtml: bar({ ink: 0, over: Number(nrJump.toFixed(2)), max: maxFig, hatchId: 'hatch-3c-nr' }),
-            foot: `${usd(nr5.total)} → ${usd(nrAnnual)}/mo (seats only; excludes data ingest)`
+            foot: `${usd(nrAtCap.total)} → ${usd(nrAnnual)}/mo (seats only; excludes data ingest)`
           }),
           figureRow({
             label: 'Datadog: 24h 5x retry storm (300M commit)',

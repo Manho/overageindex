@@ -30,6 +30,7 @@ import {
   signed,
   sourceSection,
   table,
+  timesRatio,
   usd
 } from './topic-helpers.mjs';
 import { buildComparisonPages } from './topics-comparisons.mjs';
@@ -307,7 +308,11 @@ function datadogPage(schema) {
       'Vendor rounding and metering intervals can move a real invoice by small amounts.'
     ]),
     relatedSection([
-      { path: '/datadog-log-commitment-overage/', label: 'Datadog commitment sizing', note: 'why over-committing wastes 4x more per million events than under-committing' },
+      {
+        path: '/datadog-log-commitment-overage/',
+        label: 'Datadog commitment sizing',
+        note: `why over-committing wastes ${timesRatio(index.committedRate, index.excessRate.sub(index.committedRate))} as much per million events as under-committing`
+      },
       { path: '/datadog-vs-signoz-log-pricing/', label: 'Datadog vs SigNoz log pricing', note: 'event-size break-even and incident spike comparison' },
       { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve log pricing', note: 'query scan crossover and outage search surges' },
       { path: '/log-spike-incident-cost/', label: 'Log spike incident cost', note: '6h, 24h, and 72h spikes across 2x, 5x, and 10x multipliers' }

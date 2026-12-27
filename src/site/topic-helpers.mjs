@@ -20,6 +20,23 @@ export const pct = (part, whole) =>
 
 export const timesRatio = (a, b) => (b.isZero() ? '—' : `${a.div(b).toFixed(1)}×`);
 
+const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+export const ordinal = (n) => ORDINALS[n] || `${n}th`;
+
+// Exact OpenObserve On-Demand vs Datadog On-Demand (300 GB, 60M events, C=0) query-scan crossover in GB.
+export function computeDdOoCrossQ(schema) {
+  const ddPlan = schema.plans.find((p) => p.id === 'dd.logs.standard.monthly');
+  const ooPlan = schema.plans.find((p) => p.id === 'oo.cloud.ondemand');
+  const ddIngest = Rat.from(ddPlan.lines.find((l) => l.id === 'ingest').rate);
+  const ddExcess = Rat.from(ddPlan.lines.find((l) => l.id === 'index').excessRate);
+  const ooIngest = Rat.from(ooPlan.lines.find((l) => l.id === 'ingest').rate);
+  const ooQuery = Rat.from(ooPlan.lines.find((l) => l.id === 'query').rate);
+  const ddTotal = Rat.from(300).mul(ddIngest).add(Rat.from(60).mul(ddExcess));
+  const ooBase = Rat.from(300).mul(ooIngest);
+  const diff = ddTotal.sub(ooBase);
+  return diff.isNegative() ? Rat.ZERO : diff.div(ooQuery);
+}
+
 export const fragmentFor = (schema, scenario, drills = {}) =>
   `/${serializeFragment({ ...scenario, ...drills }, { revision: schema.revision, includeDrills: Object.keys(drills).length > 0 })}`;
 
