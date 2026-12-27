@@ -466,6 +466,34 @@ test('Single-rate and single-allowance mutations update ratios, thresholds, and 
     assert.ok(whole(pages['/why-honeycomb-axiom-clickhouse-are-excluded/']).includes('Custom HC exclusion marker'));
     assert.ok(whole(pages['/why-honeycomb-axiom-clickhouse-are-excluded/']).includes('2030-05-06'));
   }
+
+  // 9) Non-terminating rational rates: tagged rows never drop or crash on toFixed(6) rounding mismatch
+  {
+    // 9a) Datadog committed rate 3.25 -> incidentBreakEvenM = 300 + 40*(3.75/3.25) = 346.153846...M
+    const sDd = structuredClone(schema);
+    sDd.plans.find((p) => p.id === 'dd.logs.standard.monthly').lines.find((l) => l.id === 'index').committedRate = '3.25';
+    const ddTxt = whole(byPath(sDd)['/datadog-log-commitment-overage/']);
+    assert.ok(ddTxt.includes('346.15M'), 'Datadog commitment page must render non-terminating break-even 346.15M without crashing');
+    assert.ok(ddTxt.includes('$1,155.00'), 'Datadog break-even row must render exact incident tie ($1,155.00)');
+
+    // 9b) OpenObserve query rate 0.007 -> crossQ = 45 / 0.007 = 6,428.571428... GB (21.43x scan)
+    const sOo = structuredClone(schema);
+    sOo.plans.find((p) => p.id === 'oo.cloud.ondemand').lines.find((l) => l.id === 'query').rate = '0.007';
+    const ooPage = byPath(sOo)['/openobserve-query-scan-pricing/'];
+    const ooTxt = whole(ooPage);
+    assert.ok(ooTxt.includes('6,428.57 GB'), 'OpenObserve query page must render exact non-terminating crossover 6,428.57 GB');
+    assert.ok(ooTxt.includes('21.43x scan (6,428.57 GB — Datadog on-demand tie)'), 'OpenObserve crossover figure must not fall back to 10x');
+    assert.ok(ooPage.bodyHtml.includes('class="is-cross"'), 'OpenObserve crossover table must highlight tagged crossover row');
+
+    // 9c) SigNoz ingest rate 0.30 -> floorEdge = 49 / 0.30 = 163.333333... GB
+    const sSz = structuredClone(schema);
+    sSz.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').lines[0].rate = '0.30';
+    const szPage = byPath(sSz)['/signoz-minimum-spend-pricing/'];
+    const szTxt = whole(szPage);
+    assert.ok(szTxt.includes('163.33 GB'), 'SigNoz floor page must render non-terminating floor edge 163.33 GB');
+    assert.ok(szTxt.includes('At floor'), 'SigNoz floor table must preserve "At floor" label on non-terminating floor edge');
+    assert.ok(szPage.bodyHtml.includes('class="is-cross"'), 'SigNoz floor table must highlight tagged floor row');
+  }
 });
 
 test('A changed schema changes the pages, so no figure, date or revision is typed in by hand', () => {

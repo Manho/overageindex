@@ -236,23 +236,45 @@ function signozFloorPage(schema) {
 
   const belowEdge = Rat.max(floorEdge.sub(Rat.from('0.5')), Rat.ONE);
   const aboveEdge = floorEdge.add(Rat.from('0.5'));
-  const rawVols = ['40', '80', '100', belowEdge.toFixed(6), floorEdge.toFixed(6), aboveEdge.toFixed(6), '200', '300'];
-  const uniqueVols = rawVols
-    .filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i)
-    .sort((a, b) => Rat.from(a).cmp(Rat.from(b)));
+  const rawVolEntries = [
+    { rat: Rat.from('40'), str: '40', isFloorEdge: false },
+    { rat: Rat.from('80'), str: '80', isFloorEdge: false },
+    { rat: Rat.from('100'), str: '100', isFloorEdge: false },
+    { rat: belowEdge, str: belowEdge.toFixed(6), isFloorEdge: false },
+    { rat: floorEdge, str: floorEdge.toFixed(6), isFloorEdge: true },
+    { rat: aboveEdge, str: aboveEdge.toFixed(6), isFloorEdge: false },
+    { rat: Rat.from('200'), str: '200', isFloorEdge: false },
+    { rat: Rat.from('300'), str: '300', isFloorEdge: false }
+  ];
+  const uniqueVols = [];
+  for (const entry of rawVolEntries) {
+    const existing = uniqueVols.find((x) => x.rat.eq(entry.rat));
+    if (existing) {
+      if (entry.isFloorEdge) existing.isFloorEdge = true;
+    } else {
+      uniqueVols.push({ ...entry });
+    }
+  }
+  uniqueVols.sort((a, b) => a.rat.cmp(b.rat));
 
-  const volumes = uniqueVols.map((gbStr) => {
-    const gb = Rat.from(gbStr);
+  const volumes = uniqueVols.map((entry) => {
+    const gb = entry.rat;
     const sim = simulateHotLogs(schema, {
-      ingestedGB: gbStr,
-      indexedM: gbStr,
-      committedM: gbStr,
+      ingestedGB: gb,
+      indexedM: gb,
+      committedM: gb,
       queryGB: '0',
       spikeMode: 'baseline'
     });
     const sz = simVendor(sim, 'SigNoz').baseline;
     const effPerGb = sz.total.div(gb);
-    return { gb, sz, effPerGb, sc: { ingestedGB: gbStr, indexedM: gbStr, committedM: gbStr, queryGB: '0', spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' } };
+    return {
+      gb,
+      isFloorEdge: entry.isFloorEdge,
+      sz,
+      effPerGb,
+      sc: { ingestedGB: entry.str, indexedM: entry.str, committedM: entry.str, queryGB: '0', spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' }
+    };
   });
 
   const earlySim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[4]);
@@ -303,11 +325,11 @@ function signozFloorPage(schema) {
 
   const addedLogsGB = Rat.from('30').div(szRate);
   const volRows = volumes.map((v) => ({
-    cls: v.gb.cmp(floorEdge) === 0 ? 'is-cross' : '',
+    cls: v.isFloorEdge ? 'is-cross' : '',
     cells: [
       { html: `<a href="${esc(fragmentFor(schema, v.sc))}">${escText(`${qty(v.gb)} GB`)}</a>`, cls: 'row-key' },
       { html: esc(usd(v.sz.rawSum)) },
-      { html: esc(v.gb.cmp(floorEdge) === 0 ? 'At floor' : v.sz.floorApplied ? 'Floor active' : 'Above floor') },
+      { html: esc(v.isFloorEdge ? 'At floor' : v.sz.floorApplied ? 'Floor active' : 'Above floor') },
       { html: esc(usd(v.sz.total)) },
       { html: esc(`${usd(v.effPerGb)}/GB`) }
     ]
@@ -443,34 +465,49 @@ function openObserveQueryPage(schema) {
   const crossMult = crossQ.div(Rat.from('300'));
   const crossSc = { ...WORKLOAD_SCENARIOS[7], queryGB: crossQ.toFixed(0), incidentQueryGB: crossQ.toFixed(0) };
 
-  const rawMults = ['0', '5', '10', crossMult.toFixed(6), '20', '30'];
-  const uniqueMults = rawMults.filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i);
-  const multipliers = uniqueMults
-    .map((m) => Rat.from(m))
-    .sort((a, b) => a.cmp(b))
-    .map((multRat) => {
-      const qGB = Rat.from('300').mul(multRat);
-      const sim = simulateHotLogs(schema, {
-        ingestedGB: '300',
-        indexedM: '60',
-        committedM: '0',
-        queryGB: qGB.toFixed(6),
-        spikeMode: 'baseline'
-      });
-      const oo = simVendor(sim, 'OpenObserve').baseline;
-      const dd = simVendor(sim, 'Datadog').baseline;
-      return {
-        mult: qty(multRat),
-        isCross: multRat.eq(crossMult),
-        qGB,
-        ingest: oo.lines[0].amount,
-        query: oo.lines[1].amount,
-        total: oo.total,
-        ddTotal: dd.total,
-        share: pct(oo.lines[1].amount, oo.total),
-        sc: { ingestedGB: '300', indexedM: '60', committedM: '0', queryGB: qGB.toFixed(0), spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' }
-      };
+  const rawMultEntries = [
+    { rat: Rat.from('0'), isCross: false },
+    { rat: Rat.from('5'), isCross: false },
+    { rat: Rat.from('10'), isCross: false },
+    { rat: crossMult, isCross: true },
+    { rat: Rat.from('20'), isCross: false },
+    { rat: Rat.from('30'), isCross: false }
+  ];
+  const uniqueMults = [];
+  for (const entry of rawMultEntries) {
+    const existing = uniqueMults.find((x) => x.rat.eq(entry.rat));
+    if (existing) {
+      if (entry.isCross) existing.isCross = true;
+    } else {
+      uniqueMults.push({ ...entry });
+    }
+  }
+  uniqueMults.sort((a, b) => a.rat.cmp(b.rat));
+
+  const multipliers = uniqueMults.map((entry) => {
+    const multRat = entry.rat;
+    const qGB = entry.isCross ? crossQ : Rat.from('300').mul(multRat);
+    const sim = simulateHotLogs(schema, {
+      ingestedGB: '300',
+      indexedM: '60',
+      committedM: '0',
+      queryGB: qGB,
+      spikeMode: 'baseline'
     });
+    const oo = simVendor(sim, 'OpenObserve').baseline;
+    const dd = simVendor(sim, 'Datadog').baseline;
+    return {
+      mult: qty(multRat),
+      isCross: entry.isCross,
+      qGB,
+      ingest: oo.lines[0].amount,
+      query: oo.lines[1].amount,
+      total: oo.total,
+      ddTotal: dd.total,
+      share: pct(oo.lines[1].amount, oo.total),
+      sc: { ingestedGB: '300', indexedM: '60', committedM: '0', queryGB: qGB.toFixed(0), spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' }
+    };
+  });
 
   const unknownSim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[9]);
   const ooUnknown = simVendor(unknownSim, 'OpenObserve');
@@ -486,11 +523,11 @@ function openObserveQueryPage(schema) {
     return { ...c, sc, oo };
   });
 
-  const m0 = multipliers[0];
-  const m10 = multipliers.find((m) => m.mult === '10') || multipliers[1];
-  const mCross = multipliers.find((m) => m.isCross) || multipliers[2];
-  const m30 = multipliers[multipliers.length - 1];
-  const cross = computeQueryCrossover(schema, { queryPoints: [crossQ.toFixed(6)] });
+  const m0 = multipliers.find((m) => m.qGB.isZero());
+  const m10 = multipliers.find((m) => m.qGB.eq(Rat.from('3000')));
+  const mCross = multipliers.find((m) => m.isCross);
+  const m30 = multipliers.find((m) => m.qGB.eq(Rat.from('9000')));
+  const cross = computeQueryCrossover(schema, { queryPoints: [crossQ] });
 
   const faq = [
     {
@@ -820,22 +857,38 @@ function datadogCommitmentPage(schema) {
 
   // Commitment sizing table for 300 GB / 300M baseline + 24h 5x sync storm
   const incidentBreakEvenM = Rat.from(300).add(Rat.from(40).mul(excessRate).div(commitRate));
-  const rawCommitLevels = ['0', '200', '250', '300', '340', incidentBreakEvenM.toFixed(6), '400'];
-  const uniqueCommits = rawCommitLevels.filter((v, i, arr) => arr.findIndex((x) => Rat.from(x).eq(Rat.from(v))) === i);
-  const commitLevels = uniqueCommits
-    .map((cStr) => {
-      const sc = { ...WORKLOAD_SCENARIOS[0], committedM: cStr };
-      const sim = simulateHotLogs(schema, sc);
-      const dd = simVendor(sim, 'Datadog');
-      return { c: Rat.from(cStr), sc, dd };
-    })
-    .sort((a, b) => a.c.cmp(b.c));
+  const rawCommitEntries = [
+    { rat: Rat.from('0'), str: '0', isBreakEven: false },
+    { rat: Rat.from('200'), str: '200', isBreakEven: false },
+    { rat: Rat.from('250'), str: '250', isBreakEven: false },
+    { rat: Rat.from('300'), str: '300', isBreakEven: false },
+    { rat: Rat.from('340'), str: '340', isBreakEven: false },
+    { rat: incidentBreakEvenM, str: incidentBreakEvenM.toFixed(6), isBreakEven: true },
+    { rat: Rat.from('400'), str: '400', isBreakEven: false }
+  ];
+  const uniqueCommits = [];
+  for (const entry of rawCommitEntries) {
+    const existing = uniqueCommits.find((x) => x.rat.eq(entry.rat));
+    if (existing) {
+      if (entry.isBreakEven) existing.isBreakEven = true;
+    } else {
+      uniqueCommits.push({ ...entry });
+    }
+  }
+  uniqueCommits.sort((a, b) => a.rat.cmp(b.rat));
 
-  const c0 = commitLevels[0];
-  const c300 = commitLevels.find((x) => x.c.toFixed(0) === '300');
-  const c340 = commitLevels.find((x) => x.c.toFixed(0) === '340');
-  const cEven = commitLevels.find((x) => x.c.eq(incidentBreakEvenM));
-  const c400 = commitLevels[commitLevels.length - 1];
+  const commitLevels = uniqueCommits.map((entry) => {
+    const sc = { ...WORKLOAD_SCENARIOS[0], committedM: entry.str };
+    const sim = simulateHotLogs(schema, { ...sc, committedM: entry.rat });
+    const dd = simVendor(sim, 'Datadog');
+    return { c: entry.rat, isBreakEven: entry.isBreakEven, sc, dd };
+  });
+
+  const c0 = commitLevels.find((x) => x.c.isZero());
+  const c300 = commitLevels.find((x) => x.c.eq(Rat.from('300')));
+  const c340 = commitLevels.find((x) => x.c.eq(Rat.from('340')));
+  const cEven = commitLevels.find((x) => x.isBreakEven);
+  const c400 = commitLevels.find((x) => x.c.eq(Rat.from('400')));
 
   const fleetSim = simulateHotLogs(schema, WORKLOAD_SCENARIOS[11]);
   const ddFleet = simVendor(fleetSim, 'Datadog');
