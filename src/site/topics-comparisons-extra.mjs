@@ -685,7 +685,7 @@ function newRelicVsGrafanaPage(schema) {
     },
     {
       name: 'Which cliff hits harder for a small engineering team: New Relic’s seat cap or Grafana Cloud’s 15s scrape interval?',
-      answer: `Adding a ${ordinal(nrOver)} Full User on New Relic Standard forces all ${nrOver} seats onto Pro, jumping from ${usd(nr5.total)}/mo to ${usd(nr6Pro.proOptions.annualMonthlyEquiv.total)}/mo annual (${signed(nrJump)}/mo, or ${nrRatio}). Tightening 8,000 Prometheus series from 60s to 15s on Grafana Cloud turns 8,000 series into ${gf8k15.billableSeries.formatNumber(0)} billable series (${usd(gf8k15.illustrativeFirstTierUSD)}/mo illustrative first-tier excess).`
+      answer: `New Relic Standard enforces a hard ${nrCap}-seat ceiling and refuses a ${ordinal(nrOver)} Full User (over_limit); billing all ${nrOver} Full Users requires an explicit upgrade of the entire account to Pro (${usd(nr5.total)}/mo to ${usd(nr6Pro.proOptions.annualMonthlyEquiv.total)}/mo annual, ${signed(nrJump)}/mo, or ${nrRatio}). Tightening 8,000 Prometheus series from 60s to 15s on Grafana Cloud turns 8,000 series into ${gf8k15.billableSeries.formatNumber(0)} billable series (${usd(gf8k15.illustrativeFirstTierUSD)}/mo illustrative first-tier excess).`
     },
     {
       name: 'How do engineering teams avoid each cliff without switching vendors?',
@@ -842,7 +842,7 @@ function newRelicVsGrafanaPage(schema) {
     bodyHtml: sheet({
       schema,
       h1: `New Relic vs Grafana Cloud pricing cliffs: headcount ceilings vs scrape-interval DPM`,
-      deck: `One vendor jumps when your ${ordinal(nrOver)} engineer receives Full User access (${signed(nrJump)}/mo); the other jumps when a Prometheus config edit cuts scrape_interval from 60s to 15s (${usd(gf8k15.illustrativeFirstTierUSD)}/mo at 8k series, ${usd(gf25k15.illustrativeFirstTierUSD)}/mo at 25k series).`,
+      deck: `New Relic Standard refuses a ${ordinal(nrOver)} Full User (over_limit), requiring an explicit Pro upgrade adding ${signed(nrJump)}/mo vs ${nrCap} Standard Full Users; Grafana Cloud jumps when a Prometheus config edit cuts scrape_interval from 60s to 15s (${usd(gf8k15.illustrativeFirstTierUSD)}/mo at 8k series, ${usd(gf25k15.illustrativeFirstTierUSD)}/mo at 25k series).`,
       figure: figure({
         kicker: `Monthly jump at each vendor’s modeled cliff (isolated meters, not summed)`,
         ratio: nrRatio,

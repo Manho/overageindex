@@ -94,9 +94,14 @@ function githubActionsGatePage(schema, { pkg }) {
     '          set -euo pipefail',
     `          AUDIT_JSON="$(npx --yes ${pkg.name}@${pkg.version} audit --baseline-gb "$BASELINE_GB" --baseline-events-m "$BASELINE_EVENTS_M" --commit-m "$COMMIT_M" --query-gb "$QUERY_GB" --spike-hours 24 --spike-multiplier 5 --spike-mode sync --json)" || exit $?`,
     '          printf "%s" "$AUDIT_JSON" | node -e \'',
+    '            const rawCap = (process.env.MAX_DD_SPIKE_CENTS || "").trim();',
+    '            if (!/^(?:0|[1-9]\\d*)$/.test(rawCap) || !Number.isSafeInteger(Number(rawCap))) {',
+    '              console.error("Invalid MAX_DD_SPIKE_CENTS: expected non-negative integer cents");',
+    '              process.exit(2);',
+    '            }',
     '            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
     '            const dd = d.vendors.find((v) => v.vendor === "Datadog");',
-    '            if (dd.deltaCents > Number(process.env.MAX_DD_SPIKE_CENTS)) process.exit(1);',
+    '            if (dd.deltaCents > Number(rawCap)) process.exit(1);',
     "          '",
     `          GF_JSON="$(npx --yes ${pkg.name}@${pkg.version} drill grafana --active-series "$PROM_SERIES" --scrape-interval "$PROM_SCRAPE_SEC" --json)" || exit $?`,
     '          printf "%s" "$GF_JSON" | node -e \'',
@@ -290,7 +295,7 @@ function terraformPrecheckPage(schema, { pkg }) {
     },
     {
       name: 'Why run an observability pre-check before terraform apply instead of after billing alerts fire?',
-      answer: `New Relic bills each user at their highest privilege held during the UTC calendar month, so applying a ${ordinal(nrOver)} Full User even for five minutes triggers the monthly seat cliff (${usd(nrAtCap.total)} → ${usd(nrPro.proOptions.annualMonthlyEquiv.total)} Pro annual). Catching it before apply prevents the invoice entirely.`
+      answer: `New Relic Standard enforces a hard ${nrCap}-seat ceiling and refuses a ${ordinal(nrOver)} Full User (over_limit), while each user is billed at their highest privilege held during the UTC calendar month — so an explicit upgrade to Pro to add a ${ordinal(nrOver)} Full User (${usd(nrAtCap.total)} → ${usd(nrPro.proOptions.annualMonthlyEquiv.total)} Pro annual) locks in the monthly seat cliff. Catching over-limit seat counts before apply prevents accidental edition escalation.`
     },
     {
       name: 'What happens if a Terraform variable is blank or negative when passed to the CLI?',
@@ -432,7 +437,7 @@ function finops2027ChecklistPage(schema, { pkg }) {
       num: '06',
       trap: 'UTC monthly peak seat ceiling',
       threshold: `New Relic Standard stops at ${nrCap} Full Users (${usd(nrAtCap.total)})`,
-      impact: `${ordinal(nrOver)} Full User jumps to ${usd(nrPro.proOptions.annualMonthlyEquiv.total)}/mo Pro annual`,
+      impact: `${ordinal(nrOver)} Full User is refused on Standard (over_limit); explicit Pro upgrade bills ${usd(nrPro.proOptions.annualMonthlyEquiv.total)}/mo annual`,
       link: '/new-relic-seat-audit-checklist/'
     },
     {

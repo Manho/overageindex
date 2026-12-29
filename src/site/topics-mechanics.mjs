@@ -293,7 +293,11 @@ function seatVsUsageCliffsPage(schema) {
   const gfUnderPlus = evaluateGrafanaDpm(schema, { activeSeries: '9000', scrapeIntervalSec: '60' });
   const gf15 = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '15' });
   const gf15Plus = evaluateGrafanaDpm(schema, { activeSeries: '9000', scrapeIntervalSec: '15' });
+  const gfStep60 = gfUnderPlus.illustrativeFirstTierUSD.sub(gfUnder.illustrativeFirstTierUSD);
   const gfStep15 = gf15Plus.illustrativeFirstTierUSD.sub(gf15.illustrativeFirstTierUSD);
+  const gf60Note = gfStep60.isZero()
+    ? `within ${gfUnder.includedSeries.formatNumber(0)} included`
+    : `above ${gfUnder.includedSeries.formatNumber(0)} included`;
 
   const faq = [
     {
@@ -306,7 +310,7 @@ function seatVsUsageCliffsPage(schema) {
     },
     {
       name: 'What does +1,000 active series add on Grafana Cloud at 60s vs 15s scrape?',
-      answer: `Moving from 8,000 to 9,000 active series adds ${usd(gfUnderPlus.illustrativeFirstTierUSD.sub(gfUnder.illustrativeFirstTierUSD))} at 60s (still under ${gfUnder.includedSeries.formatNumber(0)} included), but adds ${usd(gfStep15)}/mo illustrative excess at 15s because each 1,000 active series becomes ${gf15Plus.billableSeries.sub(gf15.billableSeries).formatNumber(0)} billable series.`
+      answer: `Moving from 8,000 to 9,000 active series adds ${usd(gfStep60)} at 60s (${gf60Note}), and adds ${usd(gfStep15)}/mo illustrative excess at 15s because each 1,000 active series becomes ${gf15Plus.billableSeries.sub(gf15.billableSeries).formatNumber(0)} billable series.`
     }
   ];
 
@@ -342,7 +346,7 @@ function seatVsUsageCliffsPage(schema) {
       cells: [
         { html: '<a href="/grafana-cloud-dpm-pricing/">Grafana Cloud Metrics DPM</a>', cls: 'row-key' },
         { html: esc(`Multiplicative slope kink (${timesRatio(gf15.billableSeries, gfUnder.billableSeries)} at 15s)`) },
-        { html: esc(`8k→9k @ 60s: +${usd(gfUnderPlus.illustrativeFirstTierUSD.sub(gfUnder.illustrativeFirstTierUSD))}`) },
+        { html: esc(`8k→9k @ 60s: +${usd(gfStep60)}`) },
         { html: esc(`8k→9k @ 15s: +${usd(gfStep15)}/mo`), cls: 'is-red' },
         { html: esc(`${timesRatio(gf15.billableSeries, gfUnder.billableSeries)} slope above cap`) }
       ]
@@ -429,7 +433,7 @@ function seatVsUsageCliffsPage(schema) {
             label: 'Grafana Cloud: +1,000 active series @ 15s scrape (8k → 9k)',
             amount: `+${usd(gfStep15)}`,
             barHtml: bar({ ink: Number(gfStep15.toFixed(2)), max: maxFig }),
-            foot: `${gf15Plus.billableSeries.sub(gf15.billableSeries).formatNumber(0)} billable series added at ${usd(gf15.firstTierRatePerThousand)}/1k (at 60s: +$0.00)`
+            foot: `${gf15Plus.billableSeries.sub(gf15.billableSeries).formatNumber(0)} billable series added at ${usd(gf15.firstTierRatePerThousand)}/1k (at 60s: +${usd(gfStep60)})`
           }),
           figureRow({
             label: 'Datadog: +1M indexed events past C=300M (300M → 301M)',
@@ -449,15 +453,15 @@ function seatVsUsageCliffsPage(schema) {
 function threeMetersBreakdownPage(schema) {
   const { ddIngest, ddCommit, ooIngest, ooQuery, szRate } = planRates(schema);
   const crossQ = computeDdOoCrossQ(schema);
-  const heavyQ = crossQ.mul(Rat.from('4')).div(Rat.from('3'));
-  const heavyQStr = heavyQ.toFixed(0);
+  const heavyQ = Rat.from(crossQ.mul(Rat.from('4')).div(Rat.from('3')).toFixed(0));
+  const heavyQArg = dec(heavyQ);
   const heavyMult = qty(heavyQ.div(Rat.from('300')));
 
   const profiles = [
     { name: 'Chatty 1 KB logs, light search (300 GB / 300M, Q=1,500 GB)', sc: { ingestedGB: '300', indexedM: '300', committedM: '300', queryGB: '1500', spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' } },
     { name: 'Standard benchmark (300 GB / 300M, Q=3,000 GB)', sc: WORKLOAD_SCENARIOS[3] },
-    { name: `Wide 5 KB JSON, heavy dashboards (300 GB / 60M, C=0, Q=${qty(heavyQ)} GB)`, sc: { ...WORKLOAD_SCENARIOS[8], queryGB: heavyQStr, incidentQueryGB: heavyQStr } },
-    { name: `Outage war-room (300 GB + 24h 5x sync, incident Q=${qty(heavyQ)} GB)`, sc: { ...WORKLOAD_SCENARIOS[0], incidentQueryGB: heavyQStr } }
+    { name: `Wide 5 KB JSON, heavy dashboards (300 GB / 60M, C=0, Q=${qty(heavyQ)} GB)`, sc: { ...WORKLOAD_SCENARIOS[8], queryGB: heavyQArg, incidentQueryGB: heavyQArg } },
+    { name: `Outage war-room (300 GB + 24h 5x sync, incident Q=${qty(heavyQ)} GB)`, sc: { ...WORKLOAD_SCENARIOS[0], incidentQueryGB: heavyQArg } }
   ].map((p) => {
     const sim = simulateHotLogs(schema, p.sc);
     const dd = simVendor(sim, 'Datadog').incident;
@@ -542,7 +546,7 @@ function threeMetersBreakdownPage(schema) {
           ${code(
             [
               'npx overageindex audit --scenario 04 --json',
-              'npx overageindex audit --scenario 09 --json'
+              `npx overageindex audit --baseline-gb 300 --baseline-events-m 60 --commit-m 0 --query-gb ${heavyQArg} --spike-mode baseline --json`
             ].join('\n'),
             'Line-item meter decomposition CLI commands'
           )}`
@@ -565,7 +569,7 @@ function threeMetersBreakdownPage(schema) {
     path: '/log-ingestion-vs-indexing-vs-query-pricing/',
     title: `Log ingestion vs indexing vs query pricing: ${ddIdxShare} Datadog indexing vs ${ooQryShareWide} OpenObserve query`,
     description: `Line-item decomposition of 30-day hot log invoices across Ingestion ($/GB), Indexing ($/M events), and Query Scan ($/GB scanned) for Datadog, OpenObserve, and SigNoz across four operational profiles.`,
-    summary: `3-meter share at 300 GB: Datadog ${pct(pStd.ddIng, pStd.ddTot)} ingest / ${ddIdxShare} indexing (${usd(pStd.ddTot)}); OpenObserve 20x scan ${ooQryShareWide} query (${usd(pWide.ooTot)}); SigNoz 100% per-GB (${usd(pStd.szTot)})`,
+    summary: `3-meter share at 300 GB: Datadog ${pct(pStd.ddIng, pStd.ddTot)} ingest / ${ddIdxShare} indexing (${usd(pStd.ddTot)}); OpenObserve ${heavyMult}x scan (${qty(heavyQ)} GB) ${ooQryShareWide} query (${usd(pWide.ooTot)}); SigNoz 100% per-GB (${usd(pStd.szTot)})`,
     faq,
     bodyHtml: sheet({
       schema,
@@ -730,7 +734,7 @@ function onDemandVsCommittedPage(schema) {
     ]),
     relatedSection([
       { path: '/datadog-log-commitment-overage/', label: 'Datadog commitment sizing', note: 'unused waste vs spike overage across C=0 to C=400M' },
-      { path: '/terabyte-scale-log-overage-cost/', label: '1 TB to 10 TB log overage cost', note: 'what chronic 80% under-commitment costs at fleet scale' },
+      { path: '/terabyte-scale-log-overage-cost/', label: '1 TB to 10 TB log overage cost', note: 'what chronic 20% shortfall (80% committed) costs at fleet scale' },
       { path: '/2027-cloud-observability-cost-checklist/', label: '2027 FinOps cost checklist', note: 'full 7-point renewal defense checklist' }
     ]),
     faqSection(faq),

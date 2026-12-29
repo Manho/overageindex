@@ -532,24 +532,50 @@ test('Per-row winners, exact baseline ratios, live MCP parity, dynamic deep link
 
     const invalidFail = spawnSync('bash', ['-c', stepShell], { cwd: root, encoding: 'utf8', env: { ...baseEnv, BASELINE_GB: '' }, timeout: 20000 });
     assert.equal(invalidFail.status, 2);
+
+    // Invalid MAX_DD_SPIKE_CENTS (missing, blank, non-integer, Infinity, negative) must exit 2
+    for (const badCap of [undefined, '', '   ', 'abc', 'Infinity', '-5', '12.5']) {
+      const envCase = { ...baseEnv };
+      if (badCap === undefined) delete envCase.MAX_DD_SPIKE_CENTS;
+      else envCase.MAX_DD_SPIKE_CENTS = badCap;
+      const capFail = spawnSync('bash', ['-c', stepShell], { cwd: root, encoding: 'utf8', env: envCase, timeout: 20000 });
+      assert.equal(capFail.status, 2, `Expected exit 2 for MAX_DD_SPIKE_CENTS=${String(badCap)}, got ${capFail.status}: ${capFail.stderr}`);
+    }
   }
 
-  // 6) Dynamic deep-link parameters under schema mutation (P1 #9: no stale hardcoded 30M / 122.5 GB / 4x / 5x)
+  // 6) Dynamic deep-link, Grafana 60s, and heavy-scan parameters under schema mutation (items 4, 5 & P1 #9)
   {
     const s = structuredClone(schema);
     s.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').total.minimumUSD = '80.00';
     s.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').lines[0].rate = '0.50'; // floorEdge = 160 GB, flipSzEventsM = (150-30)/3 = 40M
     s.plans.find((p) => p.id === 'dd.logs.standard.monthly').lines.find((l) => l.id === 'index').excessRate = '4.50'; // asym = 2.0x
+    s.plans.find((p) => p.id === 'oo.cloud.ondemand').lines.find((l) => l.id === 'query').rate = '0.02'; // crossQ = 2,250 GB -> heavyQ = 3,000 GB (10x)
+    s.drills.grafanaDpm.includedSeries = '5000'; // 8k -> 9k @ 60s adds +$6.50 above 5,000 included
     const byPath = Object.fromEntries(render(s).map((p) => [p.path, p]));
 
     const eventPage = byPath['/log-event-size-pricing-break-even/'];
     const eventStates = [...eventPage.bodyHtml.matchAll(/href="\/(#v=1&amp;[^"]+)"/g)].map((m) => parseFragment(decode(m[1]), s.revision).state);
     assert.ok(eventStates.some((st) => st.indexedM === '40' && st.committedM === '40'), 'Event-size deep link must track mutated 40M flip');
     assert.equal(eventStates.some((st) => st.indexedM === '30' && st.committedM === '30'), false, 'Event-size page kept stale 30M flip deep link');
+
     const seatPage = byPath['/seat-based-vs-usage-based-observability-cliffs/'];
     const seatStates = [...seatPage.bodyHtml.matchAll(/href="\/(#v=1&amp;[^"]+)"/g)].map((m) => parseFragment(decode(m[1]), s.revision).state);
     assert.ok(seatStates.some((st) => st.ingestedGB === '160'), 'SigNoz floor deep link must track mutated 160 GB floor edge');
     assert.equal(seatStates.some((st) => st.ingestedGB === '122.5'), false, 'Seat-vs-usage page kept stale 122.5 GB deep link');
+    const seatTxt = text(seatPage.bodyHtml);
+    assert.ok(seatTxt.includes('(at 60s: +$6.50)'), 'Grafana 60s figure footnote must derive +$6.50 when includedSeries=5000');
+    assert.ok(seatTxt.includes('above 5,000 included'), 'Grafana 60s FAQ eligibility wording must update when includedSeries=5000');
+    assert.equal(seatTxt.includes('(at 60s: +$0.00)'), false, 'Grafana 60s figure footnote kept stale +$0.00');
+
+    const sOo = structuredClone(schema);
+    sOo.plans.find((p) => p.id === 'oo.cloud.ondemand').lines.find((l) => l.id === 'query').rate = '0.02'; // crossQ = 2,250 GB -> heavyQ = 3,000 GB (10x)
+    const metersPage = render(sOo).find((p) => p.path === '/log-ingestion-vs-indexing-vs-query-pricing/');
+    const metersAll = `${metersPage.summary} ${text(metersPage.bodyHtml)}`;
+    assert.ok(metersAll.includes('OpenObserve 10x scan (3,000 GB)'), 'Summary must use dynamic heavyMult and heavyQ');
+    assert.ok(metersAll.includes('--query-gb 3000'), 'CLI command must use dynamic heavyQArg');
+    assert.equal(metersAll.includes('20x scan'), false, 'Three-meters page kept stale 20x scan');
+    assert.equal(metersAll.includes('6,000 GB'), false, 'Three-meters page kept stale 6,000 GB');
+
     const checklistTxt = text(byPath['/2027-cloud-observability-cost-checklist/'].bodyHtml);
     assert.ok(checklistTxt.includes('2.0× commitment waste asymmetry'), '2027 checklist must derive commitment asymmetry dynamically');
     assert.equal(checklistTxt.includes('4× billing asymmetry'), false);
