@@ -32,7 +32,23 @@ const TOPIC_PATHS = [
   'log-spike-incident-cost/index.html',
   'new-relic-seat-audit-checklist/index.html',
   'observability-bill-audit-checklist/index.html',
-  'ci-observability-cost-gate/index.html'
+  'ci-observability-cost-gate/index.html',
+  'signoz-vs-better-stack-log-pricing/index.html',
+  'openobserve-vs-better-stack-log-pricing/index.html',
+  'datadog-vs-openobserve-vs-signoz-log-pricing/index.html',
+  'new-relic-vs-grafana-cloud-pricing-cliffs/index.html',
+  'kubernetes-crashloop-log-overage-cost/index.html',
+  'high-cardinality-prometheus-metrics-cost/index.html',
+  'microservices-debug-logging-overage-cost/index.html',
+  'terabyte-scale-log-overage-cost/index.html',
+  'github-actions-observability-budget-gate/index.html',
+  'terraform-observability-cost-precheck/index.html',
+  '2027-cloud-observability-cost-checklist/index.html',
+  'ai-agent-finops-mcp-workflows/index.html',
+  'log-event-size-pricing-break-even/index.html',
+  'seat-based-vs-usage-based-observability-cliffs/index.html',
+  'log-ingestion-vs-indexing-vs-query-pricing/index.html',
+  'ondemand-vs-committed-log-pricing/index.html'
 ];
 const ALL_HTML_FILES = [
   ...LOCALE_PREFIXES.flatMap((p) => [`${p}index.html`, `${p}methodology/index.html`]),
@@ -92,8 +108,8 @@ test('PNG icons and social preview cards have exact dimensions and current figur
   assert.equal(social.figures, expected);
 });
 
-test('All 35 canonical pages + 404.html wire Concept A masthead mark and favicon links cleanly', () => {
-  assert.equal(ALL_HTML_FILES.length, 36);
+test('All 51 canonical pages + 404.html wire Concept A masthead mark and favicon links cleanly', () => {
+  assert.equal(ALL_HTML_FILES.length, 52);
 
   for (const icon of ['favicon.svg', 'favicon-32x32.png', 'apple-touch-icon.png']) {
     assert.ok(existsSync(resolve(dist, icon)), `Missing dist/${icon}`);

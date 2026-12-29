@@ -1,4 +1,4 @@
-// Nineteen English-only topic pages (4 core + 15 comparison, billing cliff, and audit guides).
+// Thirty-five English-only topic pages (4 core + 15 original + 16 Jan-launch SEO/GEO matrix pages).
 // Every dollar amount, multiplier, date, revision, deep link and source below is computed from
 // the pricing schema and the engine when the site is built.
 // Nothing here reads files or the clock: the same inputs always render the same bytes.
@@ -34,8 +34,12 @@ import {
   usd
 } from './topic-helpers.mjs';
 import { buildComparisonPages } from './topics-comparisons.mjs';
+import { buildExtraComparisonPages } from './topics-comparisons-extra.mjs';
 import { buildCliffPages } from './topics-cliffs.mjs';
 import { buildAuditPages } from './topics-audits.mjs';
+import { buildScenarioPages } from './topics-scenarios.mjs';
+import { buildFinopsPages } from './topics-finops.mjs';
+import { buildMechanicsPages } from './topics-mechanics.mjs';
 
 export const TOPIC_GROUPS = Object.freeze([
   Object.freeze({
@@ -45,7 +49,11 @@ export const TOPIC_GROUPS = Object.freeze([
       { path: '/datadog-vs-openobserve-log-pricing/', label: 'Datadog vs OpenObserve logs' },
       { path: '/openobserve-vs-signoz-log-pricing/', label: 'OpenObserve vs SigNoz logs' },
       { path: '/datadog-vs-better-stack-log-pricing/', label: 'Datadog vs Better Stack logs' },
-      { path: '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', label: 'Datadog vs New Relic vs Grafana cliffs' }
+      { path: '/signoz-vs-better-stack-log-pricing/', label: 'SigNoz vs Better Stack logs' },
+      { path: '/openobserve-vs-better-stack-log-pricing/', label: 'OpenObserve vs Better Stack logs' },
+      { path: '/datadog-vs-openobserve-vs-signoz-log-pricing/', label: 'Datadog vs OpenObserve vs SigNoz' },
+      { path: '/datadog-vs-new-relic-vs-grafana-billing-cliffs/', label: 'Datadog vs New Relic vs Grafana cliffs' },
+      { path: '/new-relic-vs-grafana-cloud-pricing-cliffs/', label: 'New Relic vs Grafana Cloud cliffs' }
     ])
   }),
   Object.freeze({
@@ -62,13 +70,40 @@ export const TOPIC_GROUPS = Object.freeze([
     ])
   }),
   Object.freeze({
-    heading: 'Audits, CLI and revisions',
+    heading: 'Pricing mechanics',
+    items: Object.freeze([
+      { path: '/log-event-size-pricing-break-even/', label: 'Log event size break-even' },
+      { path: '/seat-based-vs-usage-based-observability-cliffs/', label: 'Seat-based vs usage-based cliffs' },
+      { path: '/log-ingestion-vs-indexing-vs-query-pricing/', label: 'Ingest vs indexing vs query scan' },
+      { path: '/ondemand-vs-committed-log-pricing/', label: 'On-demand vs committed log pricing' }
+    ])
+  }),
+  Object.freeze({
+    heading: 'Incident and scale breakdowns',
     items: Object.freeze([
       { path: '/log-spike-incident-cost/', label: 'Log spike incident cost' },
+      { path: '/kubernetes-crashloop-log-overage-cost/', label: 'Kubernetes CrashLoopBackOff cost' },
+      { path: '/high-cardinality-prometheus-metrics-cost/', label: 'High-cardinality Prometheus cost' },
+      { path: '/microservices-debug-logging-overage-cost/', label: 'Microservices DEBUG logging cost' },
+      { path: '/terabyte-scale-log-overage-cost/', label: '1 TB to 10 TB fleet log cost' }
+    ])
+  }),
+  Object.freeze({
+    heading: 'CI, Terraform and MCP',
+    items: Object.freeze([
+      { path: '/ci-observability-cost-gate/', label: 'CI/CD cost regression gate' },
+      { path: '/github-actions-observability-budget-gate/', label: 'GitHub Actions budget gate' },
+      { path: '/terraform-observability-cost-precheck/', label: 'Terraform cost pre-check' },
+      { path: '/observability-cost-mcp-server/', label: 'MCP server and CLI' }
+    ])
+  }),
+  Object.freeze({
+    heading: 'Audits, FinOps and revisions',
+    items: Object.freeze([
+      { path: '/2027-cloud-observability-cost-checklist/', label: '2027 FinOps cost checklist' },
+      { path: '/ai-agent-finops-mcp-workflows/', label: 'AI agent FinOps MCP workflows' },
       { path: '/new-relic-seat-audit-checklist/', label: 'New Relic seat audit checklist' },
       { path: '/observability-bill-audit-checklist/', label: '12-scenario bill audit checklist' },
-      { path: '/ci-observability-cost-gate/', label: 'CI/CD cost regression gate' },
-      { path: '/observability-cost-mcp-server/', label: 'MCP server and CLI' },
       { path: '/pricing-changes/', label: 'Rate card revisions' }
     ])
   })
@@ -933,8 +968,12 @@ export function buildTopicPages({ schema, pkg, serverJson, mcp, baseGraph }) {
     mcpPage(schema, { pkg, serverJson, mcp }),
     changesPage(schema),
     ...buildComparisonPages(schema),
+    ...buildExtraComparisonPages(schema),
     ...buildCliffPages(schema),
-    ...buildAuditPages(schema, { pkg })
+    ...buildAuditPages(schema, { pkg }),
+    ...buildScenarioPages(schema),
+    ...buildFinopsPages(schema, { pkg, mcp }),
+    ...buildMechanicsPages(schema)
   ];
   return pages.map((page) => ({ ...page, jsonLd: topicJsonLd(schema, page, baseGraph) }));
 }
