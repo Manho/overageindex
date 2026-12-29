@@ -65,6 +65,17 @@ function githubActionsGatePage(schema, { pkg }) {
     'jobs:',
     '  budget-gate:',
     '    runs-on: ubuntu-latest',
+    '    # Deterministic starter template with passing sample inputs.',
+    '    # Replace these env values with numbers extracted from your PR Helm/Terraform/config diffs.',
+    '    env:',
+    '      BASELINE_GB: "300"',
+    '      BASELINE_EVENTS_M: "300"',
+    '      COMMIT_M: "300"',
+    '      QUERY_GB: "3000"',
+    '      MAX_DD_SPIKE_CENTS: "20000"',
+    '      PROM_SERIES: "8000"',
+    '      PROM_SCRAPE_SEC: "60"',
+    `      NR_FULL_USERS: "${nrCap}"`,
     '    steps:',
     '      - uses: actions/checkout@v4',
     '      - uses: actions/setup-node@v4',
@@ -74,23 +85,26 @@ function githubActionsGatePage(schema, { pkg }) {
     '      - name: Publish 30-day log reconciliation to Job Summary',
     '        run: |',
     `          npx --yes ${pkg.name}@${pkg.version} audit \\`,
-    '            --baseline-gb 300 --baseline-events-m 300 --commit-m 300 \\',
-    '            --query-gb 3000 --spike-hours 24 --spike-multiplier 5 --spike-mode sync \\',
+    '            --baseline-gb "$BASELINE_GB" --baseline-events-m "$BASELINE_EVENTS_M" --commit-m "$COMMIT_M" \\',
+    '            --query-gb "$QUERY_GB" --spike-hours 24 --spike-multiplier 5 --spike-mode sync \\',
     '            --markdown >> "$GITHUB_STEP_SUMMARY"',
     '',
     '      - name: Enforce offline cent-exact budget caps',
     '        run: |',
     '          set -euo pipefail',
-    `          npx --yes ${pkg.name}@${pkg.version} audit --scenario 01 --json | node -e '`,
+    `          AUDIT_JSON="$(npx --yes ${pkg.name}@${pkg.version} audit --baseline-gb "$BASELINE_GB" --baseline-events-m "$BASELINE_EVENTS_M" --commit-m "$COMMIT_M" --query-gb "$QUERY_GB" --spike-hours 24 --spike-multiplier 5 --spike-mode sync --json)" || exit $?`,
+    '          printf "%s" "$AUDIT_JSON" | node -e \'',
     '            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
     '            const dd = d.vendors.find((v) => v.vendor === "Datadog");',
-    '            if (dd.deltaCents > 20000) process.exit(1);',
+    '            if (dd.deltaCents > Number(process.env.MAX_DD_SPIKE_CENTS)) process.exit(1);',
     "          '",
-    `          npx --yes ${pkg.name}@${pkg.version} drill grafana --active-series 8000 --scrape-interval 60 --json | node -e '`,
+    `          GF_JSON="$(npx --yes ${pkg.name}@${pkg.version} drill grafana --active-series "$PROM_SERIES" --scrape-interval "$PROM_SCRAPE_SEC" --json)" || exit $?`,
+    '          printf "%s" "$GF_JSON" | node -e \'',
     '            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
     '            if (Number(d.excessSeries) > 0) process.exit(1);',
     "          '",
-    `          npx --yes ${pkg.name}@${pkg.version} drill new-relic --edition standard --full-users ${nrCap} --json | node -e '`,
+    `          NR_JSON="$(npx --yes ${pkg.name}@${pkg.version} drill new-relic --edition standard --full-users "$NR_FULL_USERS" --json)" || exit $?`,
+    '          printf "%s" "$NR_JSON" | node -e \'',
     '            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
     '            if (d.refused) process.exit(1);',
     "          '"
@@ -149,10 +163,10 @@ function githubActionsGatePage(schema, { pkg }) {
   const sections = [
     section({
       id: 'workflow-file',
-      title: 'Drop-in .github/workflows/observability-budget.yml',
-      meta: `${pkg.name} ${pkg.version} · zero secrets · contents: read only`,
+      title: 'Starter template: .github/workflows/observability-budget.yml',
+      meta: `${pkg.name} ${pkg.version} · deterministic example · zero secrets`,
       body: `${prose(
-        `This workflow triggers only when pull requests touch observability, Prometheus, or New Relic IaC paths. It writes a Markdown reconciliation ledger to the GitHub Job Summary and gates merge on exact integer cents and refusal flags.`
+        `This deterministic starter template triggers when pull requests touch observability, Prometheus, or New Relic IaC paths. As written, its env block carries passing sample inputs so you can verify the workflow immediately; in production, populate those env variables from your PR’s Helm values, Terraform plan JSON, or service budget manifest before gating merges.`
       )}
           ${code(workflowYaml, '.github/workflows/observability-budget.yml')}
           ${actions(
@@ -179,9 +193,9 @@ function githubActionsGatePage(schema, { pkg }) {
           )}`
     }),
     scopeSection([
+      'The workflow YAML above is a deterministic starter template with fixed passing sample env values; wire those variables to your PR’s actual config diffs before enforcing merge blocks.',
       'Models list-price impacts from explicit inputs or config values; it does not read live cloud billing APIs.',
-      'Pin the exact package version in CI and update when a new pricing-schemas.json revision ships.',
-      'Thresholds in the example YAML are illustrative; adjust cent limits to match your engineering budget.'
+      'Pin the exact package version in CI and update when a new pricing-schemas.json revision ships.'
     ]),
     relatedSection([
       { path: '/ci-observability-cost-gate/', label: 'CI/CD observability cost gate', note: 'exit codes 0/2 and portable bash script' },
@@ -225,25 +239,24 @@ function terraformPrecheckPage(schema, { pkg }) {
     '#!/usr/bin/env bash',
     'set -euo pipefail',
     '',
-    '# Example: extract planned counts from terraform show -json tfplan',
-    'PLANNED_NR_FULL="${PLANNED_NR_FULL:-5}"',
-    'PLANNED_PROM_SERIES="${PLANNED_PROM_SERIES:-8000}"',
-    'PLANNED_SCRAPE_SEC="${PLANNED_SCRAPE_SEC:-60}"',
+    '# Required inputs extracted from terraform show -json tfplan (no silent defaults).',
+    '# Missing, blank, or invalid values exit with CLI code 2 before JSON parsing.',
+    `NR_OUT="$(npx --yes ${pkg.name}@${pkg.version} drill new-relic \\`,
+    '  --edition standard --full-users "${PLANNED_NR_FULL-}" --json)" || exit $?',
+    'printf "%s" "$NR_OUT" | node -e \'',
+    '  const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
+    '  if (d.refused) { console.error(d.message); process.exit(1); }',
+    "'",
     '',
-    `npx --yes ${pkg.name}@${pkg.version} drill new-relic \\`,
-    '  --edition standard --full-users "$PLANNED_NR_FULL" --json | node -e \'',
-    '    const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
-    '    if (d.refused) { console.error(d.message); process.exit(1); }',
-    "  '",
-    '',
-    `npx --yes ${pkg.name}@${pkg.version} drill grafana \\`,
-    '  --active-series "$PLANNED_PROM_SERIES" --scrape-interval "$PLANNED_SCRAPE_SEC" --json | node -e \'',
-    '    const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
-    '    if (Number(d.excessSeries) > 0) {',
-    '      console.error(`Excess series: ${d.excessSeries} (${d.illustrativeFirstTierUSD}/mo)`);',
-    '      process.exit(1);',
-    '    }',
-    "  '"
+    `GF_OUT="$(npx --yes ${pkg.name}@${pkg.version} drill grafana \\`,
+    '  --active-series "${PLANNED_PROM_SERIES-}" --scrape-interval "${PLANNED_SCRAPE_SEC-}" --json)" || exit $?',
+    'printf "%s" "$GF_OUT" | node -e \'',
+    '  const d = JSON.parse(require("fs").readFileSync(0, "utf8"));',
+    '  if (Number(d.excessSeries) > 0) {',
+    '    console.error(`Excess series: ${d.excessSeries} (${d.illustrativeFirstTierUSD}/mo)`);',
+    '    process.exit(1);',
+    '  }',
+    "'"
   ].join('\n');
 
   const mappingRows = [
@@ -281,7 +294,7 @@ function terraformPrecheckPage(schema, { pkg }) {
     },
     {
       name: 'What happens if a Terraform variable is blank or negative when passed to the CLI?',
-      answer: `The CLI fails closed with exit code 2, prints structured JSON error diagnostics to stderr, and emits zero bytes on stdout so set -euo pipefail halts deployment cleanly.`
+      answer: `The wrapper passes PLANNED_NR_FULL, PLANNED_PROM_SERIES, and PLANNED_SCRAPE_SEC directly with no silent defaults and captures CLI stdout before parsing JSON. Any missing, blank, or negative variable causes npx ${pkg.name} to emit structured JSON error diagnostics to stderr with zero stdout bytes and exit with exact code 2 before Node parses JSON.`
     }
   ];
 
@@ -376,6 +389,7 @@ function finops2027ChecklistPage(schema, { pkg }) {
 
   const utilBreakEven = pct(ddCommit, ddExcess);
   const asym = timesRatio(ddCommit, ddExcess.sub(ddCommit));
+  const nrJumpRatio = timesRatio(nrPro.proOptions.annualMonthlyEquiv.total, nrAtCap.total);
   const sgVsEu = timesRatio(bsSg.ingestRate, bsEu.ingestRate);
 
   const checks = [
@@ -459,7 +473,7 @@ function finops2027ChecklistPage(schema, { pkg }) {
       title: 'Seven quantitative checks before signing a 2027 observability budget',
       meta: `Rate card ${schema.revision} · ${Object.keys(schema.sources).length} official sources`,
       body: `${prose(
-        `Annual observability renewals fail when engineering teams negotiate a 10% headline discount while overlooking a 4× billing asymmetry or a 5× seat cliff. Walk through all seven verified checks below with your actual telemetry numbers before signing.`
+        `Annual observability renewals fail when engineering teams negotiate a 10% headline discount while overlooking a ${asym} commitment waste asymmetry or a ${nrJumpRatio} seat cliff. Walk through all seven verified checks below with your actual telemetry numbers before signing.`
       )}
           ${table(
             '2027 seven-point observability FinOps defense checklist',
@@ -528,38 +542,29 @@ function aiAgentMcpWorkflowsPage(schema, { pkg, mcp }) {
   const nrCap = schema.drills.newRelicSeats.standard.maxFullUsers;
   const nrOver = nrCap + 1;
 
-  // Compute outputs from the active schema (exact same helpers backing src/mcp/server.mjs)
-  // and verify live stdio MCP parity whenever building with the shipped schema revision.
-  const auditArgs = {
-    baselineGb: 300,
-    baselineEventsM: 300,
-    commitM: 300,
-    queryGb: null,
-    spikeHours: 24,
-    spikeMultiplier: 5,
-    spikeMode: 'sync'
-  };
+  // Invoke the real local MCP server handler directly whenever building with the shipped schema;
+  // fall back to the identical shared engine helpers only under synthetic schema-mutation unit tests.
+  const auditArgs = { scenario: '10' };
   const nrArgs = { edition: 'standard', fullUsers: nrOver, coreUsers: 0 };
   const gfArgs = { activeSeries: 8000, scrapeIntervalSec: 15 };
 
-  const resAudit = runAudit(schema, auditArgs).data;
-  const resNr = runDrillNewRelic(schema, nrArgs).data;
-  const resGf = runDrillGrafana(schema, gfArgs).data;
-  const resSchemas = buildSchemasReport(schema).data;
-
   const liveSchemas = mcp.call('get_pricing_schemas', {});
-  if (JSON.stringify(liveSchemas.drills) === JSON.stringify(schema.drills)) {
-    const liveGf = mcp.call('drill_grafana_metrics_dpm', gfArgs);
-    if (liveGf.illustrativeFirstTierUSD !== resGf.illustrativeFirstTierUSD) {
-      throw new Error('MCP live drill_grafana_metrics_dpm diverged from schema calculation');
-    }
-  }
+  const isLiveSchema =
+    liveSchemas.schemaVersion === schema.revision &&
+    JSON.stringify(liveSchemas.plans) === JSON.stringify(schema.plans) &&
+    JSON.stringify(liveSchemas.drills) === JSON.stringify(schema.drills);
+
+  const resAudit = isLiveSchema ? mcp.call('audit_log_overage', auditArgs) : runAudit(schema, auditArgs).data;
+  const resNr = isLiveSchema ? mcp.call('drill_new_relic_seat_cliff', nrArgs) : runDrillNewRelic(schema, nrArgs).data;
+  const resGf = isLiveSchema ? mcp.call('drill_grafana_metrics_dpm', gfArgs) : runDrillGrafana(schema, gfArgs).data;
+  const resSchemas = isLiveSchema ? liveSchemas : buildSchemasReport(schema).data;
 
   const ddRow = resAudit.vendors.find((v) => v.vendor === 'Datadog');
   const ooRow = resAudit.vendors.find((v) => v.vendor === 'OpenObserve');
 
   const excerptAudit = {
     schemaVersion: resAudit.schemaVersion,
+    scenarioId: resAudit.scenarioId,
     offline: resAudit.offline,
     datadogIncidentUSD: ddRow.incidentUSD,
     datadogDeltaUSD: ddRow.deltaUSD,
@@ -586,13 +591,13 @@ function aiAgentMcpWorkflowsPage(schema, { pkg, mcp }) {
       name: '1. Pre-migration quote check (missing query scan)',
       tool: 'audit_log_overage',
       cli: 'npx overageindex audit --scenario 10 --json',
-      outcome: `Datadog ${ddRow.incidentUSD} (${ddRow.deltaUSD}); OpenObserve refused=${String(ooRow.refused)} instead of guessing $0 query`
+      outcome: `scenarioId=${resAudit.scenarioId}; Datadog ${ddRow.incidentUSD} (${ddRow.deltaUSD}); OpenObserve refused=${String(ooRow.refused)} instead of guessing $0 query`
     },
     {
-      name: `2. Headcount onboarding check (${nrOver}th Full User)`,
+      name: `2. Headcount onboarding check (${ordinal(nrOver)} Full User)`,
       tool: 'drill_new_relic_seat_cliff',
       cli: `npx overageindex drill new-relic --edition standard --full-users ${nrOver} --json`,
-      outcome: `status=${resNr.status}, refused=${String(resNr.refused)}; surfaces 5 Full + 1 Core (${resNr.comparison5Full1CoreUSD})`
+      outcome: `status=${resNr.status}, refused=${String(resNr.refused)}; surfaces ${nrCap} Full + 1 Core (${resNr.comparison5Full1CoreUSD})`
     },
     {
       name: '3. Prometheus PR scrape_interval review',
@@ -659,8 +664,8 @@ function aiAgentMcpWorkflowsPage(schema, { pkg, mcp }) {
     section({
       id: 'live-transcripts',
       title: 'Live build-time MCP outputs for three refusal & cliff checks',
-      body: `${prose('1. audit_log_overage when queryGb is omitted (null) — Datadog computes while OpenObserve explicitly refuses:')}
-          ${code(JSON.stringify(excerptAudit, null, 2), 'audit_log_overage (queryGb: null)')}
+      body: `${prose('1. audit_log_overage with { "scenario": "10" } (queryGb: null) — Datadog computes while OpenObserve explicitly refuses:')}
+          ${code(JSON.stringify(excerptAudit, null, 2), 'audit_log_overage (scenario: "10")')}
           ${prose(`2. drill_new_relic_seat_cliff at ${nrOver} Standard Full Users — refuses instead of fabricating a mixed edition:`)}
           ${code(JSON.stringify(excerptNr, null, 2), `drill_new_relic_seat_cliff (fullUsers: ${nrOver})`)}
           ${prose('3. drill_grafana_metrics_dpm at 8,000 series and 15s scrape:')}

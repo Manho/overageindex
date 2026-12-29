@@ -36,6 +36,7 @@ import {
 } from './topic-helpers.mjs';
 
 const simVendor = (sim, vendor) => sim.rows.find((r) => r.vendor === vendor);
+const dec = (r) => r.toFixed(6).replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
 
 function planRates(schema) {
   const ddPlan = schema.plans.find((p) => p.id === 'dd.logs.standard.monthly');
@@ -69,6 +70,7 @@ function eventSizeBreakEvenPage(schema) {
   const flipSzBytes = gb.mul(Rat.from('1000')).div(flipSzEventsM);
   const flipOoEventsM = ooTotal300.sub(ddIngest300).div(ddCommit);
   const flipOoBytes = gb.mul(Rat.from('1000')).div(flipOoEventsM);
+  const fmtBytes = (r) => (r.sub(Rat.from(r.toFixed(0))).isZero() ? r.formatNumber(0) : `~${r.formatNumber(0)}`);
 
   const rawEntries = [
     { bytes: Rat.from('250'), tag: '' },
@@ -95,8 +97,8 @@ function eventSizeBreakEvenPage(schema) {
     const eventsM = gb.mul(Rat.from('1000')).div(entry.bytes);
     const sc = {
       ingestedGB: '300',
-      indexedM: eventsM.toFixed(6),
-      committedM: eventsM.toFixed(6),
+      indexedM: dec(eventsM),
+      committedM: dec(eventsM),
       queryGB: '3000',
       spikeWindowHours: '0',
       spikeFactor: '1',
@@ -107,7 +109,14 @@ function eventSizeBreakEvenPage(schema) {
     const oo = simVendor(sim, 'OpenObserve').baseline.total;
     const sz = simVendor(sim, 'SigNoz').baseline.total;
     const min = Rat.min(dd, Rat.min(oo, sz));
-    const lowest = dd.eq(sz) ? 'Datadog = SigNoz' : dd.eq(oo) ? 'Datadog = OpenObserve' : dd.eq(min) ? 'Datadog' : sz.eq(min) ? 'SigNoz' : 'OpenObserve';
+    const winners = [
+      ['Datadog', dd],
+      ['OpenObserve', oo],
+      ['SigNoz', sz]
+    ]
+      .filter(([, total]) => total.eq(min))
+      .map(([name]) => name);
+    const lowest = winners.join(' = ');
     return { ...entry, eventsM, sc, dd, oo, sz, lowest };
   });
 
@@ -124,18 +133,18 @@ function eventSizeBreakEvenPage(schema) {
     },
     {
       name: 'At what average log event size does committed Datadog equal SigNoz Teams?',
-      answer: `At 300 GB (above SigNoz’s floor), committed Datadog (${usd(ddIngest)}/GB + ${usd(ddCommit)}/M) equals SigNoz (${usd(szRate)}/GB = ${usd(szTotal300)}) at exactly ${qty(flipSzEventsM)}M events, which is ${flipSzBytes.formatNumber(0)} bytes per event. Larger average events make Datadog cheaper than SigNoz.`
+      answer: `At 300 GB (above SigNoz’s floor), committed Datadog (${usd(ddIngest)}/GB + ${usd(ddCommit)}/M) equals SigNoz (${usd(szRate)}/GB = ${usd(szTotal300)}) at exactly ${qty(flipSzEventsM)}M events, which is ${fmtBytes(flipSzBytes)} bytes per event. Larger average events make Datadog cheaper than SigNoz.`
     },
     {
       name: 'At what average log event size does committed Datadog equal OpenObserve On-Demand (10x query scan)?',
-      answer: `At 300 GB and 3,000 GB queried, OpenObserve totals ${usd(ooTotal300)}. Committed Datadog equals ${usd(ooTotal300)} at ${qty(flipOoEventsM)}M events (${flipOoBytes.formatNumber(0)} bytes per event).`
+      answer: `At 300 GB and 3,000 GB queried, OpenObserve totals ${usd(ooTotal300)}. Committed Datadog equals ${usd(ooTotal300)} at ${qty(flipOoEventsM)}M events (${fmtBytes(flipOoBytes)} bytes per event), while SigNoz remains lower at ${usd(szTotal300)}.`
     }
   ];
 
   const rows = points.map((p) => ({
     cls: p.tag ? 'is-cross' : '',
     cells: [
-      { html: `<a href="${esc(fragmentFor(schema, p.sc))}">${escText(`${p.bytes.formatNumber(0)} bytes`)}</a>`, cls: 'row-key' },
+      { html: `<a href="${esc(fragmentFor(schema, p.sc))}">${escText(`${fmtBytes(p.bytes)} bytes`)}</a>`, cls: 'row-key' },
       { html: esc(`${qty(p.eventsM)}M`) },
       { html: esc(usd(p.dd)), cls: p.dd.cmp(p.sz) > 0 ? 'is-red' : '' },
       { html: esc(usd(p.oo)) },
@@ -167,7 +176,7 @@ function eventSizeBreakEvenPage(schema) {
             rows
           )}
           ${actions(
-            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[10]), `Open ${flipSzBytes.formatNumber(0)}-byte break-even in simulator`, true),
+            deepLink(fragmentFor(schema, pSz.sc), `Open ${fmtBytes(flipSzBytes)}-byte break-even in simulator`, true),
             deepLink(fragmentFor(schema, p250.sc), 'Open 250-byte high-density case')
           )}`
     }),
@@ -175,8 +184,8 @@ function eventSizeBreakEvenPage(schema) {
       id: 'formula-derivation',
       title: 'Exact break-even formula for any volume above the SigNoz floor',
       body: prose(
-        `For any monthly volume G above the SigNoz floor, Datadog committed total is G × ${usd(ddIngest)} + I × ${usd(ddCommit)}, while SigNoz is G × ${usd(szRate)}. Setting them equal gives I / G = (${usd(szRate)} − ${usd(ddIngest)}) / ${usd(ddCommit)}, or an average event size of exactly ${flipSzBytes.formatNumber(0)} bytes per event.`,
-        `Using the same algebra against OpenObserve On-Demand (${usd(ooIngest)}/GB + 10 × ${usd(ooQuery)}/GB at 10x scan), Datadog committed ties OpenObserve at ${flipOoBytes.formatNumber(0)} bytes per event (${qty(flipOoEventsM)}M events at 300 GB). Note that pure on-demand Datadog (${usd(ddExcess)}/M) shifts both break-even byte sizes upward by ${pct(ddExcess.sub(ddCommit), ddCommit)}.`
+        `For any monthly volume G above the SigNoz floor, Datadog committed total is G × ${usd(ddIngest)} + I × ${usd(ddCommit)}, while SigNoz is G × ${usd(szRate)}. Setting them equal gives I / G = (${usd(szRate)} − ${usd(ddIngest)}) / ${usd(ddCommit)}, or an average event size of ${fmtBytes(flipSzBytes)} bytes per event.`,
+        `Using the same algebra against OpenObserve On-Demand (${usd(ooIngest)}/GB + 10 × ${usd(ooQuery)}/GB at 10x scan), Datadog committed ties OpenObserve at ${fmtBytes(flipOoBytes)} bytes per event (${qty(flipOoEventsM)}M events at 300 GB), though SigNoz stays lower at ${usd(szTotal300)}. Note that pure on-demand Datadog (${usd(ddExcess)}/M) shifts both break-even byte sizes upward by ${pct(ddExcess.sub(ddCommit), ddCommit)}.`
       )
     }),
     section({
@@ -208,14 +217,14 @@ function eventSizeBreakEvenPage(schema) {
 
   return {
     path: '/log-event-size-pricing-break-even/',
-    title: `Log event size pricing break-even: ${usd(p250.dd)} (250 B) vs ${usd(pSz.dd)} (${flipSzBytes.formatNumber(0)} B) vs ${usd(p20k.dd)} (20 KB)`,
-    description: `How average log line size (250 B to 20 KB) moves a 300 GB Datadog bill by ${spanRatio} (${usd(p250.dd)} to ${usd(p20k.dd)}), with exact byte-size break-evens against SigNoz (${flipSzBytes.formatNumber(0)} B) and OpenObserve (${flipOoBytes.formatNumber(0)} B).`,
-    summary: `Fixed 300 GB sweep: Datadog ranges ${usd(p250.dd)} (250 B) to ${usd(p20k.dd)} (20 KB, ${spanRatio} swing); ties OpenObserve (10x Q) at ${flipOoBytes.formatNumber(0)} B (${usd(ooTotal300)}) and ties SigNoz at ${flipSzBytes.formatNumber(0)} B (${usd(szTotal300)})`,
+    title: `Log event size pricing break-even: ${usd(p250.dd)} (250 B) vs ${usd(pSz.dd)} (${fmtBytes(flipSzBytes)} B) vs ${usd(p20k.dd)} (20 KB)`,
+    description: `How average log line size (250 B to 20 KB) moves a 300 GB Datadog bill by ${spanRatio} (${usd(p250.dd)} to ${usd(p20k.dd)}), with break-evens against SigNoz (${fmtBytes(flipSzBytes)} B) and OpenObserve (${fmtBytes(flipOoBytes)} B).`,
+    summary: `Fixed 300 GB sweep: Datadog ranges ${usd(p250.dd)} (250 B) to ${usd(p20k.dd)} (20 KB, ${spanRatio} swing); ties OpenObserve (10x Q) at ${fmtBytes(flipOoBytes)} B (${usd(ooTotal300)}, SigNoz lower at ${usd(szTotal300)}) and ties SigNoz at ${fmtBytes(flipSzBytes)} B (${usd(szTotal300)})`,
     faq,
     bodyHtml: sheet({
       schema,
       h1: `Log event size pricing break-even: why 250-byte and 20 KB lines produce a ${spanRatio} bill swing`,
-      deck: `Holding volume fixed at 300 GB, SigNoz stays at ${usd(szTotal300)} and OpenObserve (10x Q) stays at ${usd(ooTotal300)}. Committed Datadog swings from ${usd(p250.dd)} at 250 bytes/event down to ${usd(p20k.dd)} at 20 KB/event, crossing SigNoz at exactly ${flipSzBytes.formatNumber(0)} bytes/event.`,
+      deck: `Holding volume fixed at 300 GB, SigNoz stays at ${usd(szTotal300)} and OpenObserve (10x Q) stays at ${usd(ooTotal300)}. Committed Datadog swings from ${usd(p250.dd)} at 250 bytes/event down to ${usd(p20k.dd)} at 20 KB/event, crossing SigNoz at ${fmtBytes(flipSzBytes)} bytes/event.`,
       figure: figure({
         kicker: `Committed Datadog bill for the exact same 300 GB across log line sizes`,
         ratio: spanRatio,
@@ -256,10 +265,18 @@ function seatVsUsageCliffsPage(schema) {
   const nrOver = nrCap + 1;
   const nrAtCap = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 0 });
   const nrAtCapMinus1 = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap - 1, coreUsers: 0 });
+  const nrAtCapCore1 = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 1 });
   const nrPro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: nrOver, coreUsers: 0 });
   const nrStepBefore = nrAtCap.total.sub(nrAtCapMinus1.total);
   const nrStepCliff = nrPro.proOptions.annualMonthlyEquiv.total.sub(nrAtCap.total);
+  const nrCoreStep = nrAtCapCore1.total.sub(nrAtCap.total);
   const nrMarginalMult = timesRatio(nrStepCliff, nrStepBefore);
+  const floorEdgeSc = {
+    ...WORKLOAD_SCENARIOS[5],
+    ingestedGB: dec(floorEdge),
+    indexedM: dec(floorEdge),
+    committedM: dec(floorEdge)
+  };
 
   // Datadog +1M event at boundary: 300M -> 301M with C=300M
   const dd300 = simVendor(simulateHotLogs(schema, { ingestedGB: '300', indexedM: '300', committedM: '300', queryGB: '0', spikeMode: 'baseline' }), 'Datadog').baseline.total;
@@ -281,7 +298,7 @@ function seatVsUsageCliffsPage(schema) {
   const faq = [
     {
       name: 'Why is a seat-based cliff like New Relic fundamentally harsher than a piecewise usage cliff?',
-      answer: `A piecewise usage meter only charges the higher rate on marginal units above the threshold (e.g., Datadog charges ${usd(ddExcess)}/M only on events above commitment, so unit #301M adds ${usd(ddStep)}). A retroactive seat-tier cliff like New Relic Standard → Pro reprices every existing seat at once, so seat #${nrOver} adds ${usd(nrStepCliff)}/mo (${nrMarginalMult} the previous seat’s ${usd(nrStepBefore)}).`
+      answer: `A piecewise usage meter only charges the higher rate on marginal units above the threshold (e.g., Datadog charges ${usd(ddExcess)}/M only on events above commitment, so unit #301M adds ${usd(ddStep)}). New Relic Standard enforces a hard ${nrCap}-seat ceiling (refusing seat #${nrOver} with over_limit): staying on Full Users requires explicitly moving the entire account to Pro (${usd(nrAtCap.total)} to ${usd(nrPro.proOptions.annualMonthlyEquiv.total)} annual, adding ${usd(nrStepCliff)}/mo — ${nrMarginalMult} the previous seat’s ${usd(nrStepBefore)}), whereas assigning seat #${nrOver} to Core stays on Standard at ${usd(nrAtCapCore1.total)}/mo (+${usd(nrCoreStep)}).`
     },
     {
       name: 'What is the marginal cost of +1 GB right before and right after SigNoz’s floor boundary?',
@@ -297,9 +314,9 @@ function seatVsUsageCliffsPage(schema) {
     {
       cells: [
         { html: '<a href="/new-relic-full-user-pricing/">New Relic Full Users</a>', cls: 'row-key' },
-        { html: 'Retroactive step cliff (all seats repriced)' },
-        { html: esc(`${nrCap}th seat: +${usd(nrStepBefore)}`) },
-        { html: esc(`${ordinal(nrOver)} seat: +${usd(nrStepCliff)}/mo`), cls: 'is-red' },
+        { html: 'Hard Standard ceiling (refused) → full-account Pro repricing' },
+        { html: esc(`${nrCap}th seat on Std: +${usd(nrStepBefore)} (to ${usd(nrAtCap.total)})`) },
+        { html: esc(`${ordinal(nrOver)} Full User: Refused on Std; Pro adds +${usd(nrStepCliff)}/mo vs ${nrCap} Std Full`), cls: 'is-red' },
         { html: esc(nrMarginalMult) }
       ]
     },
@@ -354,8 +371,9 @@ function seatVsUsageCliffsPage(schema) {
             'ref-table is-prose'
           )}
           ${actions(
-            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrOver, nrCore: 0 }), `Open New Relic ${nrOver}-seat jump`, true),
-            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[5]), `Open SigNoz ${qty(floorEdge)} GB kink`)
+            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'standard', nrFull: nrOver, nrCore: 0 }), `Open New Relic ${nrOver}-seat Standard refusal`, true),
+            deepLink(fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrOver, nrCore: 0 }), `Open explicit ${nrOver}-seat Pro annual`),
+            deepLink(fragmentFor(schema, floorEdgeSc), `Open SigNoz ${qty(floorEdge)} GB kink`)
           )}`
     }),
     section({
@@ -395,17 +413,17 @@ function seatVsUsageCliffsPage(schema) {
     bodyHtml: sheet({
       schema,
       h1: `Seat-based vs usage-based observability cliffs: the "+1 unit" test`,
-      deck: `Crossing a usage boundary bills only the extra unit (+${usd(ddStep)} per excess million events on Datadog, +${usd(szAfter.sub(szAt))} per GB past ${qty(floorEdge)} GB on SigNoz). Crossing New Relic’s ${nrCap}-seat cap reprices every seat retroactively (+${usd(nrStepCliff)}/mo).`,
+      deck: `Crossing a usage boundary bills only the extra unit (+${usd(ddStep)} per excess million events on Datadog, +${usd(szAfter.sub(szAt))} per GB past ${qty(floorEdge)} GB on SigNoz). Crossing New Relic’s ${nrCap}-seat Standard ceiling is refused on Standard and requires moving every Full User to Pro (+${usd(nrStepCliff)}/mo vs ${nrCap} Std Full, or +${usd(nrCoreStep)} for a Core seat).`,
       figure: figure({
         kicker: `Marginal monthly dollar jump of one unit across each vendor’s cliff`,
         ratio: nrMarginalMult,
         rows: [
           figureRow({
-            label: `New Relic: +1 Full User (${nrCap} Std → ${nrOver} Pro annual)`,
+            label: `New Relic: ${nrCap} Std Full → ${nrOver} Pro annual (Std refused)`,
             amount: `+${usd(nrStepCliff)}`,
             red: true,
             barHtml: bar({ ink: Number(nrStepBefore.toFixed(2)), over: Number(nrStepCliff.sub(nrStepBefore).toFixed(2)), max: maxFig, hatchId: 'hatch-su-nr' }),
-            foot: `${nrMarginalMult} the prior seat’s +${usd(nrStepBefore)} because all ${nrOver} seats reprice to Pro`
+            foot: `${nrMarginalMult} the prior seat’s +${usd(nrStepBefore)} (${usd(nrAtCap.total)} → ${usd(nrPro.proOptions.annualMonthlyEquiv.total)}; ${nrCap} Full + 1 Core = ${usd(nrAtCapCore1.total)})`
           }),
           figureRow({
             label: 'Grafana Cloud: +1,000 active series @ 15s scrape (8k → 9k)',
@@ -431,12 +449,15 @@ function seatVsUsageCliffsPage(schema) {
 function threeMetersBreakdownPage(schema) {
   const { ddIngest, ddCommit, ooIngest, ooQuery, szRate } = planRates(schema);
   const crossQ = computeDdOoCrossQ(schema);
+  const heavyQ = crossQ.mul(Rat.from('4')).div(Rat.from('3'));
+  const heavyQStr = heavyQ.toFixed(0);
+  const heavyMult = qty(heavyQ.div(Rat.from('300')));
 
   const profiles = [
     { name: 'Chatty 1 KB logs, light search (300 GB / 300M, Q=1,500 GB)', sc: { ingestedGB: '300', indexedM: '300', committedM: '300', queryGB: '1500', spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' } },
     { name: 'Standard benchmark (300 GB / 300M, Q=3,000 GB)', sc: WORKLOAD_SCENARIOS[3] },
-    { name: 'Wide 5 KB JSON, heavy dashboards (300 GB / 60M, C=0, Q=6,000 GB)', sc: WORKLOAD_SCENARIOS[8] },
-    { name: 'Outage war-room (300 GB + 24h 5x sync, incident Q=6,000 GB)', sc: { ...WORKLOAD_SCENARIOS[0], incidentQueryGB: '6000' } }
+    { name: `Wide 5 KB JSON, heavy dashboards (300 GB / 60M, C=0, Q=${qty(heavyQ)} GB)`, sc: { ...WORKLOAD_SCENARIOS[8], queryGB: heavyQStr, incidentQueryGB: heavyQStr } },
+    { name: `Outage war-room (300 GB + 24h 5x sync, incident Q=${qty(heavyQ)} GB)`, sc: { ...WORKLOAD_SCENARIOS[0], incidentQueryGB: heavyQStr } }
   ].map((p) => {
     const sim = simulateHotLogs(schema, p.sc);
     const dd = simVendor(sim, 'Datadog').incident;
@@ -469,7 +490,7 @@ function threeMetersBreakdownPage(schema) {
     },
     {
       name: 'How big does the query-scan meter get on OpenObserve during heavy dashboarding?',
-      answer: `At 300 GB ingested and 6,000 GB scanned (20x scan ratio), OpenObserve query scan accounts for ${usd(pWide.ooQry)} (${ooQryShareWide}) of the ${usd(pWide.ooTot)} monthly bill, pushing OpenObserve above Datadog on-demand (${usd(pWide.ddTot)} at 5 KB/event).`
+      answer: `At 300 GB ingested and ${qty(heavyQ)} GB scanned (${heavyMult}x scan ratio), OpenObserve query scan accounts for ${usd(pWide.ooQry)} (${ooQryShareWide}) of the ${usd(pWide.ooTot)} monthly bill, pushing OpenObserve above Datadog on-demand (${usd(pWide.ddTot)} at 5 KB/event).`
     },
     {
       name: 'Why does SigNoz collapse ingestion, indexing, and query into a single per-GB meter?',
@@ -496,7 +517,7 @@ function threeMetersBreakdownPage(schema) {
       meta: `DD ${usd(ddIngest)}/GB + ${usd(ddCommit)}/M · OO ${usd(ooIngest)}/GB + ${usd(ooQuery)}/GB Q · SZ ${usd(szRate)}/GB`,
       body: `${prose(
         `Every 30-day hot log vendor splits the invoice differently across three underlying meters: Ingestion ($/GB), Indexing ($/M events), and Query Scan ($/GB scanned). Knowing which meter carries 80%+ of your invoice tells you which engineering optimization actually moves the bill.`,
-        `On Datadog (1 KB lines), indexing is ${ddIdxShare} of the month (${usd(pStd.ddIdx)} of ${usd(pStd.ddTot)}). On OpenObserve with 20x dashboard scanning, query scan grows to ${ooQryShareWide} (${usd(pWide.ooQry)} of ${usd(pWide.ooTot)}). Better Stack separately bills regional ingestion (${usd(bs303.regions[1].ingestUSD)} EU / ${usd(bs303.regions[0].ingestUSD)} US / ${usd(bs303.regions[2].ingestUSD)} SG at 303 GB) plus an unverified retention meter.`
+        `On Datadog (1 KB lines), indexing is ${ddIdxShare} of the month (${usd(pStd.ddIdx)} of ${usd(pStd.ddTot)}). On OpenObserve with ${heavyMult}x dashboard scanning, query scan grows to ${ooQryShareWide} (${usd(pWide.ooQry)} of ${usd(pWide.ooTot)}). Better Stack separately bills regional ingestion (${usd(bs303.regions[1].ingestUSD)} EU / ${usd(bs303.regions[0].ingestUSD)} US / ${usd(bs303.regions[2].ingestUSD)} SG at 303 GB) plus an unverified retention meter.`
       )}
           ${table(
             'Ingestion vs indexing vs query scan share across four profiles',
@@ -565,7 +586,7 @@ function threeMetersBreakdownPage(schema) {
             label: 'OpenObserve On-Demand (Q=3,000 GB)',
             amount: usd(pStd.ooTot),
             barHtml: bar({ ink: Number(pStd.ooIng.toFixed(2)), over: Number(pStd.ooQry.toFixed(2)), max: maxFig, hatchId: 'hatch-3m-oo' }),
-            foot: `${usd(pStd.ooIng)} ingest + ${usd(pStd.ooQry)} query (${pct(pStd.ooQry, pStd.ooTot)}; rises to ${ooQryShareWide} at 6,000 GB Q)`
+            foot: `${usd(pStd.ooIng)} ingest + ${usd(pStd.ooQry)} query (${pct(pStd.ooQry, pStd.ooTot)}; rises to ${ooQryShareWide} at ${qty(heavyQ)} GB Q)`
           }),
           figureRow({
             label: 'SigNoz Cloud Teams (30d)',
@@ -613,7 +634,7 @@ function onDemandVsCommittedPage(schema) {
   uniqueUtils.sort((a, b) => a.m.cmp(b.m));
 
   const utilPoints = uniqueUtils.map((u) => {
-    const scCommit = { ingestedGB: '300', indexedM: u.m.toFixed(6), committedM: '300', queryGB: '3000', spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' };
+    const scCommit = { ingestedGB: '300', indexedM: dec(u.m), committedM: '300', queryGB: '3000', spikeWindowHours: '0', spikeFactor: '1', spikeMode: 'baseline' };
     const scOd = { ...scCommit, committedM: '0' };
     const ddC = simVendor(simulateHotLogs(schema, { ...scCommit, indexedM: u.m }), 'Datadog').baseline.total;
     const ddOd = simVendor(simulateHotLogs(schema, { ...scOd, indexedM: u.m }), 'Datadog').baseline.total;

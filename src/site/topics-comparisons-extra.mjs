@@ -497,7 +497,7 @@ function threeWayLogsPage(schema) {
   const tGrowth = tiers[1];
   const tFleet = tiers[3];
   const growthDdVsSz = timesRatio(tGrowth.dd.incident.total, tGrowth.sz.incident.total);
-  const fleetDdVsSz = timesRatio(tFleet.dd.incident.total, tFleet.sz.incident.total);
+  const fleetBaseDdVsSz = timesRatio(tFleet.dd.baseline.total, tFleet.sz.baseline.total);
 
   const faq = [
     {
@@ -547,7 +547,7 @@ function threeWayLogsPage(schema) {
       meta: '1,000 bytes/event · 10x monthly query scan · 30-day retention',
       body: `${prose(
         `These three plans are the complete verified 30-day hot log main table in OverageIndex: Datadog Standard Logs (${usd(ddIngest)}/GB + ${usd(ddCommit)}/M committed / ${usd(ddExcess)}/M excess), OpenObserve Cloud On-Demand (${usd(ooIngest)}/GB + ${usd(ooQuery)}/GB scanned), and SigNoz Cloud Teams (max(${usd(szFloor)}, ${usd(szRate)}/GB)).`,
-        `On 1 KB log lines, the three plans diverge cleanly across Small (80 GB), Growth (300 GB), Scale (1,000 GB), and Fleet (2,400 GB) tiers. Notice that at 2,400 GB (Scenario 12, C=2,000M), Datadog already carries chronic baseline on-demand overage before any outage begins, widening the gap with SigNoz to ${fleetDdVsSz}.`
+        `On 1 KB log lines, the three plans diverge cleanly across Small (80 GB), Growth (300 GB), Scale (1,000 GB), and Fleet (2,400 GB) tiers. Notice that at 2,400 GB (Scenario 12, C=2,000M), Datadog already carries chronic baseline on-demand overage before any outage begins, widening the quiet-month baseline gap with SigNoz to ${fleetBaseDdVsSz}.`
       )}
           ${table(
             '3-way quiet-month baseline across four workload scales',
@@ -663,6 +663,7 @@ function newRelicVsGrafanaPage(schema) {
   const nr6Pro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: nrOver, coreUsers: 0 });
   const nr10Std = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 5 });
   const nr10Pro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: nrCap + 5, coreUsers: 0 });
+  const nr15Std = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: nrCap, coreUsers: 10 });
   const nr15Pro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: nrCap + 10, coreUsers: 0 });
   const nrJump = nr6Pro.proOptions.annualMonthlyEquiv.total.sub(nr5.total);
 
@@ -693,14 +694,50 @@ function newRelicVsGrafanaPage(schema) {
   ];
 
   const nrRows = [
-    { label: `${nrCap} Full Users (Standard cap)`, std: usd(nr5.total), pro: '—', delta: '$0.00', href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'standard', nrFull: nrCap, nrCore: 0 }) },
-    { label: `${nrOver} users (${nrCap} Full + 1 Core vs ${nrOver} Pro)`, std: usd(nr5Core1.total), pro: usd(nr6Pro.proOptions.annualMonthlyEquiv.total), delta: signed(nr6Pro.proOptions.annualMonthlyEquiv.total.sub(nr5Core1.total)), red: true, href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrOver, nrCore: 0 }) },
-    { label: `${nrCap + 5} users (${nrCap} Full + 5 Core vs ${nrCap + 5} Pro)`, std: usd(nr10Std.total), pro: usd(nr10Pro.proOptions.annualMonthlyEquiv.total), delta: signed(nr10Pro.proOptions.annualMonthlyEquiv.total.sub(nr10Std.total)), red: true, href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrCap + 5, nrCore: 0 }) },
-    { label: `${nrCap + 10} users (all Full on Pro annual)`, std: 'Refused on Std', pro: usd(nr15Pro.proOptions.annualMonthlyEquiv.total), delta: signed(nr15Pro.proOptions.annualMonthlyEquiv.total.sub(nr5.total)), red: true, href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrCap + 10, nrCore: 0 }) }
+    {
+      label: `${nrCap} Full Users (at Standard cap)`,
+      std: usd(nr5.total),
+      pro: 'Not required',
+      delta: '$0.00 (baseline)',
+      href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'standard', nrFull: nrCap, nrCore: 0 })
+    },
+    {
+      label: `${nrOver} Full Users (exceeds Standard cap)`,
+      std: `Refused (max ${nrCap} Full)`,
+      pro: usd(nr6Pro.proOptions.annualMonthlyEquiv.total),
+      delta: `${signed(nrJump)} vs ${nrCap} Std Full`,
+      red: true,
+      href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'standard', nrFull: nrOver, nrCore: 0 })
+    },
+    {
+      label: `${nrOver} users (${nrCap} Full + 1 Core vs ${nrOver} Pro Full)`,
+      std: usd(nr5Core1.total),
+      pro: usd(nr6Pro.proOptions.annualMonthlyEquiv.total),
+      delta: `${signed(nr6Pro.proOptions.annualMonthlyEquiv.total.sub(nr5Core1.total))} vs Std hybrid`,
+      red: true,
+      href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrOver, nrCore: 0 })
+    },
+    {
+      label: `${nrCap + 5} users (${nrCap} Full + 5 Core vs ${nrCap + 5} Pro Full)`,
+      std: usd(nr10Std.total),
+      pro: usd(nr10Pro.proOptions.annualMonthlyEquiv.total),
+      delta: `${signed(nr10Pro.proOptions.annualMonthlyEquiv.total.sub(nr10Std.total))} vs Std hybrid`,
+      red: true,
+      href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrCap + 5, nrCore: 0 })
+    },
+    {
+      label: `${nrCap + 10} users (${nrCap} Full + 10 Core vs ${nrCap + 10} Pro Full)`,
+      std: usd(nr15Std.total),
+      pro: usd(nr15Pro.proOptions.annualMonthlyEquiv.total),
+      delta: `${signed(nr15Pro.proOptions.annualMonthlyEquiv.total.sub(nr15Std.total))} vs Std hybrid`,
+      red: true,
+      href: fragmentFor(schema, WORKLOAD_SCENARIOS[0], { drill: 'newrelic', nrEdition: 'pro', nrFull: nrCap + 10, nrCore: 0 })
+    }
   ].map((r) => ({
+    cls: r.std.startsWith('Refused') ? 'is-refused' : '',
     cells: [
       { html: `<a href="${esc(r.href)}">${esc(r.label)}</a>`, cls: 'row-key' },
-      { html: esc(r.std) },
+      { html: esc(r.std), cls: r.std.startsWith('Refused') ? 'cell-refused' : '' },
       { html: esc(r.pro), cls: r.red ? 'is-red' : '' },
       { html: esc(r.delta), cls: r.red ? 'is-red' : '' }
     ]
@@ -730,15 +767,15 @@ function newRelicVsGrafanaPage(schema) {
       title: 'New Relic: discrete headcount cliff at the Standard seat cap',
       meta: `Standard caps at ${nrCap} Full Users (${usd(nr5.total)}) · single edition per account`,
       body: `${prose(
-        `New Relic’s sharpest non-linear jump is triggered by an HR or SSO event: granting a ${ordinal(nrOver)} Full User seat. Because an account cannot mix Standard and Pro Full Users, moving past ${nrCap} Full Users reprices the existing ${nrCap} seats too — adding ${usd(nrJump)}/mo on Pro annual (${usd(nr5.total)} → ${usd(nr6Pro.proOptions.annualMonthlyEquiv.total)}).`
+        `New Relic’s sharpest non-linear jump is triggered by an HR or SSO event: granting a ${ordinal(nrOver)} Full User seat. Standard enforces a hard ${nrCap}-seat ceiling and refuses a ${ordinal(nrOver)} Full User (over_limit) rather than billing a mixed account. Keeping all ${nrOver} engineers on Full Users requires explicitly moving the entire account to Pro (${usd(nr5.total)} → ${usd(nr6Pro.proOptions.annualMonthlyEquiv.total)}, +${usd(nrJump)}/mo vs ${nrCap} Std Full); assigning additional engineers to Core seats stays on Standard hybrid.`
       )}
           ${table(
-            'New Relic Standard hybrid vs Pro annual seat totals',
+            'New Relic Standard ceiling refusal, Standard hybrid, and explicit Pro annual totals',
             [
               { text: 'Team composition' },
-              { text: 'Standard hybrid', num: true },
-              { text: 'Pro annual (all Full)', num: true },
-              { text: 'Monthly jump', num: true }
+              { text: 'Standard / hybrid', num: true },
+              { text: 'Explicit Pro annual', num: true },
+              { text: 'Monthly delta (explicit baseline)', num: true }
             ],
             nrRows
           )}`

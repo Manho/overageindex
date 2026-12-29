@@ -385,18 +385,18 @@ test('All 16 Jan-launch SEO/GEO matrix pages match exact engine outputs, include
   const newMatrixChecks = [
     ['/signoz-vs-better-stack-log-pricing/', ['$121.20', '$45.00', '$30.00', '$105.00', 'Unverified · Refused', 'npx overageindex']],
     ['/openobserve-vs-better-stack-log-pricing/', ['$242.40', '$45.00', '$105.00', 'refuses total', 'npx overageindex']],
-    ['/datadog-vs-openobserve-vs-signoz-log-pricing/', ['$1,084.00', '$268.00', '$136.00', '$49.00', 'npx overageindex']],
-    ['/new-relic-vs-grafana-cloud-pricing-cliffs/', ['$406.00', nr6Pro.formatUSD(), '$143.00', '$585.00', 'npx overageindex']],
+    ['/datadog-vs-openobserve-vs-signoz-log-pricing/', ['$1,084.00', '$268.00', '$136.00', '$49.00', '8.1×', 'npx overageindex']],
+    ['/new-relic-vs-grafana-cloud-pricing-cliffs/', ['$406.00', nr6Pro.formatUSD(), 'Refused (max 5 Full)', 'vs 5 Std Full', 'vs Std hybrid', '$143.00', '$585.00', 'npx overageindex']],
     ['/kubernetes-crashloop-log-overage-cost/', [k8s24.delta.formatUSD({ signed: true }), '+$16.00', '+$28.00', 'CrashLoopBackOff', 'npx overageindex']],
     ['/high-cardinality-prometheus-metrics-cost/', ['200,000', gf50k15.illustrativeFirstTierUSD.formatUSD(), '$585.00', 'npx overageindex']],
     ['/microservices-debug-logging-overage-cost/', [dbg7dPay.delta.formatUSD({ signed: true }), dbg7dSync.delta.formatUSD({ signed: true }), '168h', 'npx overageindex']],
-    ['/terabyte-scale-log-overage-cost/', [tb10Dd.incident.total.formatUSD(), tb10Sz.incident.total.formatUSD(), '$1,500.00', 'npx overageindex']],
-    ['/github-actions-observability-budget-gate/', ['GITHUB_STEP_SUMMARY', 'contents: read', '15400', '14300', 'npx --yes overageindex']],
-    ['/terraform-observability-cost-precheck/', ['terraform', 'PLANNED_NR_FULL', '$1,688.00', '$143.00', 'npx --yes overageindex']],
-    ['/2027-cloud-observability-cost-checklist/', ['80.0%', '122.5 GB', '4,500 GB', nr6Pro.formatUSD(), 'npx overageindex']],
-    ['/ai-agent-finops-mcp-workflows/', ['audit_log_overage', 'drill_new_relic_seat_cliff', 'drill_grafana_metrics_dpm', 'get_pricing_schemas', 'npx overageindex']],
-    ['/log-event-size-pricing-break-even/', ['$3,630.00', '$930.00', '$120.00', '$75.00', '10,000 bytes', 'npx overageindex']],
-    ['/seat-based-vs-usage-based-observability-cliffs/', ['+$1,688.00', '+$3.75', '+$0.40', '+$26.00', 'npx overageindex']],
+    ['/terabyte-scale-log-overage-cost/', [tb10Dd.incident.total.formatUSD(), tb10Sz.incident.total.formatUSD(), '83.33%', '20% short', '$37,633.33 (8.3× SigNoz', '$1,500.00', 'npx overageindex']],
+    ['/github-actions-observability-budget-gate/', ['GITHUB_STEP_SUMMARY', 'starter template', 'contents: read', '15400', '14300', 'npx --yes overageindex']],
+    ['/terraform-observability-cost-precheck/', ['terraform', 'PLANNED_NR_FULL', 'no silent defaults', '$1,688.00', '$143.00', 'npx --yes overageindex']],
+    ['/2027-cloud-observability-cost-checklist/', ['80.0%', '122.5 GB', '4,500 GB', '4.0×', '5.2×', nr6Pro.formatUSD(), 'npx overageindex']],
+    ['/ai-agent-finops-mcp-workflows/', ['oo-query-unknown-refused', 'audit_log_overage', 'drill_new_relic_seat_cliff', 'drill_grafana_metrics_dpm', 'get_pricing_schemas', 'npx overageindex']],
+    ['/log-event-size-pricing-break-even/', ['$3,630.00', '$930.00', '$120.00', '$75.00', '~4,286 bytes', '10,000 bytes', 'npx overageindex']],
+    ['/seat-based-vs-usage-based-observability-cliffs/', ['Refused on Std', '+$1,688.00', '+$3.75', '+$0.40', '+$26.00', 'npx overageindex']],
     ['/log-ingestion-vs-indexing-vs-query-pricing/', ['96.8%', '22.2%', '$930.00', '$270.00', 'npx overageindex']],
     ['/ondemand-vs-committed-log-pricing/', ['80.0%', '240M', '$930.00', '$592.50', '$225.00', 'npx overageindex']]
   ];
@@ -412,6 +412,147 @@ test('All 16 Jan-launch SEO/GEO matrix pages match exact engine outputs, include
       const parsed = parseFragment(decode(m[1]), schema.revision);
       assert.equal(parsed.ok, true, `${path} invalid fragment ${m[1]}: ${parsed.error}`);
     }
+  }
+});
+
+test('Per-row winners, exact baseline ratios, live MCP parity, dynamic deep links, and CLI wrapper exit codes (0/1/2)', () => {
+  // 1) Per-row minimum-price winners on /log-event-size-pricing-break-even/ (70M row MUST name SigNoz, not Datadog = OpenObserve)
+  {
+    const html = page('/log-event-size-pricing-break-even/');
+    const tableRows = [...html.matchAll(/<tbody[\s\S]*?<\/tbody>/g)][0][0].match(/<tr\b[\s\S]*?<\/tr>/g) || [];
+    const cellsOf = (row) => [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/g)].map((m) => text(m[1]).trim());
+    const row70 = tableRows.map(cellsOf).find((c) => c[1] === '70M');
+    const row30 = tableRows.map(cellsOf).find((c) => c[1] === '30M');
+    const row15 = tableRows.map(cellsOf).find((c) => c[1] === '15M');
+    assert.ok(row70, 'Missing 70M row in event-size sweep table');
+    assert.equal(row70[0], '~4,286 bytes');
+    assert.equal(row70[5], 'SigNoz', `70M row ($240/$240/$120) must select SigNoz as lowest total, got ${row70[5]}`);
+    assert.equal(row30[5], 'Datadog = SigNoz');
+    assert.equal(row15[5], 'Datadog');
+  }
+
+  // 2) Baseline vs incident ratio accuracy on /datadog-vs-openobserve-vs-signoz-log-pricing/
+  {
+    const html = page('/datadog-vs-openobserve-vs-signoz-log-pricing/');
+    const baselineSec = html.match(/<section class="method-section" id="baseline-ladder">([\s\S]*?)<\/section>/)[1];
+    assert.ok(text(baselineSec).includes('widening the quiet-month baseline gap with SigNoz to 8.1×'));
+    assert.equal(text(baselineSec).includes('8.2×'), false);
+    assert.equal(text(baselineSec).includes('8.3×'), false);
+  }
+
+  // 3) Live MCP handler 1-to-1 parity on /ai-agent-finops-mcp-workflows/ (including scenarioId)
+  {
+    const html = page('/ai-agent-finops-mcp-workflows/');
+    const blocks = [...html.matchAll(/<pre class="archival-code"[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => JSON.parse(decode(m[1])));
+    const handle = createMcpHandler();
+    const call = (name, args) => JSON.parse(handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).result.content[0].text);
+    const liveAudit = call('audit_log_overage', { scenario: '10' });
+    const liveNr = call('drill_new_relic_seat_cliff', { edition: 'standard', fullUsers: 6, coreUsers: 0 });
+    const liveGf = call('drill_grafana_metrics_dpm', { activeSeries: 8000, scrapeIntervalSec: 15 });
+
+    assert.equal(blocks[0].scenarioId, liveAudit.scenarioId);
+    assert.equal(blocks[0].scenarioId, 'oo-query-unknown-refused');
+    assert.equal(blocks[0].datadogIncidentUSD, liveAudit.vendors.find((v) => v.vendor === 'Datadog').incidentUSD);
+    assert.equal(blocks[0].openObserveRefused, true);
+    assert.equal(blocks[1].status, liveNr.status);
+    assert.equal(blocks[1].refused, liveNr.refused);
+    assert.equal(blocks[2].billableSeries, liveGf.billableSeries);
+    assert.equal(blocks[2].illustrativeFirstTierUSD, liveGf.illustrativeFirstTierUSD);
+  }
+
+  // 4) Execute Terraform pre-apply wrapper script from /terraform-observability-cost-precheck/ across exit 0, 1, and 2
+  {
+    const html = page('/terraform-observability-cost-precheck/');
+    const blocks = [...html.matchAll(/<pre class="archival-code"[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => decode(m[1]));
+    const rawScript = blocks.find((b) => b.includes('PLANNED_NR_FULL') && b.includes('PLANNED_SCRAPE_SEC'));
+    assert.ok(rawScript, 'Terraform pre-apply script block not found');
+    const localCli = `${process.execPath} ${resolve(root, 'bin/overageindex.mjs')}`;
+    const runnable = rawScript.replaceAll(`npx --yes ${pkg.name}@${pkg.version}`, localCli);
+
+    const runWrap = (extraEnv) =>
+      spawnSync('bash', ['-c', runnable], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 20000,
+        env: { PATH: process.env.PATH, ...extraEnv }
+      });
+
+    // Happy path -> exit 0
+    const ok = runWrap({ PLANNED_NR_FULL: '5', PLANNED_PROM_SERIES: '8000', PLANNED_SCRAPE_SEC: '60' });
+    assert.equal(ok.status, 0, `Expected exit 0 on valid Terraform vars, got ${ok.status}: ${ok.stderr}`);
+
+    // Policy violation: 6 Standard Full Users -> exit 1
+    const seatFail = runWrap({ PLANNED_NR_FULL: '6', PLANNED_PROM_SERIES: '8000', PLANNED_SCRAPE_SEC: '60' });
+    assert.equal(seatFail.status, 1, `Expected exit 1 on 6 seats, got ${seatFail.status}`);
+
+    // Policy violation: 15s scrape interval -> exit 1
+    const dpmFail = runWrap({ PLANNED_NR_FULL: '5', PLANNED_PROM_SERIES: '8000', PLANNED_SCRAPE_SEC: '15' });
+    assert.equal(dpmFail.status, 1, `Expected exit 1 on 15s scrape, got ${dpmFail.status}`);
+    assert.match(dpmFail.stderr, /Excess series: 22000/);
+
+    // Fail-closed: missing or blank variable MUST preserve exact CLI exit code 2 (not JSON.parse SyntaxError)
+    const missingNr = runWrap({ PLANNED_PROM_SERIES: '8000', PLANNED_SCRAPE_SEC: '60' });
+    assert.equal(missingNr.status, 2, `Expected exact CLI exit code 2 for unset PLANNED_NR_FULL, got ${missingNr.status}: ${missingNr.stderr}`);
+    assert.equal(missingNr.stderr.includes('SyntaxError'), false, 'Wrapper must not invoke JSON.parse when CLI exits 2');
+
+    const blankScrape = runWrap({ PLANNED_NR_FULL: '5', PLANNED_PROM_SERIES: '8000', PLANNED_SCRAPE_SEC: '' });
+    assert.equal(blankScrape.status, 2, `Expected exact CLI exit code 2 for blank PLANNED_SCRAPE_SEC, got ${blankScrape.status}: ${blankScrape.stderr}`);
+    assert.equal(blankScrape.stderr.includes('SyntaxError'), false);
+  }
+
+  // 5) Execute GitHub Actions workflow gate bash block from /github-actions-observability-budget-gate/ (0, 1, and 2)
+  {
+    const html = page('/github-actions-observability-budget-gate/');
+    const yaml = decode(html.match(/<pre class="archival-code"[^>]*><code>([\s\S]*?)<\/code><\/pre>/)[1]);
+    const stepIdx = yaml.indexOf('- name: Enforce offline cent-exact budget caps');
+    assert.ok(stepIdx > 0, 'Missing Enforce step in workflow YAML');
+    const stepShell = yaml
+      .slice(yaml.indexOf('set -euo pipefail', stepIdx))
+      .split('\n')
+      .map((line) => line.replace(/^          /, ''))
+      .join('\n')
+      .replaceAll(`npx --yes ${pkg.name}@${pkg.version}`, `${process.execPath} ${resolve(root, 'bin/overageindex.mjs')}`);
+
+    const baseEnv = {
+      PATH: process.env.PATH,
+      BASELINE_GB: '300',
+      BASELINE_EVENTS_M: '300',
+      COMMIT_M: '300',
+      QUERY_GB: '3000',
+      MAX_DD_SPIKE_CENTS: '20000',
+      PROM_SERIES: '8000',
+      PROM_SCRAPE_SEC: '60',
+      NR_FULL_USERS: '5'
+    };
+    const pass = spawnSync('bash', ['-c', stepShell], { cwd: root, encoding: 'utf8', env: baseEnv, timeout: 20000 });
+    assert.equal(pass.status, 0, `Starter GHA template should pass on sample env: ${pass.stderr}`);
+
+    const budgetFail = spawnSync('bash', ['-c', stepShell], { cwd: root, encoding: 'utf8', env: { ...baseEnv, MAX_DD_SPIKE_CENTS: '10000' }, timeout: 20000 });
+    assert.equal(budgetFail.status, 1);
+
+    const invalidFail = spawnSync('bash', ['-c', stepShell], { cwd: root, encoding: 'utf8', env: { ...baseEnv, BASELINE_GB: '' }, timeout: 20000 });
+    assert.equal(invalidFail.status, 2);
+  }
+
+  // 6) Dynamic deep-link parameters under schema mutation (P1 #9: no stale hardcoded 30M / 122.5 GB / 4x / 5x)
+  {
+    const s = structuredClone(schema);
+    s.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').total.minimumUSD = '80.00';
+    s.plans.find((p) => p.id === 'signoz.teams.monthly.logsOnly').lines[0].rate = '0.50'; // floorEdge = 160 GB, flipSzEventsM = (150-30)/3 = 40M
+    s.plans.find((p) => p.id === 'dd.logs.standard.monthly').lines.find((l) => l.id === 'index').excessRate = '4.50'; // asym = 2.0x
+    const byPath = Object.fromEntries(render(s).map((p) => [p.path, p]));
+
+    const eventPage = byPath['/log-event-size-pricing-break-even/'];
+    const eventStates = [...eventPage.bodyHtml.matchAll(/href="\/(#v=1&amp;[^"]+)"/g)].map((m) => parseFragment(decode(m[1]), s.revision).state);
+    assert.ok(eventStates.some((st) => st.indexedM === '40' && st.committedM === '40'), 'Event-size deep link must track mutated 40M flip');
+    assert.equal(eventStates.some((st) => st.indexedM === '30' && st.committedM === '30'), false, 'Event-size page kept stale 30M flip deep link');
+    const seatPage = byPath['/seat-based-vs-usage-based-observability-cliffs/'];
+    const seatStates = [...seatPage.bodyHtml.matchAll(/href="\/(#v=1&amp;[^"]+)"/g)].map((m) => parseFragment(decode(m[1]), s.revision).state);
+    assert.ok(seatStates.some((st) => st.ingestedGB === '160'), 'SigNoz floor deep link must track mutated 160 GB floor edge');
+    assert.equal(seatStates.some((st) => st.ingestedGB === '122.5'), false, 'Seat-vs-usage page kept stale 122.5 GB deep link');
+    const checklistTxt = text(byPath['/2027-cloud-observability-cost-checklist/'].bodyHtml);
+    assert.ok(checklistTxt.includes('2.0× commitment waste asymmetry'), '2027 checklist must derive commitment asymmetry dynamically');
+    assert.equal(checklistTxt.includes('4× billing asymmetry'), false);
   }
 });
 

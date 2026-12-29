@@ -605,10 +605,10 @@ function debugLoggingOveragePage(schema) {
 
 function terabyteScalePage(schema) {
   const fleets = [
-    { label: '1 TB/mo (1,000 GB, C=800M)', gb: '1000', m: '1000', c: '800', q: '10000' },
-    { label: '2.4 TB/mo (Scenario 12, C=2,000M)', gb: '2400', m: '2400', c: '2000', q: '24000' },
-    { label: '5 TB/mo (5,000 GB, C=4,000M)', gb: '5000', m: '5000', c: '4000', q: '50000' },
-    { label: '10 TB/mo (10,000 GB, C=8,000M)', gb: '10000', m: '10000', c: '8000', q: '100000' }
+    { label: '1 TB/mo (1,000 GB, C=800M · 80%)', gb: '1000', m: '1000', c: '800', q: '10000' },
+    { label: '2.4 TB/mo (Scenario 12, C=2,000M · 83.33%)', gb: '2400', m: '2400', c: '2000', q: '24000' },
+    { label: '5 TB/mo (5,000 GB, C=4,000M · 80%)', gb: '5000', m: '5000', c: '4000', q: '50000' },
+    { label: '10 TB/mo (10,000 GB, C=8,000M · 80%)', gb: '10000', m: '10000', c: '8000', q: '100000' }
   ].map((f) => {
     const sc = {
       ingestedGB: f.gb,
@@ -650,8 +650,8 @@ function terabyteScalePage(schema) {
       answer: `At 10,000 GB / 10,000M events (1 KB/event, 10x query scan) with an 8,000M Datadog commitment and a 24h 5x retry storm: Datadog totals ${usd(f10.dd.incident.total)} (${usd(f10.dd.baseline.total)} base ${signed(f10.dd.delta)} spike), OpenObserve On-Demand totals ${usd(f10.oo.incident.total)} (${signed(f10.oo.delta)} spike), and SigNoz Teams totals ${usd(f10.sz.incident.total)} (${signed(f10.sz.delta)} spike).`
     },
     {
-      name: 'How much extra does chronic 80% under-commitment cost on a 10 TB Datadog fleet before any outage?',
-      answer: `Committing to 8,000M events when steady monthly indexing is 10,000M leaves 2,000M events in on-demand overage every month, adding ${usd(underCommitPenalty10)}/mo above a matched 10,000M commitment (${usd(f10.ddMatched.baseline.total)} vs ${usd(f10.dd.baseline.total)}).`
+      name: 'How much extra does chronic 20% under-commitment (80% committed) cost on a 10 TB Datadog fleet before any outage?',
+      answer: `Committing to 8,000M events (80% committed, 20% short) when steady monthly indexing is 10,000M leaves 2,000M events in on-demand overage every month, adding ${usd(underCommitPenalty10)}/mo above a matched 10,000M commitment (${usd(f10.ddMatched.baseline.total)} vs ${usd(f10.dd.baseline.total)}).`
     },
     {
       name: 'Do multi-terabyte fleets actually pay public list prices?',
@@ -685,11 +685,11 @@ function terabyteScalePage(schema) {
   const sections = [
     section({
       id: 'fleet-curves',
-      title: '1 TB to 10 TB monthly baseline + 24h 5x retry storm (80% committed)',
-      meta: '1 KB/event · 10x query scan · Datadog 80% committed baseline',
+      title: '1 TB to 10 TB monthly baseline + 24h 5x retry storm (under-committed baselines)',
+      meta: '1 KB/event · 10x query scan · 80% committed (83.33% on Scenario 12)',
       body: `${prose(
-        `At terabyte scale, small per-unit rate differences turn into five-figure monthly spreads, and lagging behind growth with an 80% Datadog commitment puts 20% of normal traffic onto on-demand overage every single month.`,
-        `On 5 TB/month (5,000 GB, C=4,000M), a single 24-hour 5x retry storm adds ${signed(f5.dd.delta)} on Datadog, ${signed(f5.oo.delta)} on OpenObserve, and ${signed(f5.sz.delta)} on SigNoz. At 10 TB/month, the same 24-hour loop adds ${signed(f10.dd.delta)} on Datadog (${ratio10} SigNoz’s total incident month).`
+        `At terabyte scale, small per-unit rate differences turn into five-figure monthly spreads, and lagging behind growth with an 80% Datadog commitment (20% short on the 1 TB, 5 TB, and 10 TB tiers; 83.33% committed / 16.67% short on Scenario 12) puts baseline traffic onto on-demand overage every single month.`,
+        `On 5 TB/month (5,000 GB, C=4,000M), a single 24-hour 5x retry storm adds ${signed(f5.dd.delta)} on Datadog, ${signed(f5.oo.delta)} on OpenObserve, and ${signed(f5.sz.delta)} on SigNoz. At 10 TB/month, the same 24-hour loop adds ${signed(f10.dd.delta)} on Datadog, bringing the full incident-month total to ${usd(f10.dd.incident.total)} (${ratio10} SigNoz’s ${usd(f10.sz.incident.total)} total incident month).`
       )}
           ${table(
             '1 TB to 10 TB monthly baseline and 24h 5x spike delta',
@@ -757,7 +757,7 @@ function terabyteScalePage(schema) {
     path: '/terabyte-scale-log-overage-cost/',
     title: `1 TB to 10 TB log overage cost: ${usd(f1.dd.incident.total)} to ${usd(f10.dd.incident.total)} on Datadog vs ${usd(f10.sz.incident.total)} SigNoz`,
     description: `Multi-terabyte (1 TB, 2.4 TB, 5 TB, 10 TB) 30-day hot log billing curves and 24h 5x incident deltas across Datadog, OpenObserve On-Demand, SigNoz Teams, and Better Stack regional ingest.`,
-    summary: `10 TB/mo (C=8,000M, 24h 5x sync): Datadog ${usd(f10.dd.incident.total)} (${signed(f10.dd.delta)} spike), OpenObserve ${usd(f10.oo.incident.total)} (${signed(f10.oo.delta)}), SigNoz ${usd(f10.sz.incident.total)} (${signed(f10.sz.delta)}); 80% under-commit costs ${usd(underCommitPenalty10)}/mo extra on Datadog`,
+    summary: `10 TB/mo (C=8,000M, 80% committed / 20% short, 24h 5x sync): Datadog ${usd(f10.dd.incident.total)} (${ratio10} SigNoz ${usd(f10.sz.incident.total)}, ${signed(f10.dd.delta)} spike), OpenObserve ${usd(f10.oo.incident.total)} (${signed(f10.oo.delta)}); 20% shortfall costs ${usd(underCommitPenalty10)}/mo extra on Datadog; Scenario 12 is 83.33% committed`,
     faq,
     bodyHtml: sheet({
       schema,
