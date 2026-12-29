@@ -42,7 +42,23 @@ const TOPICS = [
   '/log-spike-incident-cost/',
   '/new-relic-seat-audit-checklist/',
   '/observability-bill-audit-checklist/',
-  '/ci-observability-cost-gate/'
+  '/ci-observability-cost-gate/',
+  '/signoz-vs-better-stack-log-pricing/',
+  '/openobserve-vs-better-stack-log-pricing/',
+  '/datadog-vs-openobserve-vs-signoz-log-pricing/',
+  '/new-relic-vs-grafana-cloud-pricing-cliffs/',
+  '/kubernetes-crashloop-log-overage-cost/',
+  '/high-cardinality-prometheus-metrics-cost/',
+  '/microservices-debug-logging-overage-cost/',
+  '/terabyte-scale-log-overage-cost/',
+  '/github-actions-observability-budget-gate/',
+  '/terraform-observability-cost-precheck/',
+  '/2027-cloud-observability-cost-checklist/',
+  '/ai-agent-finops-mcp-workflows/',
+  '/log-event-size-pricing-break-even/',
+  '/seat-based-vs-usage-based-observability-cliffs/',
+  '/log-ingestion-vs-indexing-vs-query-pricing/',
+  '/ondemand-vs-committed-log-pricing/'
 ];
 const LOCALE_PREFIXES = ['/', '/zh-cn/', '/zh-tw/', '/ja/', '/ko/', '/de/', '/es/', '/fr/'];
 const CANONICAL = [...LOCALE_PREFIXES.flatMap((p) => [p, `${p}methodology/`]), ...TOPICS];
@@ -58,7 +74,7 @@ before(() => {
   for (const dir of [first, second]) {
     const built = run(['scripts/build.mjs'], { OVERAGEINDEX_DIST: dir });
     assert.equal(built.status, 0, built.stderr);
-    assert.match(built.stdout, /\(35 canonical pages \+ 404\.html/);
+    assert.match(built.stdout, /\(51 canonical pages \+ 404\.html/);
   }
 });
 after(() => rmSync(work, { recursive: true, force: true }));
@@ -145,10 +161,10 @@ test('Every internal link on the topic pages leads to a file that was built', ()
   }
 });
 
-test('All 35 canonical pages carry matching Open Graph and Twitter tags; 404.html carries none', () => {
+test('All 51 canonical pages carry matching Open Graph and Twitter tags; 404.html carries none', () => {
   const png = readPngFacts(readFileSync(join(first, 'assets/og-card.png')));
   assert.deepEqual([png.width, png.height], [1200, 630]);
-  assert.equal(CANONICAL.length, 35);
+  assert.equal(CANONICAL.length, 51);
   for (const path of CANONICAL) {
     const html = page(path);
     const title = decode(html.match(/<title>([^<]*)<\/title>/)[1]);
@@ -317,6 +333,81 @@ test('All 15 new comparison, cliff, and audit pages match exact engine outputs a
       assert.ok(visible.includes(needle), `${path} missing expected figure/text: ${needle}`);
     }
     // Every simulator #v=1 fragment link on the page must parse cleanly against current schema revision
+    for (const m of html.matchAll(/href="\/(#v=1&amp;[^"]+)"/g)) {
+      const parsed = parseFragment(decode(m[1]), schema.revision);
+      assert.equal(parsed.ok, true, `${path} invalid fragment ${m[1]}: ${parsed.error}`);
+    }
+  }
+});
+
+test('All 16 Jan-launch SEO/GEO matrix pages match exact engine outputs, include reproducible CLI commands, and parseable deep links', () => {
+  const k8s24 = simulateHotLogs(schema, {
+    ingestedGB: '300',
+    indexedM: '600',
+    committedM: '600',
+    queryGB: '3000',
+    spikeWindowHours: '24',
+    spikeFactor: '5',
+    spikeMode: 'sync'
+  }).rows.find((r) => r.vendor === 'Datadog');
+  const dbg7dSync = simulateHotLogs(schema, {
+    ingestedGB: '300',
+    indexedM: '300',
+    committedM: '300',
+    queryGB: '3000',
+    spikeWindowHours: '168',
+    spikeFactor: '5',
+    spikeMode: 'sync'
+  }).rows.find((r) => r.vendor === 'Datadog');
+  const dbg7dPay = simulateHotLogs(schema, {
+    ingestedGB: '300',
+    indexedM: '300',
+    committedM: '300',
+    queryGB: '3000',
+    spikeWindowHours: '168',
+    spikeFactor: '5',
+    spikeMode: 'payload'
+  }).rows.find((r) => r.vendor === 'Datadog');
+  const tb10 = simulateHotLogs(schema, {
+    ingestedGB: '10000',
+    indexedM: '10000',
+    committedM: '8000',
+    queryGB: '100000',
+    spikeWindowHours: '24',
+    spikeFactor: '5',
+    spikeMode: 'sync'
+  });
+  const tb10Dd = tb10.rows.find((r) => r.vendor === 'Datadog');
+  const tb10Sz = tb10.rows.find((r) => r.vendor === 'SigNoz');
+  const gf50k15 = evaluateGrafanaDpm(schema, { activeSeries: '50000', scrapeIntervalSec: '15' });
+  const nr6Pro = evaluateNewRelicSeats(schema, { edition: 'pro', fullUsers: 6, coreUsers: 0 }).proOptions.annualMonthlyEquiv.total;
+
+  const newMatrixChecks = [
+    ['/signoz-vs-better-stack-log-pricing/', ['$121.20', '$45.00', '$30.00', '$105.00', 'Unverified · Refused', 'npx overageindex']],
+    ['/openobserve-vs-better-stack-log-pricing/', ['$242.40', '$45.00', '$105.00', 'refuses total', 'npx overageindex']],
+    ['/datadog-vs-openobserve-vs-signoz-log-pricing/', ['$1,084.00', '$268.00', '$136.00', '$49.00', 'npx overageindex']],
+    ['/new-relic-vs-grafana-cloud-pricing-cliffs/', ['$406.00', nr6Pro.formatUSD(), '$143.00', '$585.00', 'npx overageindex']],
+    ['/kubernetes-crashloop-log-overage-cost/', [k8s24.delta.formatUSD({ signed: true }), '+$16.00', '+$28.00', 'CrashLoopBackOff', 'npx overageindex']],
+    ['/high-cardinality-prometheus-metrics-cost/', ['200,000', gf50k15.illustrativeFirstTierUSD.formatUSD(), '$585.00', 'npx overageindex']],
+    ['/microservices-debug-logging-overage-cost/', [dbg7dPay.delta.formatUSD({ signed: true }), dbg7dSync.delta.formatUSD({ signed: true }), '168h', 'npx overageindex']],
+    ['/terabyte-scale-log-overage-cost/', [tb10Dd.incident.total.formatUSD(), tb10Sz.incident.total.formatUSD(), '$1,500.00', 'npx overageindex']],
+    ['/github-actions-observability-budget-gate/', ['GITHUB_STEP_SUMMARY', 'contents: read', '15400', '14300', 'npx --yes overageindex']],
+    ['/terraform-observability-cost-precheck/', ['terraform', 'PLANNED_NR_FULL', '$1,688.00', '$143.00', 'npx --yes overageindex']],
+    ['/2027-cloud-observability-cost-checklist/', ['80.0%', '122.5 GB', '4,500 GB', nr6Pro.formatUSD(), 'npx overageindex']],
+    ['/ai-agent-finops-mcp-workflows/', ['audit_log_overage', 'drill_new_relic_seat_cliff', 'drill_grafana_metrics_dpm', 'get_pricing_schemas', 'npx overageindex']],
+    ['/log-event-size-pricing-break-even/', ['$3,630.00', '$930.00', '$120.00', '$75.00', '10,000 bytes', 'npx overageindex']],
+    ['/seat-based-vs-usage-based-observability-cliffs/', ['+$1,688.00', '+$3.75', '+$0.40', '+$26.00', 'npx overageindex']],
+    ['/log-ingestion-vs-indexing-vs-query-pricing/', ['96.8%', '22.2%', '$930.00', '$270.00', 'npx overageindex']],
+    ['/ondemand-vs-committed-log-pricing/', ['80.0%', '240M', '$930.00', '$592.50', '$225.00', 'npx overageindex']]
+  ];
+
+  assert.equal(newMatrixChecks.length, 16);
+  for (const [path, needles] of newMatrixChecks) {
+    const html = page(path);
+    const visible = text(html);
+    for (const needle of needles) {
+      assert.ok(visible.includes(needle), `${path} missing expected figure/text: ${needle}`);
+    }
     for (const m of html.matchAll(/href="\/(#v=1&amp;[^"]+)"/g)) {
       const parsed = parseFragment(decode(m[1]), schema.revision);
       assert.equal(parsed.ok, true, `${path} invalid fragment ${m[1]}: ${parsed.error}`);
@@ -520,6 +611,7 @@ test('A changed schema changes the pages, so no figure, date or revision is type
   const oldSeats = evaluateNewRelicSeats(schema, { edition: 'standard', fullUsers: 5, coreUsers: 0 }).total.formatUSD();
   const oldGf = evaluateGrafanaDpm(schema, { activeSeries: '8000', scrapeIntervalSec: '15' }).illustrativeFirstTierUSD.formatUSD();
   const oldBsSg = evaluateBetterStackRegional(schema, { ingestedGB: '303' }).regions.find((r) => r.code === 'SG').ingestUSD.formatUSD();
+  const oldTb10Dd = simulateHotLogs(schema, { ingestedGB: '10000', indexedM: '10000', committedM: '8000', queryGB: '100000', spikeWindowHours: '24', spikeFactor: '5', spikeMode: 'sync' }).rows[0].incident.total.formatUSD();
 
   for (const [path, stale] of [
     [datadog, oldDelta],
@@ -529,7 +621,23 @@ test('A changed schema changes the pages, so no figure, date or revision is type
     ['/datadog-vs-signoz-log-pricing/', oldDelta],
     ['/datadog-vs-openobserve-log-pricing/', oldDelta],
     ['/log-spike-incident-cost/', oldDelta],
-    ['/new-relic-seat-audit-checklist/', oldSeats]
+    ['/new-relic-seat-audit-checklist/', oldSeats],
+    ['/signoz-vs-better-stack-log-pricing/', oldBsSg],
+    ['/openobserve-vs-better-stack-log-pricing/', oldBsSg],
+    ['/datadog-vs-openobserve-vs-signoz-log-pricing/', oldDelta],
+    ['/new-relic-vs-grafana-cloud-pricing-cliffs/', oldGf],
+    ['/high-cardinality-prometheus-metrics-cost/', '$1,235.00'],
+    ['/kubernetes-crashloop-log-overage-cost/', '+$304.00'],
+    ['/microservices-debug-logging-overage-cost/', '+$28.00'],
+    ['/terabyte-scale-log-overage-cost/', oldTb10Dd],
+    ['/seat-based-vs-usage-based-observability-cliffs/', '+$1,688.00'],
+    ['/2027-cloud-observability-cost-checklist/', oldGf],
+    ['/ai-agent-finops-mcp-workflows/', oldGf],
+    ['/github-actions-observability-budget-gate/', oldGf],
+    ['/terraform-observability-cost-precheck/', oldGf],
+    ['/log-ingestion-vs-indexing-vs-query-pricing/', '$930.00'],
+    ['/log-event-size-pricing-break-even/', '$3,630.00'],
+    ['/ondemand-vs-committed-log-pricing/', '$930.00']
   ]) {
     const whole = (p) => `${p.title} ${p.description} ${p.summary} ${JSON.stringify(p.faq)} ${text(p.bodyHtml)}`;
     assert.ok(whole(before[path]).includes(stale), `${path} baseline missing ${stale}`);
@@ -574,7 +682,7 @@ test('submit-indexnow.mjs --dry-run lists every sitemap URL, sends nothing and b
   for (const flags of [['--dry-run'], [], ['--apply', '--dry-run']]) {
     const res = run(['--import', guard, 'scripts/submit-indexnow.mjs', ...flags, '--sitemap', sitemap]);
     assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stdout, /^\[DRY RUN\] Would POST 35 URLs/);
+    assert.match(res.stdout, /^\[DRY RUN\] Would POST 51 URLs/);
     const { urlList } = JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
     assert.deepEqual([...urlList].sort(), CANONICAL.map((p) => `${ORIGIN}${p}`).sort());
   }

@@ -56,7 +56,23 @@ const TOPIC_FILES = [
   'log-spike-incident-cost/index.html',
   'new-relic-seat-audit-checklist/index.html',
   'observability-bill-audit-checklist/index.html',
-  'ci-observability-cost-gate/index.html'
+  'ci-observability-cost-gate/index.html',
+  'signoz-vs-better-stack-log-pricing/index.html',
+  'openobserve-vs-better-stack-log-pricing/index.html',
+  'datadog-vs-openobserve-vs-signoz-log-pricing/index.html',
+  'new-relic-vs-grafana-cloud-pricing-cliffs/index.html',
+  'kubernetes-crashloop-log-overage-cost/index.html',
+  'high-cardinality-prometheus-metrics-cost/index.html',
+  'microservices-debug-logging-overage-cost/index.html',
+  'terabyte-scale-log-overage-cost/index.html',
+  'github-actions-observability-budget-gate/index.html',
+  'terraform-observability-cost-precheck/index.html',
+  '2027-cloud-observability-cost-checklist/index.html',
+  'ai-agent-finops-mcp-workflows/index.html',
+  'log-event-size-pricing-break-even/index.html',
+  'seat-based-vs-usage-based-observability-cliffs/index.html',
+  'log-ingestion-vs-indexing-vs-query-pricing/index.html',
+  'ondemand-vs-committed-log-pricing/index.html'
 ];
 
 // The project's own repository and package page may be linked from the MCP page and nowhere else.

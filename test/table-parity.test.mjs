@@ -28,10 +28,26 @@ const TOPIC_PAGES = [
   'log-spike-incident-cost/',
   'new-relic-seat-audit-checklist/',
   'observability-bill-audit-checklist/',
-  'ci-observability-cost-gate/'
+  'ci-observability-cost-gate/',
+  'signoz-vs-better-stack-log-pricing/',
+  'openobserve-vs-better-stack-log-pricing/',
+  'datadog-vs-openobserve-vs-signoz-log-pricing/',
+  'new-relic-vs-grafana-cloud-pricing-cliffs/',
+  'kubernetes-crashloop-log-overage-cost/',
+  'high-cardinality-prometheus-metrics-cost/',
+  'microservices-debug-logging-overage-cost/',
+  'terabyte-scale-log-overage-cost/',
+  'github-actions-observability-budget-gate/',
+  'terraform-observability-cost-precheck/',
+  '2027-cloud-observability-cost-checklist/',
+  'ai-agent-finops-mcp-workflows/',
+  'log-event-size-pricing-break-even/',
+  'seat-based-vs-usage-based-observability-cliffs/',
+  'log-ingestion-vs-indexing-vs-query-pricing/',
+  'ondemand-vs-committed-log-pricing/'
 ];
 
-test('Every table row has one cell per column header on all 35 canonical pages', () => {
+test('Every table row has one cell per column header on all 51 canonical pages', () => {
   let tables = 0;
   const targets = [...LOCALES.flatMap((l) => [`${l}`, `${l}methodology/`]), ...TOPIC_PAGES];
   for (const rel of targets) {
